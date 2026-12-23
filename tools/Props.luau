@@ -775,6 +775,152 @@ for name, f in require(script.Parent.PropsIn)(box, cyl) do
 	make[name] = f
 end
 
+-- --------------------------------------------------------- deep desert
+
+-- The beam of the pump is its own piece, so it can rock
+function make.PumpJack(m)
+	local green, rust = rgb(66, 92, 84), rgb(150, 92, 60)
+	box(m, 0, 0.5, 0, 6, 1, 18, rgb(150, 146, 138), 0.1)
+	m.c = green
+	for _, x in { -1.6, 1.6 } do
+		for _, z in { -2.4, 2.4 } do
+			Kit.tube(m, { V3(x, 1, z), V3(x * 0.25, 11, 0) }, 0.24, 6, 3)
+		end
+	end
+	box(m, 0, 11.2, 0, 1.6, 0.8, 1.4, green, 0.1)
+	box(m, 0, 2.6, 6.2, 2.8, 3.2, 3.4, rust, 0.12)
+	cyl(m, 0, 2.2, -8, 0.5, 3.4, steel, 10)
+	cyl(m, 0, 4.1, -8, 0.24, 1.2, dark, 8)
+end
+function make.PumpBeam(m)
+	local green = rgb(214, 150, 46)
+	box(m, 0, 0.5, -0.4, 0.9, 1.1, 15.4, green, 0.1)
+	-- horse head
+	m.c = green
+	Kit.prism(m, CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { Vector2.new(7.2, 1.6), Vector2.new(8.8, 1.2), Vector2.new(9.0, -0.6), Vector2.new(8.2, -2.6), Vector2.new(7.2, -1.6) }, 0.9, 5)
+	for _, x in { -1.1, 1.1 } do
+		box(m, x, -1.6, 7.2, 0.7, 3.4, 3.6, rgb(60, 64, 70), 0.14)
+	end
+	cyl(m, 0, -5.4, -8.6, 0.09, 8, steel, 6)
+end
+
+function make.SolarPanel(m)
+	cyl(m, 0, 2.4, 0, 0.32, 5, steel, 8)
+	local tilt = CFrame.new(0, 5, 0) * CFrame.Angles(math.rad(28), 0, 0)
+	box(m, 0, 0, 0, 12, 0.3, 7, rgb(196, 200, 206), 0.05, tilt)
+	for i = 0, 3 do
+		for j = 0, 2 do
+			box(m, 0, 0, 0, 2.7, 0.1, 2.05, rgb(24, 44, 92), 0, tilt * CFrame.new(-4.35 + i * 2.9, 0.2, -2.25 + j * 2.25))
+		end
+	end
+end
+
+function make.RadioMast(m)
+	for k = 0, 11 do
+		local y0, y1 = k * 6, k * 6 + 6
+		local w0, w1 = 2.6 - k * 0.17, 2.6 - (k + 1) * 0.17
+		m.c = k % 2 == 0 and rgb(206, 52, 44) or rgb(236, 236, 234)
+		for q = 0, 2 do
+			local a, b = q / 3 * math.pi * 2, (q + 1) / 3 * math.pi * 2
+			local p0, p1 = V3(math.cos(a) * w0, y0, math.sin(a) * w0), V3(math.cos(a) * w1, y1, math.sin(a) * w1)
+			Kit.tube(m, { p0, p1 }, 0.16, 5, 3)
+			Kit.tube(m, { p0, V3(math.cos(b) * w1, y1, math.sin(b) * w1) }, 0.08, 4, 3)
+		end
+	end
+	cyl(m, 0, 77, 0, 0.12, 10, rgb(236, 236, 234), 6)
+	box(m, 5, 1.8, 0, 4, 3.6, 4, rgb(214, 214, 208), 0.1)
+end
+
+-- Wooden front of an old west shop, 24 wide
+function make.WestFront(m)
+	local wood, dark2 = rgb(150, 112, 78), rgb(96, 70, 50)
+	box(m, 0, 8.5, 0, 24, 17, 0.8, wood)
+	for k = 0, 7 do
+		box(m, 0, 1.2 + k * 2.2, -0.44, 24, 0.14, 0.1, dark2)
+	end
+	box(m, 0, 17.4, 0, 25, 0.9, 1.4, dark2, 0.08)
+	box(m, 0, 0.35, -4, 24, 0.7, 7.4, rgb(130, 100, 72), 0.05)
+	box(m, 0, 9.6, -4.1, 25, 0.4, 8, dark2, 0, CFrame.new(0, 9.6, -4.1) * CFrame.Angles(math.rad(-6), 0, 0))
+	for _, x in { -11.4, -4, 4, 11.4 } do
+		box(m, x, 5, -7.4, 0.5, 9, 0.5, dark2, 0.05)
+	end
+	box(m, 0, 4, -0.5, 4.4, 6.6, 0.3, rgb(70, 50, 38))
+	for _, x in { -7.4, 7.4 } do
+		box(m, x, 5, -0.5, 4.4, 4, 0.3, rgb(60, 74, 84))
+		box(m, x, 5, -0.7, 0.2, 4, 0.1, dark2)
+		box(m, x, 5, -0.7, 4.4, 0.2, 0.1, dark2)
+	end
+end
+
+-- Ribs and skull of something that was once very large
+function make.Bones(m)
+	m.c = rgb(232, 224, 204)
+	for k = 0, 6 do
+		local z, r = k * 2.6, 5 - math.abs(k - 2.4) * 0.7
+		for _, s in { -1, 1 } do
+			local pts = {}
+			for q = 0, 6 do
+				local a = q / 6 * math.rad(150)
+				pts[q + 1] = V3(s * math.sin(a) * r, 4 + math.cos(a) * r * 0.9, z)
+			end
+			Kit.tube(m, pts, 0.3, 6, 3, function(t)
+				return 1 - 0.7 * t
+			end)
+		end
+	end
+	Kit.tube(m, { V3(0, 8.2, -3), V3(0, 9, 5), V3(0, 7, 16), V3(0, 1, 27) }, 0.55, 7, 3, function(t)
+		return 1 - 0.7 * t
+	end)
+	Kit.sphere(m, CFrame.new(0, 5.2, -7) * CFrame.Angles(math.rad(-14), 0, 0), V3(2.4, 1.9, 4), 7, 10, 4)
+	for _, s in { -1, 1 } do
+		Kit.tube(m, { V3(s * 1.4, 6.2, -6), V3(s * 3.4, 7.6, -7.6), V3(s * 3.8, 8.4, -11) }, 0.36, 6, 3, function(t)
+			return 1 - 0.8 * t
+		end)
+		m.c = rgb(40, 34, 30)
+		Kit.sphere(m, CFrame.new(s * 1.5, 5.9, -8.6), V3(0.7, 0.6, 0.7), 5, 7, 5)
+		m.c = rgb(232, 224, 204)
+	end
+end
+
+function make.Generator(m)
+	box(m, 0, 2.2, 0, 4.6, 3.6, 7.6, rgb(226, 160, 40), 0.16)
+	box(m, 0, 0.3, 0, 5, 0.6, 8.2, dark)
+	for k = 0, 5 do
+		box(m, 2.33, 2.4, -2.6 + k * 0.5, 0.06, 2.2, 0.24, dark)
+	end
+	cyl(m, 1.4, 4.8, 2.6, 0.24, 1.8, steel, 8)
+	box(m, -2.34, 2.8, 1.6, 0.08, 1.4, 1.8, rgb(40, 44, 50))
+end
+
+function make.Atm(m)
+	local shell, screen = rgb(34, 92, 150), rgb(120, 220, 255)
+	box(m, 0, 3.6, 0, 3.2, 7.2, 2.2, shell, 0.14)
+	box(m, 0, 6.6, -0.14, 3.4, 1.1, 2.2, rgb(240, 242, 244), 0.08)
+	box(m, 0, 5, -1.12, 2.2, 1.4, 0.1, screen)
+	box(m, 0, 3.7, -1.3, 2.6, 0.24, 0.7, rgb(60, 66, 74), 0.04)
+	for i = 0, 2 do
+		for j = 0, 2 do
+			box(m, -0.7 + i * 0.34, 3.86, -1.5 + j * 0.2, 0.24, 0.05, 0.13, rgb(220, 224, 228))
+		end
+	end
+	box(m, 0, 2.7, -1.12, 2, 0.16, 0.08, rgb(20, 22, 26))
+	box(m, 0, 0.2, 0, 3.5, 0.4, 2.5, dark)
+end
+
+-- Lies on the road, 22 wide
+function make.Spikes(m)
+	box(m, 0, 0.08, 0, 22, 0.14, 1.6, rgb(34, 36, 40))
+	m.c = rgb(206, 210, 216)
+	for k = 0, 27 do
+		for _, z in { -0.4, 0.4 } do
+			Kit.cylinder(m, CFrame.new(-10.6 + k * 0.785 + (z > 0 and 0.39 or 0), 0.42, z), 0.12, 0.6, 5, 0, 0.01, 3)
+		end
+	end
+	for _, x in { -10.8, 10.8 } do
+		box(m, x, 0.18, 0, 0.5, 0.3, 1.9, rgb(250, 190, 40), 0.05)
+	end
+end
+
 -- ---------------------------------------------------------------- access
 
 local cache = {}
@@ -798,6 +944,10 @@ function Props.put(parent, name, cf: CFrame, scale: number?, props: any?)
 	end
 	p.Parent = parent
 	return p
+end
+
+function Props.size(name): Vector3
+	return Props.get(name).Size
 end
 
 function Props.names()

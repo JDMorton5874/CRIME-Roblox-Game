@@ -16,13 +16,14 @@ local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Heat = require(script.Parent.Heat)
 local HotList = require(script.Parent.HotList)
+local Kits = require(script.Parent.Kits)
 local Npc = require(script.Parent.Npc)
 local Vehicles = require(script.Parent.Vehicles)
 
-local V3 = Vector3.new
 local Combat = {}
 local guns = {} -- [player] = { [gear id] = { ammo, last, reloading } }
 local lastHit = {} -- [player] = { by, t }
+local since: { [Player]: number } = {} -- when they joined
 
 local function hostile(player: Player): boolean
 	return (player:GetAttribute("Hostile") or 0) > workspace:GetServerTimeNow()
@@ -31,8 +32,16 @@ local function setHostile(player: Player)
 	player:SetAttribute("Hostile", workspace:GetServerTimeNow() + Config.HostileTime)
 end
 
+-- somebody in their first minutes who has not started anything
+local function newcomer(player: Player): boolean
+	return Economy.level(player, "Street") == 1 and os.clock() - (since[player] or 0) < Config.NewPlayerShield
+end
+
 function Combat.canHurt(a: Player, b: Player): boolean
 	if a == b then
+		return false
+	end
+	if newcomer(b) and not hostile(b) then
 		return false
 	end
 	local ta, tb = a:GetAttribute("Team"), b:GetAttribute("Team")
@@ -90,14 +99,19 @@ local function knockout(victim: Player, by: Player?)
 		return
 	end
 	Crews.knockedOut(victim)
+	victim:SetAttribute("Hostile", nil) -- the fight is over, nobody gets shot again while waking up
 	local stars = Heat.get(victim)
 	local cop = by and by:GetAttribute("Team") == "Police"
 	if stars > 0 then
 		local e = HotList.running(victim)
 		if cop and by then
-			local share = (e and e.pay * Config.BustShare or 1800 * stars) * 0.6
+			local less = Heat.again(by, victim)
+			local share = (e and not e.shared and e.pay * Config.BustShare or 1800 * stars) * 0.6 / less
+			if e then
+				e.shared = true -- the driver keeps the car, so its share is only paid once
+			end
 			Economy.give(by, share, "Stopped " .. victim.DisplayName)
-			Economy.xp(by, "Police", 60 + stars * 40)
+			Economy.xp(by, "Police", (60 + stars * 40) / less)
 		end
 		Heat.clear(victim)
 	end
@@ -105,13 +119,18 @@ local function knockout(victim: Player, by: Player?)
 	Net.send(victim, "KnockedOut", by and by.DisplayName or "", took)
 end
 
-local function hitPlayer(shooter: Player, victim: Player, info: any, amount: number)
+local function hitPlayer(shooter: Player, victim: Player, info: any, amount: number, from: Vector3)
 	local hum = victim.Character and victim.Character:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 then
 		return "none"
 	end
 	if not Combat.canHurt(shooter, victim) then
 		return "peace"
+	end
+	-- a raised shield takes it, tasers too
+	if not hum.SeatPart and Kits.block(victim, from, math.max(amount, 12)) == 0 then
+		lastHit[victim] = { by = shooter, t = os.clock() }
+		return "shield"
 	end
 	if info.stun then
 		if not hum.SeatPart then
@@ -146,6 +165,10 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 	end
 	local now = os.clock()
 	local g = state(player, id)
+	if g.ammo <= 0 and not g.reloading then
+		tool:SetAttribute("Ammo", 0) -- a fresh copy of the gun shows a full clip, this count knows better
+		return
+	end
 	if g.reloading and now < g.reloading or g.ammo <= 0 or now - g.last < 0.75 / info.rate then
 		return
 	end
@@ -188,8 +211,8 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 	if kind == "person" then
 		local victim = Players:GetPlayerFromCharacter(model)
 		if victim then
-			result = hitPlayer(player, victim, info, info.damage * n * fade)
-			if result == "hit" then
+			result = hitPlayer(player, victim, info, info.damage * n * fade, origin)
+			if result == "hit" or result == "shield" then
 				setHostile(player)
 				if player:GetAttribute("Team") == "Street" then
 					Heat.atLeast(player, victim:GetAttribute("Team") == "Police" and 3 or 2)
@@ -234,6 +257,7 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 end
 
 function Combat.start()
+	Kits.canHurt = Combat.canHurt
 	Net.on("Shoot", { "string", "Vector3", "Vector3", "Instance?", "number?" }, 14, shoot)
 	Net.on("Reload", { "string" }, 3, function(player, id)
 		local info = Gear.list[id]
@@ -241,7 +265,15 @@ function Combat.start()
 			return
 		end
 		local g = state(player, id)
-		if g.reloading and os.clock() < g.reloading or g.ammo >= info.clip then
+		if g.reloading and os.clock() < g.reloading then
+			return
+		end
+		if g.ammo >= info.clip then
+			-- it was filled while it was in the bag
+			local tool = holding(player, id)
+			if tool then
+				tool:SetAttribute("Ammo", g.ammo)
+			end
 			return
 		end
 		local t = os.clock() + info.reload * 0.95
@@ -257,8 +289,11 @@ function Combat.start()
 			end
 		end)
 	end)
+	Players.PlayerAdded:Connect(function(player)
+		since[player] = os.clock()
+	end)
 	Players.PlayerRemoving:Connect(function(player)
-		guns[player], lastHit[player] = nil, nil
+		guns[player], lastHit[player], since[player] = nil, nil, nil
 	end)
 end
 

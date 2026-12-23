@@ -1,6 +1,7 @@
 --[[
 	Scenes: everything around the player that is only there to be seen.
-	Fires, patients, crates on parachutes, the police helicopter, paint clouds, name tags and confetti.
+	Fires, patients, crates on parachutes, the supply plane, smoke, flares, sparks, the police helicopter, paint clouds,
+	name tags and confetti.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -226,7 +227,7 @@ local function crateComing(at: Vector3, lands: number, area: string)
 	Gps.crate = { pos = at, lands = lands }
 	if lands - workspace:GetServerTimeNow() > 4 then
 		Hud.toast(utf8.char(0x1F4E6) .. " Crate drop over " .. area .. ". First one there keeps it.")
-		Audio.play("ping")
+		Audio.play("message")
 	end
 end
 
@@ -247,6 +248,131 @@ local function crateStep(now: number)
 		Debris:AddItem(c, 1)
 		if (workspace.CurrentCamera.CFrame.Position - crate.at).Magnitude < 300 then
 			Audio.at("thud", crate.at, 1, 0.8)
+		end
+	end
+end
+
+-- --------------------------------------------- supply plane, air drops
+
+local planes, falling = {}, {}
+local function planeComing(at: Vector3, dir: Vector3, lands: number)
+	local p = put("Plane", 1.5)
+	local s = Audio.loop(Audio.idle, p, 700)
+	s.PlaybackSpeed, s.Volume = 1.1, 0.6
+	table.insert(planes, { part = p, at = at, dir = dir, over = lands - 11 })
+	table.insert(falling, { at = at, dir = dir, lands = lands, spin = math.random() * 6 })
+end
+
+local function planeStep(now: number)
+	local time = workspace:GetServerTimeNow()
+	for i = #planes, 1, -1 do
+		local q = planes[i]
+		local t = time - q.over
+		if t > 9 or not q.part.Parent then
+			q.part:Destroy()
+			table.remove(planes, i)
+		else
+			local pos = q.at + V3(0, 210 + math.max(0, t) * 5, 0) + q.dir * (t * 165)
+			place(q.part, CFrame.lookAt(pos, pos + q.dir) * CFrame.Angles(math.max(0, t) * 0.02, 0, math.sin(now * 0.8) * 0.04), 1.5)
+		end
+	end
+	for i = #falling, 1, -1 do
+		local q = falling[i]
+		local left = q.lands - time
+		if left < 11 and not q.box then
+			q.box, q.chute = put("Crate", 1.15), put("Parachute", 1.25)
+			q.box.Color = rgb(255, 236, 214)
+		end
+		if left <= 0 then
+			if q.box then
+				q.box:Destroy()
+				local c = q.chute
+				Ui.tween(c, { Transparency = 1, CFrame = c.CFrame * CFrame.new(6, -9, 3) }, TweenInfo.new(0.9))
+				Debris:AddItem(c, 1)
+				Audio.at("thud", q.at, 1, 0.7)
+			end
+			table.remove(falling, i)
+		elseif q.box then
+			local sway = math.sin(now * 1.4 + q.spin) * 0.13 * math.min(1, left / 3)
+			-- leaves the plane at its height and speed, then hangs under the chute
+			local cf = CFrame.new(q.at + V3(sway * 18, left * 19, 0)) * CFrame.Angles(0, q.spin + left * 0.2, sway)
+			place(q.box, cf, 1.15)
+			place(q.chute, cf * CFrame.new(0, 12.5, 0), 1.25)
+		end
+	end
+end
+
+-- -------------------------------------------------- smoke, flares, sparks
+
+local function lifeLeft(p: BasePart): number
+	return (p:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()
+end
+
+local function smokeCloud(p: BasePart)
+	local e = emitter(point(p, V3(0, 0, 0)), { Texture = SMOKE, Rate = 46, Lifetime = NumberRange.new(3, 4.5), Speed = NumberRange.new(9, 17), SpreadAngle = Vector2.new(85, 85), Size = grow(4, 15, 21), Transparency = grow(0.15, 0.3, 1), Color = ColorSequence.new(rgb(206, 210, 216)), RotSpeed = NumberRange.new(-25, 25), Rotation = NumberRange.new(0, 360), Drag = 1.4, LightInfluence = 1 })
+	Audio.at("spray", p.Position, 1.2, 0.5)
+	task.delay(math.max(0, lifeLeft(p) - 2.5), function()
+		e.Enabled = false
+	end)
+end
+
+local function flareLit(p: BasePart)
+	local a = point(p, V3(0, 0, 0))
+	local red = ColorSequence.new(rgb(255, 70, 60), rgb(255, 150, 130))
+	local smoke = emitter(a, { Texture = SMOKE, Rate = 16, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(13, 18), SpreadAngle = Vector2.new(5, 5), Size = grow(1, 6, 12), Transparency = grow(0.2, 0.55, 1), Color = red, LightEmission = 0.4, RotSpeed = NumberRange.new(-25, 25), Rotation = NumberRange.new(0, 360) })
+	local fire = emitter(a, { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 60, Lifetime = NumberRange.new(0.2, 0.5), Speed = NumberRange.new(6, 14), SpreadAngle = Vector2.new(30, 30), Size = grow(0.6, 0), Color = red, LightEmission = 1 })
+	local l = new("PointLight", { Color = rgb(255, 70, 60), Range = 44, Brightness = 4, Parent = a })
+	Audio.at("spray", p.Position, 1, 1.4)
+	task.spawn(function()
+		while p.Parent and lifeLeft(p) > 0 do
+			l.Brightness = 3 + math.random() * 2
+			task.wait(0.07)
+		end
+		smoke.Enabled, fire.Enabled, l.Enabled = false, false, false
+	end)
+end
+
+-- Something with loose wires: sparks now and then, and a sign for County Works
+local function sparking(p: BasePart)
+	local at = p:GetAttribute("At") or p.Position
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = at
+	spot.Parent = workspace.Terrain
+	local e = emitter(spot, { Texture = "rbxasset://textures/particles/sparkles_main.dds", Lifetime = NumberRange.new(0.3, 0.8), Speed = NumberRange.new(8, 20), SpreadAngle = Vector2.new(120, 120), Size = grow(0.5, 0), Color = ColorSequence.new(rgb(255, 232, 160), rgb(255, 150, 60)), Acceleration = V3(0, -50, 0), LightEmission = 1, Enabled = false, Rate = 0 })
+	local tag = floating(p, utf8.char(0x1F527) .. " NEEDS FIXING", C.amber, 8, 1.6, 4, 300)
+	task.spawn(function()
+		while p.Parent and CollectionService:HasTag(p, "Sparking") do
+			tag.Enabled = State.team() == "Tow" and (workspace.CurrentCamera.CFrame.Position - p.Position).Magnitude > 34
+			if (workspace.CurrentCamera.CFrame.Position - at).Magnitude < 260 then
+				e:Emit(math.random(8, 20))
+				Audio.at("zap", at, 0.35, 0.8 + math.random() * 0.5, 120)
+			end
+			task.wait(0.5 + math.random() * 1.6)
+		end
+		tag:Destroy()
+		spot:Destroy()
+	end)
+end
+
+local function sign(text: string, color: Color3, up: number, team: string)
+	return function(p: BasePart)
+		local tag = floating(p, text, color, 12, 2.6, up, 260)
+		task.spawn(function()
+			while p.Parent do
+				tag.Enabled = State.team() == team and not p:GetAttribute("Empty") and (team ~= "Rescue" or CollectionService:HasTag(p, "Supply"))
+				task.wait(0.5)
+			end
+			tag:Destroy()
+		end)
+	end
+end
+
+-- Prompts only show up for the team that can use them
+local function teamPrompts()
+	for _, p in CollectionService:GetTagged("TeamPrompt") do
+		local want = p:GetAttribute("Team") == State.team() and State.driving == nil and 14 or 0
+		if p.MaxActivationDistance ~= want then
+			p.MaxActivationDistance = want
 		end
 	end
 end
@@ -401,6 +527,27 @@ function Scenes.start()
 	tagged("Smoking", smoking)
 	CollectionService:GetInstanceRemovedSignal("Smoking"):Connect(stopSmoking)
 	tagged("Patient", patient)
+	tagged("SmokeCloud", smokeCloud)
+	tagged("FlareLit", flareLit)
+	tagged("Sparking", sparking)
+	tagged("Supply", sign(utf8.char(0x1F4E6) .. " SUPPLIES", C.good, 6, "Rescue"))
+	tagged("AtmSpot", sign(utf8.char(0x1F4B5) .. " ATM", C.good, 4, "Street"))
+	Net.on("Plane", planeComing)
+	Net.on("Pop", function(pos)
+		Audio.at("boom", pos, 0.6, 2.4)
+		Audio.at("spray", pos, 0.8, 1.6)
+	end)
+	Net.on("Shove", function(push)
+		local root = me.Character and me.Character.PrimaryPart
+		if root then
+			root.AssemblyLinearVelocity = push
+		end
+	end)
+	Net.on("Alarm", function(pos)
+		for i = 0, 11 do
+			task.delay(i * 0.45, Audio.at, "ping", pos, 2.2, i % 2 == 0 and 0.75 or 0.6, 420)
+		end
+	end)
 	-- other people's car radios can be turned off
 	tagged("Radio", function(s: Sound)
 		local full = s.Volume
@@ -433,6 +580,7 @@ function Scenes.start()
 			local ok, err = pcall(function()
 				hotSigns()
 				wantedSigns()
+				teamPrompts()
 			end)
 			if not ok then
 				warn("[Scenes]", err)
@@ -455,6 +603,7 @@ function Scenes.start()
 	RunService.PreRender:Connect(function(dt)
 		local now = os.clock()
 		crateStep(now)
+		planeStep(now)
 		heliStep(dt, now)
 		circleStep(now)
 	end)

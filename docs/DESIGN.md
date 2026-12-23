@@ -73,7 +73,7 @@ Lose it by staying out of sight, or drive into a respray shop (closed while a co
 ### Everything else
 - **Style combo:** drift, near miss, air, top speed. Banks to cash when it ends cleanly, lost on a crash.
 - **Airdrop crates:** parachute, smoke, first one there gets it.
-- **Four time trials:** Route 18, Switchback, Quarter Mile, Downtown Dash. Bronze, silver, gold.
+- **Five time trials:** Route 18, Switchback, Quarter Mile, Downtown Dash, Rattlesnake Rally. Bronze, silver, gold.
 - **Courier job:** a legal way to earn, five stops against a clock.
 - **Daily reward and codes.**
 
@@ -119,10 +119,10 @@ Road signs and licence plates. Highway green for directions, amber for actions, 
 - Remotes carry intent, never amounts. Every remote is type checked and rate limited.
 - NPC cars are server-side guided bodies on the road graph. Budget: 14 traffic, 8 police.
 - Saves: one key per user ID, `UpdateAsync`, session lock, no save after a failed load. Studio tests run with `DisableSaving`.
-- Nothing is sold for Robux until the owner approves names and prices.
+- Sold for Robux: only what the owner approved, with the ids in `Config.luau`.
 - Budgets: under 18k parts, streaming on, under 200 instances per car.
 - 12 players per server.
 
-## Not in the first version
+## Left out on purpose
 
-Guns, jail roleplay, houses, fire and EMS teams, boats, trading, mafia groups.
+Jail roleplay, houses, boats, trading, mafia groups. (Guns, fire and medics were on this list and are now in the game.)

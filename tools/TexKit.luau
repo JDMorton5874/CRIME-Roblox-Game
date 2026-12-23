@@ -361,7 +361,8 @@ end
 function Tex.road(name, width, lines, version, o)
 	local v = version or 1
 	local opt = o or {}
-	local color, rough = Tex.saved(name .. "_color", v), Tex.saved(name .. "_rough", v)
+	local bare = opt.bare and "_bare" or ""
+	local color, rough = Tex.saved(name .. bare .. "_color", v), Tex.saved(name .. bare .. "_rough", v)
 	if not (color and rough) then
 		local px = S / width
 		local c = Tex.new(opt.base or rgb(52, 54, 60))
@@ -390,7 +391,7 @@ function Tex.road(name, width, lines, version, o)
 		end
 		Tex.noise(c, 16, 3, 10)
 		Tex.noise(r, 18, 4, 26)
-		for _, l in lines do
+		for _, l in opt.bare and {} or lines do
 			local x = (width / 2 + l.x) * px
 			local w = math.max((l.w or 0.5) * px, 2)
 			local col = l.color or rgb(226, 226, 220)
@@ -406,8 +407,8 @@ function Tex.road(name, width, lines, version, o)
 		end
 		Tex.opaque(c)
 		Tex.opaque(r)
-		color = Tex.save(c, name .. "_color", v)
-		rough = Tex.save(r, name .. "_rough", v)
+		color = Tex.save(c, name .. bare .. "_color", v)
+		rough = Tex.save(r, name .. bare .. "_rough", v)
 	end
 	return color, rough
 end
@@ -418,6 +419,10 @@ function Tex.roads()
 	local function add(kind, width, lines, o)
 		local c, r = Tex.road("Road_" .. kind, width, lines, 3, o)
 		out[kind] = { color = c, rough = r }
+		-- the same picture without paint, for junctions
+		local plain = table.clone(o)
+		plain.bare = true
+		Tex.road("Road_" .. kind, width, lines, 3, plain)
 		task.wait()
 	end
 	add("highway", 84, { { x = -3, w = 0.6, color = yellow }, { x = 3, w = 0.6, color = yellow }, { x = -39, w = 0.6 }, { x = 39, w = 0.6 }, { x = -15, dash = true }, { x = -27, dash = true }, { x = 15, dash = true }, { x = 27, dash = true } }, { tracks = { -36, -30, -24, -18, -12, -6, 6, 12, 18, 24, 30, 36 } })

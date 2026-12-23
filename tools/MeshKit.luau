@@ -71,10 +71,19 @@ function Kit.append(m: Mesh, src: Mesh, cf: CFrame?, scale: Vector3?)
 	end
 	local flip = scale and (scale.X * scale.Y * scale.Z) < 0
 	for _, t in src.t do
+		local n = t[9] -- fixed normals travel along
+		if n then
+			local s = scale and Vector3.new(math.sign(scale.X), math.sign(scale.Y), math.sign(scale.Z)) or Vector3.one
+			local turned = {}
+			for k = 1, 3 do
+				turned[k] = cf and cf:VectorToWorldSpace(n[k] * s) or n[k] * s
+			end
+			n = flip and { turned[1], turned[3], turned[2] } or turned
+		end
 		if flip then
-			table.insert(m.t, { t[1] + base, t[3] + base, t[2] + base, t[4], t[5], t[7], t[6], t[8] or (m :: any).c })
+			table.insert(m.t, { t[1] + base, t[3] + base, t[2] + base, t[4], t[5], t[7], t[6], t[8] or (m :: any).c, n })
 		else
-			table.insert(m.t, { t[1] + base, t[2] + base, t[3] + base, t[4], t[5], t[6], t[7], t[8] or (m :: any).c })
+			table.insert(m.t, { t[1] + base, t[2] + base, t[3] + base, t[4], t[5], t[6], t[7], t[8] or (m :: any).c, n })
 		end
 	end
 	return m
@@ -321,6 +330,41 @@ local function weldKey(p: Vector3): string
 	return string.format("%d,%d,%d", math.round(p.X * 500), math.round(p.Y * 500), math.round(p.Z * 500))
 end
 
+-- Works out the smooth shading now and keeps it, so later cuts do not leave marks
+function Kit.freeze(m: Mesh, smoothAngle: number)
+	local cosLimit = math.cos(math.rad(smoothAngle))
+	local around, faceN, faceA = {}, {}, {}
+	for ti, t in m.t do
+		local n = (m.v[t[2]] - m.v[t[1]]):Cross(m.v[t[3]] - m.v[t[1]])
+		faceA[ti], faceN[ti] = n.Magnitude, n.Unit
+		for k = 1, 3 do
+			local w = weldKey(m.v[t[k]])
+			around[w] = around[w] or {}
+			table.insert(around[w], ti)
+		end
+	end
+	for ti, t in m.t do
+		if not t[9] then
+			local list = {}
+			for k = 1, 3 do
+				local p = m.v[t[k]]
+				local sum = Vector3.zero
+				for _, o in around[weldKey(p)] do
+					if m.t[o][4] == t[4] and faceN[o]:Dot(faceN[ti]) > cosLimit then
+						sum += faceN[o] * faceA[o]
+					end
+				end
+				-- on the middle line the other half will be added later
+				if math.abs(p.X) < 0.001 then
+					sum = Vector3.new(0, sum.Y, sum.Z)
+				end
+				list[k] = sum.Magnitude > 1e-9 and sum.Unit or faceN[ti]
+			end
+			t[9] = list
+		end
+	end
+end
+
 -- Turns the table mesh into an EditableMesh centred on its own bounding box.
 -- Returns the mesh, the centre that was removed, and the size.
 function Kit.build(m: Mesh, smoothAngle: number?)
@@ -376,7 +420,7 @@ function Kit.build(m: Mesh, smoothAngle: number?)
 					sum += faceN[o] * faceA[o]
 				end
 			end
-			local n = sum.Magnitude > 1e-9 and sum.Unit or faceN[ti]
+			local n = t[9] and t[9][k] or sum.Magnitude > 1e-9 and sum.Unit or faceN[ti]
 			local nk = string.format("%d,%d,%d", math.round(n.X * 200), math.round(n.Y * 200), math.round(n.Z * 200))
 			if not nid[nk] then
 				nid[nk] = em:AddNormal(n)
@@ -394,6 +438,18 @@ function Kit.build(m: Mesh, smoothAngle: number?)
 						cid[ck] = em:AddColor(paint, 1)
 					end
 					em:SetFaceColors(f, { cid[ck], cid[ck], cid[ck] })
+				end
+				if t[10] then
+					-- a colour for every corner, so one ground fades into the next
+					local list = {}
+					for k = 1, 3 do
+						local hex = t[10][k]:ToHex()
+						if not cid[hex] then
+							cid[hex] = em:AddColor(t[10][k], 1)
+						end
+						list[k] = cid[hex]
+					end
+					em:SetFaceColors(f, list)
 				end
 				if t[5] then
 					uvs = {}

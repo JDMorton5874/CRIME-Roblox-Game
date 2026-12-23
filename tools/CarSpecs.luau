@@ -4,6 +4,7 @@
 ]]
 local Kit = require(script.Parent.MeshKit)
 local CK = require(script.Parent.CarKit)
+local Lamp = require(script.Parent.LampKit)
 local V2, V3 = Vector2.new, Vector3.new
 
 local Specs = {}
@@ -92,18 +93,6 @@ local function plate(car, y)
 	CK.quadPanel(car, "Metal", "rear", V2(0, y + 0.3), V2(0.85, y + 0.3), V2(0.85, y - 0.3), V2(0, y - 0.3), 0.07, 2, 1, 72, 0.08)
 end
 
--- Four-point star, the Hoshi light
-local function star(car, layer, view, c, a, b, off)
-	local up, lo = {}, {}
-	for i = -6, 6 do
-		local t = i / 6
-		local y = b * (1 - math.abs(t)) ^ 2.4 + 0.035 * (1 - math.abs(t))
-		up[#up + 1] = c + V2(t * a, y)
-		lo[#lo + 1] = c + V2(t * a, -y)
-	end
-	CK.panel(car, layer, view, up, lo, off or 0.07, 2, 80)
-end
-
 -- ------------------------------------------------------------ Hoshi Kitsune
 
 Specs.Kitsune = {
@@ -131,14 +120,11 @@ Specs.Kitsune = {
 		-- nose
 		CK.quadPanel(car, "Trim", "front", V2(0, 1.42), V2(2.5, 1.34), V2(2.15, 0.86), V2(0, 0.82), 0.03, 8, 3, 30)
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.02), V2(1.5, 2.0), V2(1.35, 1.78), V2(0, 1.76), 0.03, 6, 1, 31)
-		CK.panel(car, "Trim", "frontCorner", { V2(0.55, 2.42), V2(1.2, 2.5), V2(1.9, 2.55), V2(2.5, 2.55), V2(3.0, 2.5) }, { V2(0.75, 1.95), V2(1.3, 1.92), V2(1.9, 1.96), V2(2.45, 2.1), V2(2.9, 2.3) }, 0.03, 3, 32)
-		star(car, "LightF", "frontCorner", V2(1.7, 2.22), 1.0, 0.24)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.3, 1.3), V2(2.8, 1.36), V2(2.75, 1.22), V2(2.35, 1.18), 0.04, 3, 1, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(0.65, 2.4), V2(1.9, 2.57), V2(3.05, 2.53), V2(2.9, 2.28), V2(1.9, 1.94), V2(0.8, 1.95) }, proj = { { 1.3, 2.24, 0.16 }, { 1.9, 2.29, 0.16 } }, strips = { { { V2(0.9, 2.03), V2(1.9, 2.04), V2(2.7, 2.3) }, 0.035, "LightD" } }, amber = { V2(2.4, 2.43), V2(2.85, 2.45) } })
 		splitter(car, 0, 0.3, 3.25, 0.13)
 		-- tail
 		CK.quadPanel(car, "Trim", "rear", V2(0, 3.02), V2(3.2, 3.0), V2(3.0, 2.42), V2(0, 2.38), 0.03, 12, 2, 34)
-		star(car, "LightR", "rear", V2(2.35, 2.7), 0.85, 0.26)
-		star(car, "LightR", "rear", V2(1.05, 2.7), 0.6, 0.18)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.95, 2.95), V2(3.05, 2.93), V2(2.95, 2.47), V2(1.0, 2.46) }, rings = { { 2.6, 2.7, 0.16 }, { 2.05, 2.7, 0.16 } }, leds = { { V2(2.6, 2.7), V2(2.05, 2.7), 2, 0.1, 0.1 } }, amber = { V2(1.5, 2.82), V2(1.72, 2.82) }, white = { V2(1.5, 2.58), V2(1.72, 2.58) } })
 		plate(car, 1.75)
 		diffuser(car, 0.95, 1.4, 2.6, 3)
 		exhaust(car, 2.35, 1.15, 0.3)
@@ -155,79 +141,6 @@ Specs.Kitsune = {
 }
 
 -- ------------------------------------------------------- brand light graphics
-
--- Harlan: a row of slanted segments
-local function segments(car, layer, view, x0, x1, y0, y1, n, slant, off)
-	local w = (x1 - x0) / n
-	for i = 0, n - 1 do
-		local a = x0 + i * w + w * 0.12
-		local b = x0 + (i + 1) * w - w * 0.12
-		CK.quadPanel(car, layer, view, V2(a + slant, y1), V2(b + slant, y1), V2(b, y0), V2(a, y0), off or 0.07, 2, 1, 81 + i % 2)
-	end
-end
-
--- Kessler: two stacked blades with a kicked-up end
-local function blades(car, layer, view, x0, x1, y, gap, th, kick)
-	for k = 0, 1 do
-		local yy = y - k * gap
-		local xe = x1 - k * (x1 - x0) * 0.22
-		local up, lo = {}, {}
-		for i = 0, 6 do
-			local t = i / 6
-			local ky = kick * math.max(0, (t - 0.6) / 0.4) ^ 1.6
-			up[i + 1] = V2(x0 + (xe - x0) * t, yy + th / 2 + ky)
-			lo[i + 1] = V2(x0 + (xe - x0) * t, yy - th / 2 + ky * 0.9)
-		end
-		CK.panel(car, layer, view, up, lo, 0.07, 1, 83 + k)
-	end
-end
-
--- Serafino: arrowhead
-local function arrow(car, layer, view, x0, x1, y, h, th, rise)
-	local up, lo = {}, {}
-	for i = 0, 6 do
-		local t = i / 6
-		local x = x0 + (x1 - x0) * t
-		local c = y + rise * t
-		up[i + 1] = V2(x, c + h * (1 - t) + th * 0.5)
-		lo[i + 1] = V2(x, c + h * (1 - t) - th * (0.5 + 0.7 * (1 - t)))
-	end
-	CK.panel(car, layer, view, up, lo, 0.07, 1, 85)
-	local up2, lo2 = {}, {}
-	for i = 0, 6 do
-		local t = i / 6
-		local x = x0 + (x1 - x0) * t
-		local c = y + rise * t
-		up2[i + 1] = V2(x, c - h * (1 - t) + th * (0.5 + 0.7 * (1 - t)))
-		lo2[i + 1] = V2(x, c - h * (1 - t) - th * 0.5)
-	end
-	CK.panel(car, layer, view, up2, lo2, 0.07, 1, 86)
-end
-
--- Ohmic: grid of dots
-local function dots(car, layer, view, x0, y0, nx, ny, pitch, size, keep)
-	for i = 0, nx - 1 do
-		for j = 0, ny - 1 do
-			if not keep or keep(i, j) then
-				local c = V2(x0 + i * pitch, y0 + j * pitch)
-				local s = size / 2
-				CK.quadPanel(car, layer, view, c + V2(-s, s), c + V2(s, s), c + V2(s, -s), c + V2(-s, -s), 0.07, 1, 1, 87)
-			end
-		end
-	end
-end
-
--- Oxley: tall bracket
-local function bracket(car, layer, view, x, y0, y1, arm, th, dir)
-	local d = dir or 1
-	local function r(xa, ya, xb, yb)
-		local a, b = math.min(xa, xb), math.max(xa, xb)
-		CK.quadPanel(car, layer, view, V2(a, yb), V2(b, yb), V2(b, ya), V2(a, ya), 0.08, 2, 1, 88, 0.08)
-	end
-	r(x, y0, x + th * d, y1)
-	r(x + th * d, y1 - th, x + arm * d, y1)
-	r(x + th * d, y0, x + arm * d, y0 + th)
-end
 
 local function black(car, view, a, b, c, d, cols, g, off)
 	CK.quadPanel(car, "Trim", view, a, b, c, d, off or 0.03, cols or 6, 2, g or 30)
@@ -281,12 +194,9 @@ Specs.Pocket = {
 	details = function(car)
 		shell(car, { r1 = 0.22, r2 = 0.83, pillar = { 0.84, 0.04 }, posts = { 0.44, 0.72 }, roof = "Accent" })
 		black(car, "front", V2(0, 1.75), V2(2.3, 1.62), V2(2.0, 1.0), V2(0, 0.98), 8)
-		CK.panel(car, "Trim", "frontCorner", { V2(0.95, 2.62), V2(1.7, 2.72), V2(2.4, 2.74), V2(2.9, 2.68) }, { V2(1.05, 2.12), V2(1.7, 2.05), V2(2.3, 2.12), V2(2.8, 2.35) }, 0.03, 3, 32)
-		star(car, "LightF", "frontCorner", V2(1.9, 2.4), 0.82, 0.25)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.2, 1.45), V2(2.65, 1.5), V2(2.6, 1.36), V2(2.25, 1.32), 0.04, 2, 1, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(0.95, 2.6), V2(1.9, 2.76), V2(2.95, 2.7), V2(2.88, 2.36), V2(2.3, 2.06), V2(1.6, 2.0), V2(1.0, 2.12) }, round = 0.2, proj = { { 1.5, 2.36, 0.18 }, { 2.15, 2.4, 0.15 } }, rings = { { 1.5, 2.36, 0.29, "LightD", 0.03 } }, amber = { V2(2.5, 2.54), V2(2.78, 2.56) } })
 		splitter(car, 0, 0.2, 2.9, 0.12)
-		CK.panel(car, "Trim", "rearCorner", { V2(1.6, 3.35), V2(2.4, 3.35), V2(3.0, 3.3) }, { V2(1.7, 2.6), V2(2.4, 2.6), V2(2.95, 2.75) }, 0.03, 3, 34)
-		star(car, "LightR", "rearCorner", V2(2.3, 3.0), 0.66, 0.32)
+		Lamp.unit(car, { view = "rearCorner", rear = true, out = { V2(1.6, 3.32), V2(2.4, 3.34), V2(3.0, 3.28), V2(2.95, 2.75), V2(2.4, 2.58), V2(1.7, 2.58) }, round = 0.18, rings = { { 2.05, 2.98, 0.22 } }, leds = { { V2(2.05, 2.98), V2(2.05, 2.98), 1, 0.13, 0.13 } }, strips = { { { V2(2.75, 3.16), V2(2.75, 2.84) }, 0.05 } }, amber = { V2(2.45, 3.14), V2(2.45, 3.0) }, white = { V2(2.45, 2.86), V2(2.45, 2.72) } })
 		plate(car, 2.0)
 		diffuser(car, 1.0, 1.4, 2.1, 2)
 		exhaust(car, 1.9, 1.2, 0.24)
@@ -325,21 +235,18 @@ Specs.Regent = {
 			local x = 0.12 + i * 0.22
 			CK.quadPanel(car, "Metal", "front", V2(x - 0.03, 2.58), V2(x + 0.03, 2.58), V2(x + 0.03, 1.97), V2(x - 0.03, 1.97), 0.085, 1, 1, 35)
 		end
-		CK.panel(car, "Trim", "frontCorner", { V2(1.35, 2.72), V2(2.2, 2.74), V2(3.05, 2.72) }, { V2(1.35, 2.06), V2(2.2, 2.05), V2(3.0, 2.1) }, 0.03, 3, 32)
-		segments(car, "LightF", "frontCorner", 1.45, 2.5, 2.16, 2.62, 3, 0)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.56, 2.62), V2(2.95, 2.62), V2(2.92, 2.18), V2(2.56, 2.16), 0.06, 2, 1, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.35, 2.72), V2(3.05, 2.72), V2(3.0, 2.08), V2(1.35, 2.05) }, bezel = "Metal", lip = 0.05, refl = { { 1.72, 2.39, 0.24 }, { 2.3, 2.4, 0.24 } }, amber = { V2(2.78, 2.6), V2(2.78, 2.22) }, amberR = 0.07 })
 		CK.quadPanel(car, "Metal", "front", V2(0, 1.62), V2(3.5, 1.6), V2(3.5, 1.38), V2(0, 1.38), 0.1, 14, 1, 36, 0.16)
 		black(car, "front", V2(0, 1.28), V2(2.2, 1.26), V2(2.0, 1.04), V2(0, 1.02), 6, 37)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 3.0), V2(3.55, 2.98), V2(3.45, 2.32), V2(0, 2.32), 0.03, 12, 2, 34)
-		segments(car, "LightR", "rear", 1.15, 3.4, 2.42, 2.9, 5, 0)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(1.15, 2.95), V2(3.42, 2.93), V2(3.38, 2.38), V2(1.15, 2.38) }, bezel = "Metal", leds = { { V2(1.7, 2.67), V2(2.85, 2.67), 4, 0.27, 0.36 } }, amber = { V2(3.18, 2.8), V2(3.18, 2.52) }, white = { V2(1.36, 2.8), V2(1.36, 2.52) } })
 		CK.quadPanel(car, "Metal", "rear", V2(0, 1.72), V2(3.5, 1.7), V2(3.5, 1.46), V2(0, 1.46), 0.1, 14, 1, 38, 0.16)
 		plate(car, 2.66)
 		exhaust(car, 2.3, 0.98, 0.17)
 		doors(car, -2.9, 0.85, 1.2, 3.2)
-		doors(car, 0.95, 4.1, 1.2, 3.25)
+		doors(car, 0.95, 3.85, 1.2, 3.25)
 		CK.line(car, "Trim", "top", { V2(0, -8.9), V2(3.0, -8.75), V2(3.1, -4.0) }, 0.055)
 		CK.line(car, "Trim", "top", { V2(0, 6.5), V2(3.0, 6.45), V2(3.1, 9.2) }, 0.055)
-		CK.line(car, "Metal", "side", { V2(-7.8, 2.05), V2(-3.8, 2.02) }, 0.07, 0.05)
 		CK.line(car, "Metal", "side", { V2(-3.6, 2.02), V2(3.6, 2.02) }, 0.07, 0.05)
 		mirrors(car, -2.7, 3.7, 3.5)
 		CK.interior(car, { x = 1.6, seatZ = 0.2, dashZ = -2.3, rows = 2, rowGap = 3.4, y = 2.4 })
@@ -370,9 +277,7 @@ Specs.Grit = {
 		shell(car, { r1 = 0.33, r2 = 0.86, pillar = { 0.84, 0.04 }, posts = {} })
 		black(car, "front", V2(0, 3.5), V2(3.0, 3.48), V2(2.9, 2.2), V2(0, 2.18), 10, 31)
 		CK.quadPanel(car, "Body", "front", V2(0, 2.98), V2(2.1, 2.98), V2(2.1, 2.72), V2(0, 2.72), 0.09, 6, 1, 36, 0.1)
-		black(car, "frontCorner", V2(2.15, 3.55), V2(3.45, 3.55), V2(3.4, 2.15), V2(2.2, 2.15), 4, 32)
-		bracket(car, "LightF", "frontCorner", 2.3, 2.3, 3.42, 0.6, 0.17)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(3.05, 3.42), V2(3.3, 3.42), V2(3.3, 2.3), V2(3.05, 2.3), 0.07, 1, 3, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(2.18, 3.52), V2(3.45, 3.52), V2(3.4, 2.18), V2(2.22, 2.18) }, depth = 0.42, proj = { { 2.72, 3.12, 0.2 }, { 2.72, 2.58, 0.2 } }, strips = { { { V2(2.98, 3.41), V2(2.33, 3.41), V2(2.33, 2.29), V2(2.98, 2.29) }, 0.05, "LightD" } }, amber = { V2(3.24, 3.38), V2(3.22, 2.34) } })
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.02), V2(3.9, 2.0), V2(3.8, 1.35), V2(0, 1.35), 0.16, 14, 2, 37, 0.3)
 		CK.quadPanel(car, "Metal", "front", V2(0, 1.55), V2(1.6, 1.55), V2(1.4, 1.2), V2(0, 1.2), 0.22, 6, 1, 38, 0.1)
 		for i = -1, 1 do
@@ -380,8 +285,7 @@ Specs.Grit = {
 		end
 		black(car, "rear", V2(0, 3.95), V2(2.9, 3.95), V2(2.9, 2.0), V2(0, 2.0), 8, 34)
 		CK.quadPanel(car, "Body", "rear", V2(0, 3.85), V2(2.8, 3.85), V2(2.8, 2.1), V2(0, 2.1), 0.07, 8, 3, 36, 0.05)
-		black(car, "rear", V2(3.05, 3.95), V2(3.9, 3.95), V2(3.85, 2.0), V2(3.05, 2.0), 3, 35)
-		bracket(car, "LightR", "rear", 3.75, 2.15, 3.8, 0.6, 0.2, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.06, 3.92), V2(3.86, 3.92), V2(3.82, 2.04), V2(3.06, 2.04) }, strips = { { { V2(3.22, 3.78), V2(3.7, 3.78), V2(3.68, 2.18), V2(3.22, 2.18) }, 0.065 } }, leds = { { V2(3.4, 3.42), V2(3.4, 3.42), 1, 0.3, 0.34 } }, amber = { V2(3.4, 3.1), V2(3.4, 2.86) }, white = { V2(3.4, 2.68), V2(3.4, 2.44) } })
 		CK.quadPanel(car, "Metal", "rear", V2(0, 1.8), V2(3.8, 1.8), V2(3.7, 1.35), V2(0, 1.35), 0.2, 12, 1, 40, 0.3)
 		plate(car, 2.6)
 		exhaust(car, 3.1, 1.2, 0.2)
@@ -417,17 +321,15 @@ Specs.Takt = {
 		black(car, "front", V2(0, 2.0), V2(2.2, 1.9), V2(2.9, 0.95), V2(0, 0.9), 10, 31)
 		fins(car, "Metal", "front", { 1.35, 1.65, 1.95 }, 1.05, 1.78, 0.07)
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.5), V2(1.3, 2.52), V2(1.25, 2.4), V2(0, 2.38), 0.04, 5, 1, 36)
-		CK.panel(car, "Trim", "frontCorner", { V2(1.25, 2.72), V2(2, 2.82), V2(2.7, 2.88), V2(3.25, 2.92) }, { V2(1.2, 2.18), V2(2, 2.2), V2(2.7, 2.3), V2(3.1, 2.55) }, 0.03, 3, 32)
-		blades(car, "LightF", "frontCorner", 1.4, 3.05, 2.58, 0.24, 0.11, 0.16)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.22, 2.71), V2(2.0, 2.82), V2(3.25, 2.9), V2(3.1, 2.55), V2(2.7, 2.3), V2(1.2, 2.17) }, proj = { { 1.62, 2.41, 0.15 }, { 2.2, 2.47, 0.15 } }, strips = { { { V2(1.33, 2.63), V2(2.1, 2.73), V2(3.05, 2.8) }, 0.035, "LightD" }, { { V2(1.33, 2.27), V2(1.9, 2.28) }, 0.03, "LightD" } }, amber = { V2(2.62, 2.52), V2(2.96, 2.64) } })
 		splitter(car, 0, 0.22, 3.3, 0.12)
-		CK.panel(car, "Trim", "rearCorner", { V2(0.9, 3.28), V2(2, 3.3), V2(3.2, 3.25) }, { V2(1.0, 2.62), V2(2, 2.62), V2(3.05, 2.8) }, 0.03, 3, 34)
-		blades(car, "LightR", "rearCorner", 1.1, 3.0, 3.12, 0.26, 0.13, 0.05)
+		Lamp.unit(car, { view = "rearCorner", rear = true, out = { V2(0.92, 3.26), V2(2, 3.3), V2(3.18, 3.24), V2(3.05, 2.8), V2(2, 2.6), V2(1.0, 2.6) }, strips = { { { V2(1.06, 3.15), V2(3.02, 3.15) }, 0.05 }, { { V2(1.1, 2.98), V2(2.96, 3.0) }, 0.05 } }, amber = { V2(1.95, 2.8), V2(2.7, 2.86) }, white = { V2(1.2, 2.75), V2(1.65, 2.75) } })
 		CK.quadPanel(car, "LightR", "rear", V2(0, 3.1), V2(1.1, 3.1), V2(1.1, 3.04), V2(0, 3.04), 0.05, 4, 1, 35)
 		plate(car, 2.35)
 		diffuser(car, 0.95, 1.42, 2.7, 3)
 		exhaust(car, 1.95, 1.12, 0.24, 2)
 		doors(car, -3.0, 0.9, 1.1, 3.2)
-		doors(car, 1.0, 4.25, 1.1, 3.3)
+		doors(car, 1.0, 3.8, 1.1, 3.3)
 		CK.line(car, "Trim", "top", { V2(0, -8.3), V2(2.5, -7.9), V2(3.0, -4.2) }, 0.055)
 		CK.line(car, "Trim", "top", { V2(0, 7.5), V2(2.9, 7.4), V2(3.1, 8.7) }, 0.055)
 		skirt(car, -3.9, 3.65, 0.52, 0.12, 0.18)
@@ -461,18 +363,15 @@ Specs.Warden = {
 		for i = 0, 2 do
 			CK.quadPanel(car, "Body", "front", V2(0, 3.3 - i * 0.32), V2(2.0, 3.3 - i * 0.32), V2(2.0, 3.16 - i * 0.32), V2(0, 3.16 - i * 0.32), 0.08, 6, 1, 36)
 		end
-		black(car, "frontCorner", V2(1.85, 3.5), V2(3.4, 3.5), V2(3.3, 2.35), V2(1.95, 2.35), 4, 32)
-		bracket(car, "LightF", "frontCorner", 2.02, 2.46, 3.4, 0.62, 0.15)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.95, 3.4), V2(3.2, 3.4), V2(3.15, 2.46), V2(2.95, 2.46), 0.07, 1, 3, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.88, 3.48), V2(3.38, 3.48), V2(3.3, 2.37), V2(1.96, 2.37) }, depth = 0.42, proj = { { 2.5, 3.14, 0.19 }, { 2.5, 2.68, 0.19 } }, strips = { { { V2(2.75, 3.38), V2(2.06, 3.38), V2(2.1, 2.47), V2(2.75, 2.47) }, 0.05, "LightD" } }, amber = { V2(3.1, 3.36), V2(3.05, 2.5) } })
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.18), V2(3.8, 2.14), V2(3.7, 1.4), V2(0, 1.38), 0.12, 14, 2, 37, 0.25)
 		CK.quadPanel(car, "Metal", "front", V2(0, 1.6), V2(1.5, 1.6), V2(1.3, 1.25), V2(0, 1.25), 0.18, 6, 1, 38, 0.1)
-		black(car, "rear", V2(2.95, 4.1), V2(3.85, 4.1), V2(3.75, 2.3), V2(2.95, 2.3), 3, 34)
-		bracket(car, "LightR", "rear", 3.6, 2.45, 3.95, 0.52, 0.18, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(2.98, 4.06), V2(3.76, 4.04), V2(3.68, 2.34), V2(2.98, 2.34) }, strips = { { { V2(3.12, 3.92), V2(3.6, 3.9), V2(3.56, 2.48), V2(3.12, 2.48) }, 0.06 } }, leds = { { V2(3.3, 3.55), V2(3.3, 3.55), 1, 0.26, 0.34 } }, amber = { V2(3.3, 3.24), V2(3.3, 3.02) }, white = { V2(3.3, 2.84), V2(3.3, 2.64) } })
 		CK.quadPanel(car, "Trim", "rear", V2(0, 2.0), V2(3.7, 2.0), V2(3.6, 1.45), V2(0, 1.45), 0.14, 12, 2, 40, 0.25)
 		plate(car, 3.0)
 		exhaust(car, 2.8, 1.2, 0.2)
 		doors(car, -3.1, 0.75, 1.5, 4.18)
-		doors(car, 0.85, 4.1, 1.5, 4.2)
+		doors(car, 0.85, 3.6, 1.5, 4.2)
 		CK.line(car, "Trim", "top", { V2(0, -8.4), V2(3.0, -8.2), V2(3.3, -4.4) }, 0.055)
 		skirt(car, -3.9, 3.55, 0.88, 0.36, 0.16)
 		mirrors(car, -2.95, 4.75, 3.7, "Trim")
@@ -507,12 +406,11 @@ local function vandal(widow)
 			shell(car, { r1 = 0.27, r2 = 0.58, pillar = { 0.66, 0.06 }, posts = { 0.485 } })
 			black(car, "front", V2(0, 2.72), V2(3.45, 2.7), V2(3.3, 1.98), V2(0, 1.96), 14, 31)
 			CK.quadPanel(car, "Metal", "front", V2(0, 2.4), V2(1.5, 2.4), V2(1.5, 2.3), V2(0, 2.3), 0.08, 5, 1, 35)
-			black(car, "frontCorner", V2(1.6, 2.74), V2(3.3, 2.74), V2(3.2, 2.0), V2(1.7, 2.0), 6, 32)
-			segments(car, "LightF", "frontCorner", 1.7, 3.1, 2.12, 2.6, 4, -0.1)
+			Lamp.unit(car, { view = "frontCorner", out = { V2(1.6, 2.72), V2(3.28, 2.72), V2(3.2, 2.02), V2(1.68, 2.02) }, proj = { { 2.02, 2.32, 0.18 }, { 2.56, 2.32, 0.15 } }, strips = { { { V2(1.76, 2.62), V2(1.82, 2.12) }, 0.04, "LightD" }, { { V2(2.26, 2.62), V2(2.32, 2.12) }, 0.04, "LightD" }, { { V2(2.78, 2.62), V2(2.84, 2.12) }, 0.04, "LightD" } }, amber = { V2(3.06, 2.6), V2(3.03, 2.16) } })
 			black(car, "front", V2(0, 1.62), V2(2.9, 1.6), V2(2.6, 1.12), V2(0, 1.1), 10, 37)
 			splitter(car, 0, 0.34, 3.5, 0.15)
 			CK.quadPanel(car, "Trim", "rear", V2(0, 3.18), V2(3.75, 3.14), V2(3.6, 2.42), V2(0, 2.42), 0.03, 14, 2, 34)
-			segments(car, "LightR", "rear", 0.12, 3.6, 2.56, 3.04, 9, 0.1)
+			Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.95, 3.09), V2(3.6, 3.06), V2(3.5, 2.5), V2(0.95, 2.5) }, leds = { { V2(1.62, 2.8), V2(2.94, 2.8), 3, 0.24, 0.38 }, { V2(1.25, 2.8), V2(1.25, 2.8), 1, 0.24, 0.38 } }, amber = { V2(3.3, 2.95), V2(3.28, 2.64) }, amberR = 0.08, white = { V2(1.43, 2.9), V2(1.43, 2.7) } })
 			plate(car, 1.85)
 			diffuser(car, 1.05, 1.45, 2.4, 2)
 			exhaust(car, 2.5, 1.18, 0.27, 2)
@@ -569,12 +467,10 @@ Specs.Slab = {
 	details = function(car)
 		shell(car, { r1 = 0.24, r2 = 0.92, pillar = { 0.88, 0.05 }, posts = { 0.52 }, roof = "Trim" })
 		black(car, "front", V2(0, 3.95), V2(3.75, 3.95), V2(3.7, 2.55), V2(0, 2.55), 14, 31)
-		dots(car, "LightF", "front", 0.16, 2.76, 12, 4, 0.31, 0.17, function(i, j)
-			return i >= 8 or (j == 3) or (i >= 5 and j == 0)
-		end)
+		Lamp.unit(car, { view = "front", out = { V2(0.1, 3.86), V2(3.68, 3.86), V2(3.66, 3.4), V2(0.1, 3.4) }, round = 0.08, depth = 0.5, leds = { { V2(1.7, 3.56), V2(3.3, 3.56), 6, 0.2, 0.17 } }, strips = { { { V2(0.12, 3.76), V2(3.55, 3.76) }, 0.045, "LightD" } }, amber = { V2(3.54, 3.66), V2(3.54, 3.48) } })
 		black(car, "front", V2(0, 1.95), V2(3.4, 1.95), V2(3.1, 1.5), V2(0, 1.5), 12, 37)
 		black(car, "rear", V2(0, 4.0), V2(3.75, 4.0), V2(3.7, 3.1), V2(0, 3.1), 14, 34)
-		dots(car, "LightR", "rear", 0.16, 3.3, 12, 2, 0.31, 0.19)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.1, 3.92), V2(3.68, 3.92), V2(3.66, 3.4), V2(0.1, 3.4) }, round = 0.08, leds = { { V2(0.26, 3.72), V2(3.5, 3.72), 12, 0.18, 0.15 } }, amber = { V2(2.9, 3.5), V2(3.5, 3.5) }, white = { V2(1.9, 3.5), V2(2.5, 3.5) } })
 		plate(car, 2.3)
 		black(car, "rear", V2(0, 1.85), V2(3.5, 1.85), V2(3.2, 1.45), V2(0, 1.45), 12, 40)
 		doors(car, -4.35, -0.6, 1.5, 4.3)
@@ -607,13 +503,10 @@ Specs.Raiju = {
 		black(car, "front", V2(0, 2.1), V2(1.9, 2.02), V2(2.3, 0.9), V2(0, 0.86), 8, 31)
 		CK.quadPanel(car, "Body", "front", V2(0, 1.62), V2(2.05, 1.58), V2(2.1, 1.42), V2(0, 1.44), 0.07, 6, 1, 36, 0.06)
 		CK.quadPanel(car, "Trim", "frontCorner", V2(2.35, 1.75), V2(3.2, 1.85), V2(3.05, 1.0), V2(2.45, 0.95), 0.03, 4, 3, 37)
-		CK.panel(car, "Trim", "frontCorner", { V2(1.15, 2.66), V2(2, 2.84), V2(2.8, 2.95), V2(3.4, 2.98) }, { V2(1.2, 2.12), V2(2, 2.08), V2(2.75, 2.2), V2(3.25, 2.55) }, 0.03, 3, 32)
-		star(car, "LightF", "frontCorner", V2(1.75, 2.42), 0.55, 0.24)
-		star(car, "LightF", "frontCorner", V2(2.7, 2.58), 0.6, 0.28)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.15, 2.65), V2(2, 2.84), V2(3.4, 2.96), V2(3.25, 2.55), V2(2.75, 2.18), V2(2, 2.06), V2(1.2, 2.1) }, proj = { { 1.58, 2.42, 0.16 }, { 2.12, 2.48, 0.16 }, { 2.62, 2.58, 0.13 } }, strips = { { { V2(1.3, 2.19), V2(2.0, 2.16), V2(2.7, 2.28), V2(3.1, 2.55) }, 0.035, "LightD" } }, amber = { V2(2.92, 2.78), V2(3.22, 2.83) } })
 		splitter(car, 0, 0.42, 3.5, 0.14)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 3.2), V2(3.5, 3.18), V2(3.35, 2.5), V2(0, 2.48), 0.03, 12, 2, 34)
-		star(car, "LightR", "rear", V2(2.75, 2.84), 0.66, 0.3)
-		star(car, "LightR", "rear", V2(1.5, 2.84), 0.6, 0.27)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(1.1, 3.12), V2(3.38, 3.1), V2(3.26, 2.56), V2(1.15, 2.56) }, rings = { { 2.85, 2.84, 0.19 }, { 2.2, 2.84, 0.19 } }, leds = { { V2(2.85, 2.84), V2(2.2, 2.84), 2, 0.12, 0.12 } }, amber = { V2(1.45, 2.98), V2(1.75, 2.98) }, white = { V2(1.45, 2.72), V2(1.75, 2.72) } })
 		plate(car, 1.95)
 		diffuser(car, 0.92, 1.5, 3.0, 4)
 		exhaust(car, 2.2, 1.2, 0.3, 2)
@@ -649,11 +542,10 @@ Specs.Tangent = {
 		CK.quadPanel(car, "Trim", "front", V2(0, 1.5), V2(2.2, 1.45), V2(2.0, 0.92), V2(0, 0.88), 0.03, 8, 2, 31)
 		fins(car, "Metal", "front", { 1.2, 1.45, 1.7 }, 0.98, 1.38, 0.06)
 		CK.quadPanel(car, "Trim", "frontCorner", V2(2.2, 1.5), V2(2.95, 1.62), V2(2.8, 0.95), V2(2.25, 0.9), 0.03, 4, 2, 37)
-		CK.panel(car, "Trim", "frontCorner", { V2(1.35, 2.36), V2(2.1, 2.5), V2(2.8, 2.58), V2(3.3, 2.58) }, { V2(1.5, 2.08), V2(2.1, 2.04), V2(2.75, 2.1), V2(3.1, 2.3) }, 0.03, 3, 32)
-		blades(car, "LightF", "frontCorner", 1.55, 3.1, 2.34, 0.17, 0.085, 0.13)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.4, 2.36), V2(2.1, 2.54), V2(2.8, 2.62), V2(3.25, 2.56), V2(3.1, 2.26), V2(2.75, 2.04), V2(2.1, 1.98), V2(1.5, 2.08) }, round = 0.25, proj = { { 2.1, 2.27, 0.17 } }, strips = { { { V2(1.66, 2.34), V2(1.78, 2.38) }, 0.045, "LightD" }, { { V2(2.5, 2.48), V2(2.64, 2.49) }, 0.045, "LightD" }, { { V2(2.5, 2.13), V2(2.64, 2.15) }, 0.045, "LightD" }, { { V2(1.66, 2.14), V2(1.78, 2.12) }, 0.045, "LightD" } }, amber = { V2(2.88, 2.38), V2(3.06, 2.44) } })
 		splitter(car, 0, 0.26, 3.2, 0.12)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 2.48), V2(3.4, 2.44), V2(3.35, 2.02), V2(0, 2.02), 0.03, 14, 2, 34)
-		blades(car, "LightR", "rear", 0, 3.3, 2.36, 0.2, 0.09, 0)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.95, 2.45), V2(3.3, 2.42), V2(3.25, 2.05), V2(0.95, 2.05) }, round = 0.1, strips = { { { V2(1.02, 2.35), V2(3.18, 2.33) }, 0.05 } }, amber = { V2(2.3, 2.16), V2(3.1, 2.16) }, white = { V2(1.2, 2.16), V2(1.7, 2.16) } })
 		plate(car, 1.62)
 		diffuser(car, 0.9, 1.28, 2.6, 3)
 		exhaust(car, 0.35, 1.12, 0.28, 2)
@@ -686,12 +578,11 @@ Specs.Hush = {
 	details = function(car)
 		shell(car, { r1 = 0.4, r2 = 0.62, pillar = { 0.86, 0.06 }, posts = { 0.5 }, roof = "Glass" })
 		black(car, "front", V2(0, 2.34), V2(2.2, 2.3), V2(2.2, 1.86), V2(0, 1.88), 10, 31)
-		black(car, "frontCorner", V2(1.7, 2.5), V2(3.2, 2.62), V2(3.1, 2.06), V2(1.8, 1.92), 6, 32)
-		dots(car, "LightF", "front", 0.14, 1.98, 7, 2, 0.27, 0.13)
-		dots(car, "LightF", "frontCorner", 1.98, 2.12, 5, 2, 0.24, 0.17)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.7, 2.48), V2(3.2, 2.62), V2(3.1, 2.06), V2(1.8, 1.92) }, leds = { { V2(1.98, 2.27), V2(2.82, 2.36), 4, 0.17, 0.12 }, { V2(1.98, 2.08), V2(2.82, 2.16), 4, 0.17, 0.12 } }, strips = { { { V2(1.82, 2.41), V2(3.08, 2.52) }, 0.035, "LightD" } }, amber = { V2(3.02, 2.4), V2(2.99, 2.18) } })
+		Lamp.unit(car, { view = "front", out = { V2(0.08, 2.2), V2(1.3, 2.19), V2(1.3, 2.02), V2(0.08, 2.02) }, round = 0.06, depth = 0.2, strips = { { { V2(0.1, 2.11), V2(1.24, 2.105) }, 0.035, "LightD" } } })
 		CK.quadPanel(car, "Trim", "front", V2(0, 1.2), V2(2.6, 1.24), V2(2.4, 0.94), V2(0, 0.92), 0.03, 10, 1, 37)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 3.05), V2(3.3, 3.02), V2(3.25, 2.42), V2(0, 2.42), 0.03, 12, 2, 34)
-		dots(car, "LightR", "rear", 0.14, 2.58, 12, 2, 0.27, 0.17)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.08, 2.98), V2(3.2, 2.95), V2(3.14, 2.5), V2(0.08, 2.5) }, round = 0.1, leds = { { V2(0.24, 2.84), V2(3.0, 2.83), 12, 0.15, 0.1 } }, amber = { V2(2.4, 2.62), V2(3.0, 2.62) }, white = { V2(1.5, 2.62), V2(2.1, 2.62) } })
 		plate(car, 1.9)
 		diffuser(car, 0.95, 1.35, 2.8, 4)
 		doors(car, -3.2, 0.95, 1.05, 3.12)
@@ -733,11 +624,10 @@ Specs.Falce = {
 		end
 		CK.quadPanel(car, "Trim", "frontCorner", V2(1.1, 1.35), V2(3.0, 1.62), V2(2.8, 0.78), V2(1.3, 0.74), 0.03, 8, 2, 31)
 		CK.quadPanel(car, "Trim", "front", V2(0, 1.0), V2(0.9, 1.02), V2(1.0, 0.76), V2(0, 0.74), 0.03, 4, 1, 37)
-		CK.panel(car, "Trim", "frontCorner", { V2(1.9, 1.9), V2(2.6, 2.3), V2(3.4, 2.62) }, { V2(2.0, 1.62), V2(2.7, 1.72), V2(3.4, 1.95) }, 0.04, 3, 32)
-		arrow(car, "LightF", "frontCorner", 2.1, 3.25, 1.8, 0.06, 0.07, 0.42)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.9, 1.86), V2(2.6, 2.29), V2(3.4, 2.6), V2(3.38, 2.0), V2(2.7, 1.72), V2(2.0, 1.6) }, proj = { { 2.38, 1.91, 0.12 }, { 2.76, 2.04, 0.12 }, { 3.1, 2.18, 0.1 } }, strips = { { { V2(2.02, 1.84), V2(2.6, 2.19), V2(3.28, 2.47) }, 0.032, "LightD" } }, amber = { V2(2.2, 1.7), V2(2.6, 1.78) }, amberR = 0.04 })
 		splitter(car, -0.03, 0.34, 3.3, 0.1)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 3.1), V2(3.7, 3.06), V2(3.5, 2.2), V2(0, 2.2), 0.03, 14, 3, 34)
-		arrow(car, "LightR", "rear", 1.6, 3.45, 2.7, 0.18, 0.11, 0.05)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(1.5, 3.0), V2(3.5, 2.98), V2(3.36, 2.4), V2(1.5, 2.4) }, strips = { { { V2(1.95, 2.88), V2(3.3, 2.72), V2(1.95, 2.52) }, 0.055 } }, amber = { V2(1.95, 2.7), V2(2.6, 2.7) }, white = { V2(1.68, 2.84), V2(1.68, 2.56) } })
 		plate(car, 1.82)
 		diffuser(car, 0.82, 1.5, 3.2, 5)
 		exhaust(car, 0.0001, 2.45, 0.34, 1)
@@ -784,11 +674,10 @@ Specs.Notturna = {
 		Kit.prism(CK.layer(car, "Accent"), CFrame.new(0, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), { V2(-1.4, 4.12), V2(-8.6, 3.3), V2(-8.9, 4.7), V2(-6.4, 4.55) }, 0.09, 55)
 		CK.quadPanel(car, "Trim", "frontCorner", V2(0.9, 1.2), V2(3.1, 1.75), V2(2.9, 0.72), V2(1.0, 0.68), 0.03, 8, 3, 31)
 		CK.quadPanel(car, "Accent", "front", V2(0, 1.12), V2(0.75, 1.14), V2(0.55, 0.72), V2(0, 0.7), 0.06, 3, 1, 37)
-		CK.panel(car, "Trim", "frontCorner", { V2(1.9, 1.85), V2(2.7, 2.35), V2(3.6, 2.8) }, { V2(2.0, 1.58), V2(2.8, 1.72), V2(3.6, 2.05) }, 0.04, 3, 32)
-		arrow(car, "LightF", "frontCorner", 2.1, 3.45, 1.76, 0.05, 0.06, 0.55)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.9, 1.82), V2(2.7, 2.32), V2(3.4, 2.6), V2(3.45, 2.05), V2(2.8, 1.72), V2(2.0, 1.56) }, proj = { { 2.45, 1.9, 0.11 }, { 2.86, 2.06, 0.11 }, { 3.22, 2.24, 0.1 } }, strips = { { { V2(2.02, 1.8), V2(2.7, 2.22), V2(3.32, 2.47) }, 0.03, "LightD" } }, amber = { V2(2.25, 1.66), V2(2.7, 1.76) }, amberR = 0.04 })
 		splitter(car, -0.03, 0.55, 3.6, 0.1)
 		CK.quadPanel(car, "Trim", "rear", V2(0, 2.88), V2(3.75, 2.86), V2(3.5, 1.7), V2(0, 1.7), 0.03, 14, 4, 34)
-		arrow(car, "LightR", "rear", 0.7, 3.6, 2.6, 0.14, 0.09, 0.05)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(0.8, 2.8), V2(3.55, 2.78), V2(3.42, 2.42), V2(0.8, 2.42) }, round = 0.1, strips = { { { V2(0.95, 2.7), V2(3.4, 2.62), V2(2.3, 2.52) }, 0.045 } }, amber = { V2(1.5, 2.52), V2(2.1, 2.52) }, white = { V2(0.96, 2.52), V2(1.3, 2.52) } })
 		exhaust(car, 0.0001, 2.05, 0.36, 1)
 		plate(car, 1.42)
 		diffuser(car, 0.75, 1.3, 3.4, 6)
@@ -832,12 +721,10 @@ Specs.Bulwark = {
 		for i = 0, 5 do
 			CK.quadPanel(car, "Body", "front", V2(0.1 + i * 0.4, 4.5), V2(0.3 + i * 0.4, 4.5), V2(0.28 + i * 0.4, 3.5), V2(0.1 + i * 0.4, 3.5), 0.09, 1, 2, 36)
 		end
-		black(car, "front", V2(2.7, 4.5), V2(3.8, 4.5), V2(3.75, 3.6), V2(2.7, 3.6), 3, 32)
-		bracket(car, "LightF", "front", 2.82, 3.7, 4.4, 0.6, 0.16)
+		Lamp.unit(car, { view = "front", out = { V2(2.7, 4.48), V2(3.78, 4.48), V2(3.74, 3.55), V2(2.7, 3.55) }, bezel = "Body", lip = 0.09, depth = 0.45, refl = { { 3.2, 4.08, 0.31 } }, amber = { V2(2.95, 3.66), V2(3.5, 3.66) } })
 		Kit.tube(CK.layer(car, "Trim"), { V3(0, 3.1, -11.3), V3(3.2, 3.1, -11.2), V3(3.5, 3.4, -11.1), V3(3.5, 4.9, -10.9), V3(3.1, 5.2, -10.8), V3(0, 5.2, -10.9) }, 0.17, 8, 41)
 		Kit.box(CK.layer(car, "Trim"), CFrame.new(1.6, 2.7, -10.6), V3(3.4, 0.7, 0.9), 0.1, 42)
-		black(car, "rear", V2(3.3, 5.0), V2(4.2, 5.0), V2(4.1, 3.6), V2(3.3, 3.6), 3, 34)
-		bracket(car, "LightR", "rear", 4.0, 3.75, 4.85, 0.5, 0.17, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.4, 4.95), V2(4.12, 4.95), V2(4.08, 3.65), V2(3.4, 3.65) }, leds = { { V2(3.75, 4.68), V2(3.75, 4.36), 2, 0.4, 0.22 } }, amber = { V2(3.6, 4.08), V2(3.9, 4.08) }, amberR = 0.08, white = { V2(3.6, 3.82), V2(3.9, 3.82) } })
 		Kit.box(CK.layer(car, "Trim"), CFrame.new(1.8, 2.7, 10.2), V3(3.8, 0.6, 0.8), 0.1, 43)
 		plate(car, 4.0)
 		-- spare wheel, crates and light bar
@@ -876,12 +763,9 @@ Specs.Parcel = {
 		CK.cabPanel(car, "Accent", 0.4, 0.94, 0.72, 0.8, 0.06, 14, 1)
 		CK.cabPanel(car, "Trim", 0.03, 0.36, 0.95, 1, 0.05, 10, 1)
 		black(car, "front", V2(0, 3.3), V2(2.2, 3.28), V2(2.1, 2.5), V2(0, 2.5), 8, 31)
-		black(car, "frontCorner", V2(1.7, 3.35), V2(3.2, 3.35), V2(3.1, 2.4), V2(1.8, 2.4), 4, 32)
-		bracket(car, "LightF", "frontCorner", 1.9, 2.5, 3.25, 0.7, 0.16)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.75, 3.25), V2(3.0, 3.25), V2(2.95, 2.5), V2(2.75, 2.5), 0.07, 1, 2, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.7, 3.34), V2(3.18, 3.34), V2(3.1, 2.42), V2(1.8, 2.42) }, refl = { { 2.3, 2.9, 0.3 } }, strips = { { { V2(1.84, 3.24), V2(1.9, 2.54) }, 0.04, "LightD" } }, amber = { V2(2.9, 3.2), V2(2.86, 2.58) }, amberR = 0.075 })
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.1), V2(3.7, 2.05), V2(3.6, 1.3), V2(0, 1.3), 0.1, 14, 2, 37, 0.2)
-		black(car, "rear", V2(3.2, 4.0), V2(3.8, 4.0), V2(3.75, 2.3), V2(3.2, 2.3), 2, 34)
-		bracket(car, "LightR", "rear", 3.7, 2.4, 3.9, 0.4, 0.18, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.2, 3.98), V2(3.78, 3.98), V2(3.73, 2.32), V2(3.2, 2.32) }, leds = { { V2(3.48, 3.72), V2(3.47, 3.3), 2, 0.34, 0.3 } }, amber = { V2(3.34, 2.96), V2(3.6, 2.96) }, amberR = 0.08, white = { V2(3.34, 2.62), V2(3.58, 2.62) } })
 		CK.quadPanel(car, "Trim", "rear", V2(0, 1.9), V2(3.8, 1.9), V2(3.7, 1.3), V2(0, 1.3), 0.1, 12, 2, 40, 0.2)
 		plate(car, 2.9)
 		doors(car, -6.2, -2.4, 1.4, 4.1)
@@ -895,6 +779,7 @@ Specs.Parcel = {
 -- Fire engine for the Rescue team
 Specs.Engine = {
 	id = "Engine",
+	bar = V3(0, 9.75, -12.6),
 	L = 32,
 	floor = 3.6,
 	wheel = { r = 2.0, w = 1.5, zf = -9.6, zr = 8.8, style = "steel", rim = 0.6, lift = 0.05 },
@@ -932,12 +817,9 @@ Specs.Engine = {
 		for k = 0, 3 do
 			CK.quadPanel(car, "Metal", "front", V2(0, 3.86 - k * 0.32), V2(2.35, 3.86 - k * 0.32), V2(2.35, 3.74 - k * 0.32), V2(0, 3.74 - k * 0.32), 0.09, 8, 1, 36)
 		end
-		black(car, "front", V2(2.7, 4.0), V2(4.1, 4.0), V2(4.1, 2.7), V2(2.7, 2.7), 4, 32)
-		bracket(car, "LightF", "front", 2.85, 2.85, 3.85, 0.75, 0.22)
-		CK.quadPanel(car, "LightA", "front", V2(3.75, 3.85), V2(4.0, 3.85), V2(4.0, 2.85), V2(3.75, 2.85), 0.08, 1, 2, 33)
+		Lamp.unit(car, { view = "front", out = { V2(2.7, 4.0), V2(4.08, 4.0), V2(4.08, 2.7), V2(2.7, 2.7) }, bezel = "Metal", lip = 0.07, depth = 0.42, refl = { { 3.12, 3.66, 0.26 }, { 3.12, 3.05, 0.26 } }, strips = { { { V2(3.52, 3.86), V2(3.52, 2.84) }, 0.05, "LightD" } }, amber = { V2(3.82, 3.84), V2(3.82, 2.86) }, amberR = 0.09 })
 		Kit.box(CK.layer(car, "Metal"), CFrame.new(2.35, 1.95, -16.5), V3(4.7, 1.1, 1.5), 0.2, 47)
-		black(car, "rear", V2(3.4, 4.3), V2(4.3, 4.3), V2(4.3, 2.2), V2(3.4, 2.2), 2, 34)
-		bracket(car, "LightR", "rear", 4.2, 2.35, 4.15, 0.5, 0.22, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.42, 4.26), V2(4.28, 4.26), V2(4.28, 2.24), V2(3.42, 2.24) }, bezel = "Metal", lip = 0.06, leds = { { V2(3.85, 3.96), V2(3.85, 3.48), 2, 0.56, 0.32 } }, amber = { V2(3.6, 3.04), V2(4.1, 3.04) }, amberR = 0.1, white = { V2(3.6, 2.58), V2(4.1, 2.58) } })
 		CK.quadPanel(car, "Metal", "rear", V2(0, 1.95), V2(4.4, 1.95), V2(4.3, 1.4), V2(0, 1.4), 0.3, 12, 1, 40, 0.3)
 		for k = 0, 3 do
 			CK.quadPanel(car, k % 2 == 0 and "LightA" or "Trim", "rear", V2(0, 4.2 - k * 0.42), V2(3.2, 4.2 - k * 0.42), V2(3.2, 3.9 - k * 0.42), V2(0, 3.9 - k * 0.42), 0.05, 6, 1, 48)
@@ -963,6 +845,7 @@ Specs.Engine = {
 -- Ambulance: a tall box behind a van nose
 Specs.Medic = {
 	id = "Medic",
+	bar = V3(0, 7.72, -4.6),
 	L = 22,
 	floor = 3.2,
 	wheel = { r = 1.5, w = 1.1, zf = -7.4, zr = 6.6, style = "steel", rim = 0.62 },
@@ -987,12 +870,9 @@ Specs.Medic = {
 		CK.cabPanel(car, "Trim", 0.03, 0.29, 0.955, 1, 0.05, 10, 1)
 		CK.cabPanel(car, "Glass", 0.5, 0.64, 0.84, 0.96, 0.08, 5, 1)
 		black(car, "front", V2(0, 3.3), V2(2.2, 3.28), V2(2.1, 2.5), V2(0, 2.5), 8, 31)
-		black(car, "frontCorner", V2(1.7, 3.35), V2(3.2, 3.35), V2(3.1, 2.4), V2(1.8, 2.4), 4, 32)
-		bracket(car, "LightF", "frontCorner", 1.9, 2.5, 3.25, 0.7, 0.16)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(2.75, 3.25), V2(3.0, 3.25), V2(2.95, 2.5), V2(2.75, 2.5), 0.07, 1, 2, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(1.7, 3.34), V2(3.18, 3.34), V2(3.1, 2.42), V2(1.8, 2.42) }, refl = { { 2.3, 2.9, 0.3 } }, strips = { { { V2(1.84, 3.24), V2(1.9, 2.54) }, 0.04, "LightD" } }, amber = { V2(2.9, 3.2), V2(2.86, 2.58) }, amberR = 0.075 })
 		CK.quadPanel(car, "Trim", "front", V2(0, 2.1), V2(3.7, 2.05), V2(3.6, 1.3), V2(0, 1.3), 0.1, 14, 2, 37, 0.2)
-		black(car, "rear", V2(3.2, 4.0), V2(3.9, 4.0), V2(3.85, 2.3), V2(3.2, 2.3), 2, 34)
-		bracket(car, "LightR", "rear", 3.8, 2.4, 3.9, 0.4, 0.18, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.24, 3.98), V2(3.86, 3.98), V2(3.82, 2.32), V2(3.24, 2.32) }, leds = { { V2(3.54, 3.72), V2(3.53, 3.3), 2, 0.38, 0.3 } }, amber = { V2(3.38, 2.96), V2(3.68, 2.96) }, amberR = 0.08, white = { V2(3.38, 2.62), V2(3.66, 2.62) } })
 		CK.quadPanel(car, "Accent", "rear", V2(0, 3.9), V2(3.0, 3.9), V2(3.0, 3.3), V2(0, 3.3), 0.04, 6, 1, 36)
 		CK.quadPanel(car, "Metal", "rear", V2(0, 1.9), V2(3.9, 1.9), V2(3.8, 1.3), V2(0, 1.3), 0.2, 12, 1, 40, 0.3)
 		plate(car, 2.7)
@@ -1005,6 +885,7 @@ Specs.Medic = {
 -- Tow truck: a work cab with a boom and a wheel lift
 Specs.Hauler = {
 	id = "Hauler",
+	bar = V3(0, 7.05, -1.5),
 	L = 23,
 	floor = 3.1,
 	wheel = { r = 1.75, w = 1.35, zf = -7.4, zr = 6.8, style = "steel", lift = 0.08, rim = 0.6, arch = 1.12 },
@@ -1024,15 +905,12 @@ Specs.Hauler = {
 		shell(car, { r1 = 0.33, r2 = 0.86, pillar = { 0.84, 0.04 }, posts = {} })
 		black(car, "front", V2(0, 3.75), V2(2.8, 3.72), V2(2.7, 2.3), V2(0, 2.3), 10, 31)
 		fins(car, "Metal", "front", { 0.3, 0.9, 1.5, 2.1 }, 2.45, 3.6, 0.16)
-		black(car, "frontCorner", V2(2.2, 3.75), V2(3.6, 3.75), V2(3.5, 2.3), V2(2.25, 2.3), 4, 32)
-		bracket(car, "LightF", "frontCorner", 2.4, 2.45, 3.62, 0.6, 0.18)
-		CK.quadPanel(car, "LightA", "frontCorner", V2(3.15, 3.62), V2(3.42, 3.62), V2(3.42, 2.45), V2(3.15, 2.45), 0.07, 1, 3, 33)
+		Lamp.unit(car, { view = "frontCorner", out = { V2(2.2, 3.72), V2(3.58, 3.72), V2(3.5, 2.34), V2(2.25, 2.34) }, bezel = "Metal", lip = 0.05, depth = 0.42, refl = { { 2.68, 3.32, 0.27 }, { 2.7, 2.72, 0.27 } }, strips = { { { V2(3.06, 3.6), V2(3.04, 2.46) }, 0.04, "LightD" } }, amber = { V2(3.33, 3.58), V2(3.28, 2.5) }, amberR = 0.08 })
 		CK.quadPanel(car, "Metal", "front", V2(0, 2.15), V2(4.0, 2.1), V2(3.9, 1.5), V2(0, 1.5), 0.24, 14, 1, 37, 0.4)
 		for _, sz in { { -10.9, -9.7 }, { -5.1, 4.4 }, { 9.2, 11 } } do
 			CK.quadPanel(car, "Accent", "side", V2(sz[1], 3.4), V2(sz[2], 3.4), V2(sz[2], 2.8), V2(sz[1], 2.8), 0.03, 8, 1, 45)
 		end
-		black(car, "rear", V2(3.1, 3.95), V2(4.0, 3.95), V2(3.95, 2.1), V2(3.1, 2.1), 3, 35)
-		bracket(car, "LightR", "rear", 3.9, 2.25, 3.8, 0.6, 0.2, -1)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.12, 3.92), V2(3.96, 3.92), V2(3.92, 2.14), V2(3.12, 2.14) }, leds = { { V2(3.54, 3.64), V2(3.53, 3.2), 2, 0.52, 0.3 } }, amber = { V2(3.3, 2.82), V2(3.78, 2.82) }, amberR = 0.09, white = { V2(3.3, 2.44), V2(3.76, 2.44) } })
 		plate(car, 2.7)
 		doors(car, -4.4, 0.9, 1.7, 4.4)
 		mirrors(car, -4.1, 5.1, 3.95, "Trim")
@@ -1051,11 +929,210 @@ Specs.Hauler = {
 	end,
 }
 
+-- Short desert 4x4: roof rack, bull bar, winch, spare wheel and a snorkel for the dust
+Specs.Dune = {
+	id = "Dune",
+	L = 16.6,
+	floor = 3.2,
+	bar = V3(0, 7.34, 1.4),
+	wheel = { r = 2.0, w = 1.45, zf = -5.1, zr = 4.9, style = "offroad", lift = 0.2, rim = 0.56, arch = 1.13 },
+	top = { { -8.3, 3.95 }, { -7.9, 4.35 }, { -5, 4.55 }, { -3.2, 4.65 }, { 0, 4.7 }, { 8.3, 4.7 } },
+	sh = { { -8.3, 3.85 }, { -7.8, 4.25 }, { -5, 4.5 }, { 0, 4.55 }, { 8.3, 4.6 } },
+	bot = { { -8.3, 2.0 }, { -7, 1.7 }, { -3, 1.5 }, { 3, 1.5 }, { 7, 1.7 }, { 8.3, 2.0 } },
+	half = { { -8.3, 3.7 }, { -7.4, 3.95 }, { -5.1, 4.02 }, { 0, 3.92 }, { 5, 4.02 }, { 8.3, 3.85 } },
+	bowF = 0.35,
+	bowR = 0.12,
+	leanF = { { 1.8, 0.25 }, { 2.7, 0 }, { 4.3, 0.15 } },
+	flare = 0.28,
+	edge = 0.16,
+	bulge = 0.05,
+	tuck = 0.15,
+	cabin = { z0 = -3.3, z3 = 8.05, wr = 3.2, square = 0.7, bowF = 0.35, bowR = 0.1, br = 0.92, roof = { { -3.3, 4.6 }, { -2.5, 5.7 }, { -1.7, 6.6 }, { 0, 6.85 }, { 7.2, 6.85 }, { 7.8, 6.5 }, { 8.05, 4.7 } } },
+	details = function(car)
+		shell(car, { r1 = 0.17, r2 = 0.95, pillar = { 0.9, 0.02 }, posts = { 0.4, 0.68 }, postW = 0.04 })
+		local trim, metal, acc = CK.layer(car, "Trim"), CK.layer(car, "Metal"), CK.layer(car, "Accent")
+		-- face: seven upright slots between two big round lamps
+		black(car, "front", V2(0, 3.85), V2(1.75, 3.83), V2(1.7, 2.75), V2(0, 2.75), 6, 31)
+		fins(car, "Body", "front", { 0.24, 0.72, 1.2 }, 2.8, 3.8, 0.22, 0.1)
+		Lamp.unit(car, { view = "front", out = { V2(2.0, 3.8), V2(3.3, 3.78), V2(3.28, 2.75), V2(2.0, 2.75) }, round = 0.45, bezel = "Metal", lip = 0.07, depth = 0.45, refl = { { 2.62, 3.28, 0.36 } }, rings = { { 2.62, 3.28, 0.46, "LightD", 0.035 } } })
+		Lamp.unit(car, { view = "frontCorner", out = { V2(3.5, 3.95), V2(4.02, 3.95), V2(4.0, 3.6), V2(3.5, 3.6) }, depth = 0.2, amber = { V2(3.62, 3.78), V2(3.9, 3.78) }, amberR = 0.09 })
+		-- bumper, bull bar and winch
+		CK.quadPanel(car, "Trim", "front", V2(0, 2.5), V2(3.7, 2.48), V2(3.5, 1.95), V2(0, 1.95), 0.3, 12, 2, 37, 0.5)
+		Kit.tube(trim, { V3(0, 3.95, -9.05), V3(1.7, 3.95, -9.0), V3(2.0, 3.7, -8.98), V3(2.05, 2.3, -8.9) }, 0.13, 8, 41)
+		Kit.tube(trim, { V3(1.0, 3.95, -9.02), V3(1.0, 2.3, -8.95) }, 0.1, 8, 41)
+		Kit.cylinder(metal, CFrame.new(0.42, 2.72, -9.0) * CFrame.Angles(0, 0, math.pi / 2), 0.26, 0.84, 12, 0.05, nil, 42)
+		Kit.box(CK.layer(car, "LightR"), CFrame.new(0.001, 2.2, -9.05), V3(0.3, 0.3, 0.1), 0.05, 42)
+		-- tail: spare wheel, upright lamps, bumper
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.02, 4.3), V2(3.66, 4.28), V2(3.62, 2.75), V2(3.02, 2.75) }, leds = { { V2(3.33, 4.04), V2(3.33, 3.66), 2, 0.4, 0.28 } }, amber = { V2(3.18, 3.36), V2(3.48, 3.36) }, amberR = 0.08, white = { V2(3.18, 3.02), V2(3.48, 3.02) } })
+		CK.quadPanel(car, "Trim", "rear", V2(0, 2.5), V2(3.6, 2.48), V2(3.4, 1.95), V2(0, 1.95), 0.25, 12, 2, 40, 0.4)
+		Kit.cylinder(trim, CFrame.new(0, 4.5, 8.85) * CFrame.Angles(math.pi / 2, 0, 0), 1.55, 0.95, 24, 0.22, nil, 44)
+		Kit.cylinder(metal, CFrame.new(0, 4.5, 9.3) * CFrame.Angles(math.pi / 2, 0, 0), 0.8, 0.14, 16, 0.05, nil, 45)
+		plate(car, 2.68)
+		-- roof rack with four work lamps, a case and a rolled tent
+		for _, z in { -0.9, 1.6, 4.1, 6.6 } do
+			Kit.tube(trim, { V3(0, 7.18, z), V3(2.9, 7.18, z), V3(3.0, 6.7, z) }, 0.08, 6, 46)
+		end
+		Kit.tube(trim, { V3(2.95, 7.4, -0.95), V3(2.95, 7.4, 6.65), V3(0, 7.4, 6.65) }, 0.08, 6, 46)
+		Kit.tube(trim, { V3(2.95, 7.4, -0.95), V3(0, 7.4, -0.95) }, 0.08, 6, 46)
+		for _, x in { 0.75, 2.1 } do
+			Kit.cylinder(trim, CFrame.new(x, 7.62, -1.1) * CFrame.Angles(math.pi / 2, 0, 0), 0.36, 0.34, 14, 0.05, nil, 47)
+			Kit.cylinder(CK.layer(car, "LightF"), CFrame.new(x, 7.62, -1.3) * CFrame.Angles(math.pi / 2, 0, 0), 0.28, 0.08, 14, 0, nil, 48)
+		end
+		Kit.box(acc, CFrame.new(1.3, 7.6, 5.2), V3(2.6, 0.8, 2.2), 0.14, 49)
+		-- jerry can, shovel and snorkel on the sides
+		Kit.box(acc, CFrame.new(4.0, 5.6, 6.6), V3(0.5, 1.5, 1.1), 0.12, 50)
+		Kit.tube(trim, { V3(4.0, 4.4, -4.4), V3(4.02, 5.2, -3.9), V3(3.7, 7.0, -2.2), V3(3.7, 7.4, -2.25) }, 0.15, 8, 51)
+		Kit.box(trim, CFrame.new(3.7, 7.55, -2.35), V3(0.42, 0.4, 0.5), 0.08, 51)
+		CK.quadPanel(car, "Accent", "side", V2(-2.4, 3.9), V2(2.4, 3.9), V2(2.0, 3.2), V2(-2.4, 3.2), 0.02, 12, 2, 52)
+		doors(car, -2.4, 2.0, 1.9, 4.5)
+		CK.line(car, "Trim", "top", { V2(0, -7.5), V2(3.0, -7.3), V2(3.2, -3.5) }, 0.055)
+		skirt(car, -2.7, 2.5, 1.2, 0.5, 0.2)
+		mirrors(car, -2.2, 5.2, 3.75, "Trim")
+		exhaust(car, 2.7, 1.8, 0.18)
+		CK.interior(car, { x = 1.65, seatZ = 0.3, dashZ = -2.0, y = 3.4 })
+	end,
+}
+
+-- Bucket truck: lockers along the sides and an arm that lifts a person up to a stoplight
+Specs.Lifter = {
+	id = "Lifter",
+	L = 23.4,
+	floor = 3.1,
+	bar = V3(0, 7.32, -1.4),
+	-- where the arm turns, seen from the road under the middle of the truck
+	boom = { pivot = V3(0, 7.1, 3.0), reach = 9.4 },
+	wheel = { r = 1.75, w = 1.35, zf = -7.5, zr = 6.8, style = "steel", lift = 0.08, rim = 0.6, arch = 1.12 },
+	top = { { -11.7, 3.9 }, { -11.2, 4.25 }, { -7, 4.5 }, { -5, 4.6 }, { 0, 4.6 }, { 2.4, 4.3 }, { 11.7, 4.3 } },
+	sh = { { -11.7, 3.8 }, { -11.1, 4.15 }, { -7, 4.45 }, { 0, 4.5 }, { 2.4, 4.24 }, { 11.7, 4.24 } },
+	bot = { { -11.7, 1.6 }, { -10, 1.35 }, { -3, 1.25 }, { 3, 1.25 }, { 9.8, 1.4 }, { 11.7, 1.6 } },
+	half = { { -11.7, 4.0 }, { -10.2, 4.2 }, { 0, 4.2 }, { 11.7, 4.2 } },
+	bowF = 0.4,
+	bowR = 0.06,
+	flare = 0.2,
+	edge = 0.16,
+	bulge = 0.05,
+	tuck = 0.12,
+	cabin = { z0 = -5.6, z3 = 1.4, cutB = 1.1, wr = 3.3, square = 0.7, bowF = 0.45, bowR = 0.05, br = 0.9, roof = { { -5.6, 4.54 }, { -4.5, 5.8 }, { -3.5, 6.7 }, { -1.8, 6.95 }, { 0.3, 6.9 }, { 1.05, 6.4 }, { 1.4, 4.6 } } },
+	details = function(car)
+		shell(car, { r1 = 0.33, r2 = 0.86, pillar = { 0.84, 0.04 }, posts = {} })
+		black(car, "front", V2(0, 3.75), V2(2.2, 3.72), V2(2.1, 2.5), V2(0, 2.5), 10, 31)
+		for k = 0, 2 do
+			CK.quadPanel(car, "Body", "front", V2(0, 3.58 - k * 0.36), V2(2.0, 3.56 - k * 0.36), V2(2.0, 3.4 - k * 0.36), V2(0, 3.42 - k * 0.36), 0.09, 8, 1, 36, 0.05)
+		end
+		Lamp.unit(car, { view = "frontCorner", out = { V2(2.0, 3.72), V2(3.58, 3.72), V2(3.5, 2.5), V2(2.05, 2.5) }, depth = 0.42, proj = { { 2.45, 3.32, 0.21 }, { 2.45, 2.84, 0.21 } }, strips = { { { V2(2.85, 3.62), V2(2.13, 3.62), V2(2.13, 2.6), V2(2.85, 2.6) }, 0.045, "LightD" } }, amber = { V2(3.24, 3.58), V2(3.2, 2.64) }, amberR = 0.08 })
+		CK.quadPanel(car, "Metal", "front", V2(0, 2.2), V2(4.0, 2.15), V2(3.9, 1.5), V2(0, 1.5), 0.24, 14, 1, 37, 0.4)
+		-- lockers with shut lines and handles
+		local body, trim, metal, acc = CK.layer(car, "Body"), CK.layer(car, "Trim"), CK.layer(car, "Metal"), CK.layer(car, "Accent")
+		Kit.box(body, CFrame.new(3.35, 5.3, 7.2), V3(1.7, 2.2, 8.4), 0.12, 50)
+		for k = 0, 3 do
+			local z = 4.05 + k * 2.1
+			Kit.box(trim, CFrame.new(4.21, 5.3, z - 0.95), V3(0.02, 1.9, 0.07), 0, 51)
+			Kit.box(metal, CFrame.new(4.24, 5.35, z + 0.7), V3(0.08, 0.12, 0.42), 0.03, 52)
+		end
+		Kit.box(acc, CFrame.new(4.215, 4.62, 7.2), V3(0.03, 0.5, 8.0), 0, 53)
+		CK.quadPanel(car, "Accent", "side", V2(-4.9, 3.4), V2(4.2, 3.4), V2(4.2, 2.8), V2(-4.9, 2.8), 0.03, 12, 1, 45)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.12, 3.92), V2(3.96, 3.92), V2(3.92, 2.14), V2(3.12, 2.14) }, leds = { { V2(3.54, 3.64), V2(3.53, 3.2), 2, 0.52, 0.3 } }, amber = { V2(3.3, 2.82), V2(3.78, 2.82) }, amberR = 0.09, white = { V2(3.3, 2.44), V2(3.76, 2.44) } })
+		CK.quadPanel(car, "Metal", "rear", V2(0, 1.95), V2(4.1, 1.95), V2(4.0, 1.4), V2(0, 1.4), 0.3, 12, 1, 40, 0.3)
+		for k = 0, 2 do
+			CK.quadPanel(car, k % 2 == 0 and "LightA" or "Trim", "rear", V2(0, 3.9 - k * 0.4), V2(2.8, 3.9 - k * 0.4), V2(2.8, 3.62 - k * 0.4), V2(0, 3.62 - k * 0.4), 0.05, 6, 1, 48)
+		end
+		plate(car, 2.45)
+		doors(car, -4.6, 0.8, 1.7, 4.4)
+		mirrors(car, -4.3, 5.1, 3.95, "Trim")
+		-- turret, then the arm itself in three pieces that move on their own
+		Kit.cylinder(trim, CFrame.new(0, 4.6, 3.0), 1.3, 0.7, 18, 0.1, nil, 54)
+		Kit.box(acc, CFrame.new(0.4, 5.9, 3.0), V3(0.8, 2.2, 1.5), 0.12, 55)
+		local p = car.spec.boom.pivot
+		local outer, inner, bucket = CK.layer(car, "Boom"), CK.layer(car, "Boom2"), CK.layer(car, "Bucket")
+		for _, m in { outer, inner, bucket } do
+			m.whole = true
+		end
+		Kit.box(outer, CFrame.new(p + V3(0, 0, 3.9)), V3(0.95, 1.0, 9.0), 0.12, 1)
+		Kit.cylinder(outer, CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2), 0.62, 1.7, 16, 0.08, nil, 2)
+		Kit.box(inner, CFrame.new(p + V3(0, 0, 4.6)), V3(0.66, 0.7, 9.2), 0.08, 1)
+		local b = CFrame.new(p + V3(0, -0.9, 10.4))
+		for _, s in { { 0, 0, -1.05, 2.3, 0.14 }, { 0, 0, 1.05, 2.3, 0.14 }, { -1.08, 0, 0, 0.14, 2.24 }, { 1.08, 0, 0, 0.14, 2.24 } } do
+			Kit.box(bucket, b * CFrame.new(s[1], 0, s[3]), V3(s[4], 2.4, s[5]), 0.04, 1)
+			Kit.box(bucket, b * CFrame.new(s[1], 1.24, s[3]), V3(s[4] + 0.16, 0.2, s[5] + 0.16), 0.06, 2)
+		end
+		Kit.box(bucket, b * CFrame.new(0, -1.15, 0), V3(2.2, 0.14, 2.2), 0.03, 1)
+		CK.interior(car, { x = 1.8, seatZ = -1.6, dashZ = -4.2, y = 3.4 })
+	end,
+}
+
+-- Supply truck with a canvas back, for air drops far away from any road
+Specs.Nomad = {
+	id = "Nomad",
+	L = 24,
+	floor = 3.9,
+	bar = V3(0, 8.25, -3.6),
+	wheel = { r = 2.3, w = 1.65, zf = -7.3, zr = 6.6, style = "offroad", lift = 0.25, rim = 0.52, arch = 1.12 },
+	top = { { -12, 4.9 }, { -11.6, 5.3 }, { -8, 5.5 }, { -6.6, 5.55 }, { 0, 5.55 }, { 12, 5.2 } },
+	sh = { { -12, 4.8 }, { -11.5, 5.2 }, { -8, 5.45 }, { 0, 5.45 }, { 12, 5.14 } },
+	bot = { { -12, 2.5 }, { -10.4, 2.0 }, { -3, 1.8 }, { 3, 1.8 }, { 10, 2.0 }, { 12, 2.4 } },
+	half = { { -12, 4.2 }, { -10.6, 4.5 }, { 0, 4.5 }, { 12, 4.5 } },
+	bowF = 0.35,
+	bowR = 0.05,
+	leanF = { { 2.4, 0.4 }, { 3.4, 0 }, { 5.2, 0.2 } },
+	flare = 0.16,
+	edge = 0.14,
+	bulge = 0.02,
+	tuck = 0.2,
+	bed = { z1 = 0.4, z2 = 11.4, y = 4.3 },
+	cabin = { z0 = -7.2, z3 = -0.6, cutB = -0.9, wr = 3.6, square = 0.78, bowF = 0.35, bowR = 0.05, br = 0.9, roof = { { -7.2, 5.5 }, { -6.4, 6.6 }, { -5.6, 7.5 }, { -4.4, 7.8 }, { -1.6, 7.8 }, { -0.95, 7.2 }, { -0.6, 5.6 } } },
+	details = function(car)
+		shell(car, { r1 = 0.3, r2 = 0.88, pillar = { 0.86, 0.03 }, posts = {} })
+		local trim, metal, acc = CK.layer(car, "Trim"), CK.layer(car, "Metal"), CK.layer(car, "Accent")
+		black(car, "front", V2(0, 4.75), V2(2.4, 4.73), V2(2.3, 3.4), V2(0, 3.4), 10, 31)
+		fins(car, "Body", "front", { 0.3, 0.86, 1.42, 1.98 }, 3.5, 4.66, 0.3, 0.1)
+		Lamp.unit(car, { view = "front", out = { V2(2.66, 4.75), V2(4.0, 4.72), V2(3.96, 3.5), V2(2.66, 3.5) }, bezel = "Body", lip = 0.1, depth = 0.45, refl = { { 3.3, 4.22, 0.34 } }, amber = { V2(2.95, 3.66), V2(3.68, 3.66) }, amberR = 0.08 })
+		CK.quadPanel(car, "Trim", "front", V2(0, 3.1), V2(4.2, 3.05), V2(4.0, 2.4), V2(0, 2.4), 0.35, 14, 2, 37, 0.6)
+		Kit.tube(trim, { V3(0, 5.3, -12.9), V3(2.5, 5.3, -12.85), V3(2.8, 5.0, -12.8), V3(2.8, 2.9, -12.7) }, 0.15, 8, 41)
+		-- canvas on hoops
+		local arch = {}
+		for i = 0, 12 do
+			local z = 0.5 + i * 0.9
+			arch[i + 1] = {}
+			local fat = i % 3 == 0 and 0.08 or -0.03
+			for k = 0, 8 do
+				local a = k / 8 * math.pi / 2
+				arch[i + 1][k + 1] = V3(math.sin(a) ^ 0.6 * (4.35 + fat), 6.6 + math.cos(a) ^ 0.7 * (3.1 + fat), z)
+			end
+			arch[i + 1][10] = V3(4.36 + fat, 5.3, z)
+		end
+		Kit.grid(acc, arch, 60, false)
+		Kit.grid(acc, arch, 61, true)
+		for _, z in { 0.55, 11.25 } do
+			local face = {}
+			for k = 1, 10 do
+				local p = arch[1][k]
+				face[k] = { V3(0, 5.3, z), V3(p.X, p.Y, z) }
+			end
+			Kit.grid(acc, face, 62, true)
+			Kit.grid(acc, face, 63, false)
+		end
+		Kit.box(CK.layer(car, "Metal"), CFrame.new(4.4, 7.4, 6.0), V3(0.06, 1.7, 0.5), 0, 64)
+		Kit.box(CK.layer(car, "Metal"), CFrame.new(4.4, 7.4, 6.0), V3(0.06, 0.5, 1.7), 0, 64)
+		Lamp.unit(car, { view = "rear", rear = true, out = { V2(3.4, 4.85), V2(4.25, 4.85), V2(4.2, 3.3), V2(3.4, 3.3) }, leds = { { V2(3.82, 4.58), V2(3.82, 4.2), 2, 0.5, 0.26 } }, amber = { V2(3.6, 3.88), V2(4.05, 3.88) }, amberR = 0.09, white = { V2(3.6, 3.56), V2(4.02, 3.56) } })
+		CK.quadPanel(car, "Trim", "rear", V2(0, 2.9), V2(4.2, 2.9), V2(4.0, 2.3), V2(0, 2.3), 0.2, 12, 1, 40, 0.3)
+		Kit.cylinder(trim, CFrame.new(0, 8.55, -2.8) * CFrame.Angles(0, 0, 0), 1.5, 0.8, 20, 0.2, nil, 44)
+		Kit.cylinder(metal, CFrame.new(3.9, 3.0, -0.6) * CFrame.Angles(math.pi / 2, 0, 0), 0.75, 3.4, 16, 0.12, nil, 45)
+		plate(car, 3.9)
+		doors(car, -4.6, -1.4, 2.4, 5.4)
+		skirt(car, -4.2, -2.0, 1.7, 0.4, 0.2)
+		mirrors(car, -5.9, 6.3, 4.25, "Trim")
+		CK.interior(car, { x = 1.9, seatZ = -3.4, dashZ = -5.9, y = 4.2 })
+	end,
+}
+
+-- how heavy each car is, in Roblox units
+Specs.mass = { Kitsune = 1350, Pocket = 1100, Regent = 1700, Grit = 2100, Takt = 1600, Warden = 2300, Vandal = 1750, Widowmaker = 1800, Slab = 2700, Raiju = 1600, Tangent = 1450, Hush = 2000, Falce = 1400, Notturna = 1300, Bulwark = 4200, Parcel = 2400, Hauler = 3200, Engine = 6000, Medic = 3000, Dune = 2000, Lifter = 3600, Nomad = 4400 }
+
 -- Police colours: white doors and roof over the base paint, plus a stripe
 local patrol = {
 	Regent = { z1 = -2.7, z2 = 3.95, y0 = 1.25, y1 = 3.12, roof = { 0.26, 0.72 }, bar = V3(0, 5.36, 1.0) },
-	Warden = { z1 = -2.95, z2 = 3.95, y0 = 1.6, y1 = 4.05, roof = { 0.19, 0.92 }, bar = V3(0, 6.85, -0.7) },
-	Takt = { z1 = -2.8, z2 = 4.1, y0 = 1.15, y1 = 3.12, roof = { 0.28, 0.65 }, bar = V3(0, 5.22, 0.7) },
+	Warden = { z1 = -2.95, z2 = 3.6, y0 = 1.6, y1 = 4.05, roof = { 0.19, 0.92 }, bar = V3(0, 6.85, -0.7) },
+	Takt = { z1 = -2.8, z2 = 3.8, y0 = 1.15, y1 = 3.12, roof = { 0.28, 0.65 }, bar = V3(0, 5.22, 0.7) },
 	Vandal = { z1 = -1.6, z2 = 3.0, y0 = 1.2, y1 = 3.12, roof = { 0.27, 0.58 }, bar = V3(0, 5.06, 1.3) },
 	Falce = { z1 = -3.2, z2 = 0.5, y0 = 1.0, y1 = 2.72, roof = { 0.37, 0.64 }, bar = V3(0, 4.46, 0.2) },
 }

@@ -2,6 +2,7 @@
 	MapTerrain: shapes the land around the roads in MapData and writes it as terrain voxels.
 	Heights are kept in _G.CountyHeights so the other builders can stand things on the ground.
 ]]
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local mapSource = ReplicatedStorage.Shared.MapData:Clone()
 mapSource.Parent = script
@@ -9,7 +10,7 @@ local Map = require(mapSource)
 
 local T = {}
 local STEP = 4
-local X0, X1, Z0, Z1 = -1600, 1696, -1600, 1536
+local X0, X1, Z0, Z1 = -1600, 3104, -1600, 1536
 local NX, NZ = (X1 - X0) / STEP, (Z1 - Z0) / STEP
 
 local function smooth(a, b, x)
@@ -27,10 +28,34 @@ T.pads = {
 	{ 1120, 420, 52, 48, 1 },
 	{ 440, 0, 260, 122, 0 },
 	{ 1560, 1010, 80, 420, 6 },
+	-- deep desert: clinic, ghost town, salt lake, oil field, solar farm, plane boneyard, last stop
+	{ 1826, 284, 66, 50, 11 },
+	{ 1806, 1140, 82, 64, 6 },
+	{ 2290, 935, 200, 135, 3 },
+	{ 2500, 25, 120, 64, 27 },
+	{ 2640, 800, 84, 72, 18 },
+	{ 2080, 1312, 116, 56, 6 },
+	{ 2486, 1304, 86, 52, 8 },
 }
 
 -- Places covered with slabs: x0, x1, z0, z1
-T.built = { { -980, 180, -460, 460 }, { 226, 654, -118, 118 }, { -1142, -1026, -456, 456 }, { 380, 820, 180, 480 }, { 678, 722, 30, 180 }, { -500, 180, 853, 961 }, { 240, 420, 795, 949 }, { -691, -541, 751, 941 }, { -690, 460, 1055, 1086 } }
+T.built = { { -980, 180, -460, 460 }, { 226, 654, -118, 118 }, { -1142, -1026, -456, 456 }, { -690, 460, 1055, 1086 } }
+
+-- True when something is built over this spot: looks up from below
+local above = RaycastParams.new()
+above.FilterType = Enum.RaycastFilterType.Include
+above.RespectCanCollide = true
+local function covered(x, z)
+	for ox = -1, 1, 2 do
+		for oz = -1, 1, 2 do
+			local hit = workspace:Raycast(Vector3.new(x + ox * 1.5, -30, z + oz * 1.5), Vector3.new(0, 33, 0), above)
+			if hit then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 -- How far into the water a point is. Negative on land.
 function T.waterDepth(x, z)
@@ -44,14 +69,31 @@ function T.waterDepth(x, z)
 end
 
 function T.heights()
+	local solid = {}
+	for _, f in workspace.Map:GetChildren() do
+		if not table.find({ "RoadCollision", "Banks", "Mouths", "Roads", "Border", "Trees", "DeepDesert", "Rails" }, f.Name) then
+			table.insert(solid, f)
+		end
+	end
+	above.FilterDescendantsInstances = solid
 	local samples, bridges = {}, {}
 	local near64 = {} -- every road point, bridges too, in 64 stud squares
 	for _, e in Map.Edges do
 		local hw = Map.RoadTypes[e.kind].width / 2
-		for _, p in Map.path(e, 12) do
+		local line = Map.path(e, 12)
+		-- a road stops with a straight cut: without this the digging under it would go on past its end
+		local function cut(at, from)
+			local d = (at - from) * Vector3.new(1, 0, 1)
+			d = d.Unit
+			return { at.X, at.Z, d.X, d.Z }
+		end
+		local first, last = cut(line[1], line[2]), cut(line[#line], line[#line - 1])
+		for i, p in line do
 			local depth = T.waterDepth(p.X, p.Z)
 			local rec = { p.X, p.Z, p.Y, hw }
 			rec[5] = e.kind == "mountain"
+			rec[6] = (i - 1) * 12 < hw + 14 and first or nil
+			rec[7] = (#line - i) * 12 < hw + 14 and last or nil
 			local nk = math.floor(p.X / 64) * 4096 + math.floor(p.Z / 64)
 			near64[nk] = near64[nk] or {}
 			table.insert(near64[nk], rec)
@@ -67,6 +109,11 @@ function T.heights()
 		local k = math.floor(1296 / 64) * 4096 + math.floor(-1192 / 64)
 		near64[k] = near64[k] or {}
 		table.insert(near64[k], { 1296, -1201, 261.6, 42, true })
+	end
+	-- car parks: slabs with the tag Lot. The land comes up to their edge, so nothing has to cover a gap
+	local lots = {}
+	for _, s in CollectionService:GetTagged("Lot") do
+		table.insert(lots, { s.Position.X, s.Position.Z, s.Size.X / 2, s.Size.Z / 2, s.Position.Y + s.Size.Y / 2 })
 	end
 	-- buckets for fast nearest-road lookups
 	local cell = 64
@@ -128,6 +175,12 @@ function T.heights()
 								for _, s in list do
 									local dx, dz = s[1] - x, s[2] - z
 									local d = math.sqrt(dx * dx + dz * dz) - s[4]
+									for q = 6, 7 do
+										local c = s[q]
+										if c then
+											d = math.max(d, (x - c[1]) * c[3] + (z - c[2]) * c[4])
+										end
+									end
 									if d < best then
 										best, near = d, s
 									end
@@ -147,7 +200,9 @@ function T.heights()
 			local mount = smooth(180, 620, x) * smooth(-120, -460, z)
 			local north = smooth(-1310, -1450, z)
 			local desert = smooth(1020, 1120, x) * smooth(-120, 60, z)
-			local east = smooth(1500, 1660, x)
+			local east = smooth(2960, 3080, x)
+			local deep = smooth(1660, 1800, x)
+			local edgeN = deep * smooth(-70, -230, z)
 			local south = smooth(1430, 1520, z) * smooth(1040, 1120, x)
 			local far = smooth(20, 170, best)
 			local n1 = math.noise(x / 210, z / 210, 1.3)
@@ -159,16 +214,23 @@ function T.heights()
 			h += north * (54 + 60 * n1 + 22 * n2 + 5 * n3) * smooth(0, 90, best)
 			h += far * desert * (5 + 9 * n1 + 4 * n2)
 			-- flat-topped mesas on the desert edge
-			local mesa = math.max(east * (0.75 + n1), south * (0.8 + n1))
+			local mesa = math.max(east * (0.75 + n1), south * (0.8 + n1), edgeN * (0.85 + n1))
 			h += (1 - mount) * smooth(0.35, 0.62, mesa) * (74 + 16 * n1) * smooth(0, 60, best)
 			h += far * (1 - mount) * (1 - desert) * (1.4 * n2 + 1.2)
+			if deep > 0 then
+				-- long dunes, and here and there a butte standing on its own
+				local wave = 1 - math.abs(math.noise(x / 88 + z / 260, z / 150, 6.6)) * 2
+				h += far * desert * deep * 11 * wave * wave
+				local butte = smooth(0.26, 0.36, math.noise(x / 190, z / 190, 12.7))
+				h += butte * desert * deep * (1 - mount) * (58 + 26 * n1) * smooth(34, 90, best)
+			end
 
 			if near then
 				local reach = 22 + 34 * mount
 				local t = smooth(7, 7 + reach, best)
-				h = (math.min(near[3], low) - 0.45) * (1 - t) + h * t -- level with the edge of the road
+				h = (math.min(near[3], low) - 0.28) * (1 - t) + h * t -- level with the edge of the road
 				-- a trench under the tarmac keeps rough far-away terrain from poking through the road
-				h -= 5 * smooth(-7, -14, best)
+				h -= 5 * smooth(-2.5, -9, best)
 			end
 			for _, p in T.pads do
 				local out = math.max(math.abs(x - p[1]) - p[3], math.abs(z - p[2]) - p[4])
@@ -189,6 +251,9 @@ function T.heights()
 					if depth > 0 then
 						h = -10.5 - math.min(depth * 0.22, 26)
 					end
+					if near and best > -1 and best < 40 then
+						h = math.max(h, math.min(near[3], low) - 0.3 - math.max(0, best - 5) * 0.36)
+					end
 				end
 			elseif depth > -3 then
 				h = -26 - math.min(math.max(depth, 0) * 0.1, 8)
@@ -208,7 +273,7 @@ function T.heights()
 								-- steep ground is drawn very roughly from afar, so mountain roads stand well clear of it
 								cap = math.min(cap, s[3] - 6 + math.max(0, d - 48) * 1.2)
 							elseif d < 64 then
-								cap = math.min(cap, s[3] - 0.45 + math.max(0, d - 26) * 1.1)
+								cap = math.min(cap, s[3] - 0.28 + math.max(0, d - 26) * 1.1)
 							end
 						end
 					end
@@ -216,11 +281,31 @@ function T.heights()
 			end
 			-- no grass may grow through the floors of built-up areas
 			for _, b in T.built do
-				if x > b[1] - 6 and x < b[2] + 6 and z > b[3] - 6 and z < b[4] + 6 then
+				if x > b[1] - 6 and x < b[2] + 6 and z > b[3] - 6 and z < b[4] + 6 and best > 0 and covered(x, z) then
 					cap = math.min(cap, -3.4)
 				end
 			end
 			h = math.min(h, cap)
+			for _, l in lots do
+				local ox, oz = math.abs(x - l[1]) - l[3], math.abs(z - l[2]) - l[4]
+				if ox < 44 and oz < 44 then
+					local out = math.max(ox, oz)
+					if ox > 0 and oz > 0 then
+						out = math.sqrt(ox * ox + oz * oz)
+					end
+					local edge = l[5] - 0.35
+					-- land next to a road stays below it, much more so in the mountains where slopes are drawn roughly
+					local steep = near and near[5]
+					local street = near and math.min(near[3], low) - (steep and 7 or 0.35) or -99
+					local limit = near and street + math.max(0, best - (steep and 6 or 4)) * (steep and 0.9 or 0.5) - 5 * smooth(-1, -8, best) or math.huge
+					if out < -3 then
+						h = math.min(math.max(edge - 0.35 * (-3 - out), edge - 1.4), limit)
+					elseif depth < -12 then
+						local t = smooth(4, 42, out)
+						h = best < 0 and math.min(h, limit) or math.min(h * t + edge * (1 - t), math.max(limit, h))
+					end
+				end
+			end
 			col[j + 1] = h
 			dcol[j + 1] = best
 		end
@@ -261,12 +346,15 @@ local function surface(x, z, h, slope, depthWater, beach)
 	if h < -7 then
 		return M.Sand
 	end
-	local desert = x > 1010 + n * 30 and z > -90 + n * 60
+	local desert = x > 1010 + n * 30 and (z > -90 + n * 60 or x > 1660 and h < 120 and z > -420)
 	if desert then
+		if ((x - 2290) / 196) ^ 2 + ((z - 935) / 132) ^ 2 < 1 and h < 4 then
+			return M.Salt
+		end
 		if slope > 0.95 then
 			return M.Sandstone
 		end
-		return n > 0.32 and M.Ground or M.Sand
+		return M.Sand
 	end
 	if slope > 1.15 then
 		return n > 0.1 and M.Slate or M.Rock
@@ -280,6 +368,14 @@ local function surface(x, z, h, slope, depthWater, beach)
 		return n > 0.18 and M.Ground or M.LeafyGrass
 	end
 	return n > 0.34 and M.LeafyGrass or M.Grass
+end
+
+-- Takes away everything in these columns, for places where the land gets lower than it was
+function T.clear(i0, i1)
+	for x = X0 + i0 * STEP, X0 + i1 * STEP - 1, 128 do
+		workspace.Terrain:FillRegion(Region3.new(Vector3.new(x, -64, Z0), Vector3.new(math.min(x + 128, X0 + i1 * STEP), 420, Z1)), 4, M.Air)
+		task.wait()
+	end
 end
 
 -- Writes columns i0..i1. Call in slices so Studio stays responsive.
@@ -322,7 +418,7 @@ function T.write(i0, i1)
 					local slope = math.sqrt(sx * sx + sz * sz)
 					local depth, beach = T.waterDepth(x, z)
 					local top = surface(x, z, h, slope, depth, beach)
-					local deep = (x > 1010 and z > -90) and M.Sandstone or (h > 40 and M.Rock or M.Ground)
+					local deep = (x > 1010 and (z > -90 or x > 1660 and z > -420)) and M.Sandstone or (h > 40 and M.Rock or M.Ground)
 					for y = 1, ny do
 						local base = yb + (y - 1) * 4
 						local f = (h - 2 - base) / 4 -- the drawn surface sits 2 studs above the filled part of a cell
@@ -365,6 +461,7 @@ function T.water()
 	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(92, 116, 66))
 	terrain:SetMaterialColor(M.LeafyGrass, Color3.fromRGB(80, 104, 58))
 	terrain:SetMaterialColor(M.Sand, Color3.fromRGB(214, 184, 138))
+	terrain:SetMaterialColor(M.Salt, Color3.fromRGB(232, 228, 218))
 	terrain:SetMaterialColor(M.Sandstone, Color3.fromRGB(176, 108, 74))
 	terrain:SetMaterialColor(M.Rock, Color3.fromRGB(106, 102, 100))
 	terrain:SetMaterialColor(M.Slate, Color3.fromRGB(88, 88, 92))

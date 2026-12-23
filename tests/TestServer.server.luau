@@ -1,43 +1,50 @@
--- TestServer: helpers for playtests only. Copied into ServerScriptService by hand while testing.
+-- TestServer: helpers for playtests only.
 local S = game:GetService("ServerScriptService").Services
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
-local Vehicles, Heat, Economy, Data, Garages, Npc, HotList, Extras, Calls, Crews = require(S.Vehicles), require(S.Heat), require(S.Economy), require(S.Data), require(S.Garages), require(S.Npc), require(S.HotList), require(S.Extras), require(S.Calls), require(S.Crews)
+local R = {}
+for _, m in S:GetChildren() do R[m.Name] = require(m) end
 local Teams = require(RS.Shared.Teams)
-
 local cmd = {}
 function cmd.tp(p, x, y, z, yaw)
-	local m = Vehicles.of(p)
+	local m = R.Vehicles.of(p)
 	local cf = CFrame.new(tonumber(x), tonumber(y), tonumber(z)) * CFrame.Angles(0, math.rad(tonumber(yaw or 0)), 0)
+	local o = OverlapParams.new()
+	o.FilterType = Enum.RaycastFilterType.Include
+	o.FilterDescendantsInstances = { workspace.Map }
+	o.RespectCanCollide = true
+	local roof = workspace:Raycast(cf.Position + Vector3.new(0, 1, 0), Vector3.new(0, 80, 0), R.Vehicles.groundParams)
+	if #workspace:GetPartBoundsInBox(cf + Vector3.new(0, 3.4, 0), Vector3.new(9, 3, 20), o) > 0 or (roof and not p:GetAttribute("AllowRoof")) then
+		return "REFUSED: something solid is there"
+	end
 	if m then
 		pcall(function() p:RequestStreamAroundAsync(cf.Position, 5) end)
-		Vehicles.place(m, cf)
+		R.Vehicles.place(m, cf)
 		return "car moved"
 	end
-	Heat.move(p, cf)
+	R.Heat.move(p, cf)
 	return "moved"
 end
-function cmd.cash(p, n) return tostring(Economy.give(p, tonumber(n), "Test")) end
+function cmd.cash(p, n) return tostring(R.Economy.give(p, tonumber(n), "Test")) end
 function cmd.level(p, team, n)
 	local need = 0
 	for i = 1, tonumber(n) - 1 do need += Teams.need(i) end
-	Data.get(p).xp[team] = need
-	Data.touch(p, "xp")
+	R.Data.get(p).xp[team] = need
+	R.Data.touch(p, "xp")
 	p:SetAttribute("Level", tonumber(n))
-	Crews.equip(p)
+	R.Crews.equip(p)
 	return "level set"
 end
-function cmd.heat(p, n) Heat.clear(p) if tonumber(n) > 0 then Heat.add(p, tonumber(n)) end return "heat " .. Heat.get(p) end
+function cmd.heat(p, n) R.Heat.clear(p) if tonumber(n) > 0 then R.Heat.add(p, tonumber(n)) end return "heat " .. R.Heat.get(p) end
 function cmd.clock(_, t)
 	workspace:SetAttribute("FreezeClock", t ~= "run" or nil)
 	if t ~= "run" then game:GetService("Lighting").ClockTime = tonumber(t) end
 	return "clock " .. t
 end
-function cmd.tut(p, n) Data.get(p).tut = tonumber(n) Data.touch(p, "tut") return "tut" end
-function cmd.boosted(p, n) Data.get(p).stats.boosted = tonumber(n) return "boosted" end
+function cmd.tut(p, n) R.Data.get(p).tut = tonumber(n) R.Data.touch(p, "tut") return "tut" end
 function cmd.hot()
 	local t = {}
-	for _, m in Vehicles.folder:GetChildren() do
+	for _, m in R.Vehicles.folder:GetChildren() do
 		if m:GetAttribute("Kind") == "hot" and m.PrimaryPart then
 			local q = m.PrimaryPart.Position
 			table.insert(t, string.format("%s tier %s at %d,%d,%d only=%s by=%s", m:GetAttribute("CarId"), tostring(m:GetAttribute("Tier")), q.X, q.Y, q.Z, tostring(m:GetAttribute("Only")), tostring(m:GetAttribute("BoostedBy"))))
@@ -45,22 +52,76 @@ function cmd.hot()
 	end
 	return table.concat(t, "\n")
 end
-function cmd.save(p)
-	local d = Data.get(p)
-	return game:GetService("HttpService"):JSONEncode(d)
-end
+function cmd.save(p) return game:GetService("HttpService"):JSONEncode(R.Data.get(p)) end
 function cmd.npcs()
 	local t = {}
-	for _, u in Npc.units do
+	for _, u in R.Npc.units do
 		local q = u.root.Position
 		table.insert(t, string.format("%s %s %d,%d,%d v=%d hp=%d", u.kind, u.model:GetAttribute("CarId"), q.X, q.Y, q.Z, u.root.AssemblyLinearVelocity.Magnitude / 1.2, u.hp))
 	end
 	return table.concat(t, "\n")
 end
 function cmd.kill(p) p.Character:FindFirstChildOfClass("Humanoid").Health = 0 return "ok" end
-function cmd.hurt(p, n) local m = Vehicles.of(p) Vehicles.hurt(m, tonumber(n)) return tostring(m:GetAttribute("Hp")) end
-function cmd.gun(p, id) Data.get(p).guns[id] = true Data.touch(p, "guns") Crews.equip(p) return "gun" end
-
+function cmd.hurt(p, n) local m = R.Vehicles.of(p) R.Vehicles.hurt(m, tonumber(n)) return tostring(m:GetAttribute("Hp")) end
+function cmd.flat(p) return tostring(R.Vehicles.flat(R.Vehicles.of(p), 14)) end
+function cmd.gun(p, id) R.Data.get(p).guns[id] = true R.Data.touch(p, "guns") R.Crews.equip(p) return "gun" end
+-- a car to test with, right here: own <id>
+function cmd.car(p, id)
+	local pos = R.Vehicles.position(p)
+	local m = R.Vehicles.spawn({ id = id, cf = CFrame.new(pos + Vector3.new(8, 0, 0)), kind = "own", owner = p, title = id })
+	R.Vehicles.remove(R.Vehicles.out(p))
+	R.Vehicles.setOut(p, m)
+	task.wait(0.3)
+	R.Vehicles.sit(p, m, "DriverSeat")
+	return "spawned"
+end
+-- puts the car somewhere without any check, the way the game itself would: force x y z yaw
+function cmd.force(p, x, y, z, yaw)
+	local cf = CFrame.new(tonumber(x), tonumber(y), tonumber(z)) * CFrame.Angles(0, math.rad(tonumber(yaw or 0)), 0)
+	pcall(function() p:RequestStreamAroundAsync(cf.Position, 5) end)
+	R.Vehicles.place(R.Vehicles.of(p), cf)
+	return "forced " .. tostring(R.Vehicles.under(cf.Position))
+end
+function cmd.where(p) local m = R.Vehicles.of(p) return m and tostring(m.PrimaryPart.Position) .. " under " .. tostring(R.Vehicles.under(m.PrimaryPart.Position)) or "no car" end
+-- drive the hot car into drop-off number n
+function cmd.deliver(p, n)
+	local d = require(RS.Shared.MapData).DropOffs[tonumber(n)]
+	for _, e in R.HotList.list and R.HotList.list() or {} do if e.by == p then e.drop = d end end
+	R.Heat.clear(p)
+	R.Vehicles.place(R.Vehicles.of(p), CFrame.new(d.x, (d.y or 0) + 1, d.z))
+	return d.name
+end
+function cmd.eject(p) R.Vehicles.eject(p) return "out" end
+function cmd.calls() local t = {} for _, c in R.Calls.list() do table.insert(t, c.id .. " " .. c.team .. " " .. c.kind .. " " .. c.state .. " " .. tostring(c.pos)) end return table.concat(t, "\n") end
+function cmd.hold(p) -- finishes the closest prompt as if the player held it
+	local best, bd = nil, 20
+	local pos = p.Character.PrimaryPart.Position
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Enabled then
+			local part = d.Parent
+			local q = part:IsA("BasePart") and part.Position or part:IsA("Attachment") and part.WorldPosition
+			if q and (q - pos).Magnitude < bd then best, bd = d, (q - pos).Magnitude end
+		end
+	end
+	return best and best:GetFullName() .. " " .. best.ActionText or "nothing near"
+end
+-- puts the player in their own car, wherever that is
+function cmd.sit(p) local m = R.Vehicles.out(p) if not m then return "no car" end R.Vehicles.sit(p, m, "DriverSeat") return "sat" end
+-- goes to where a call is and stands next to it: goto <id> <distance>
+function cmd.call(p, id, away)
+	for _, c in R.Calls.list() do
+		if c.id == tonumber(id) then
+			local pos = c.hidden or c.pos
+			if R.Vehicles.of(p) then R.Vehicles.place(R.Vehicles.of(p), CFrame.new(pos + Vector3.new(tonumber(away or 12), 2.5, 0))) else p.Character:PivotTo(CFrame.new(pos + Vector3.new(tonumber(away or 5), 4, 0))) end
+			return c.kind
+		end
+	end
+	return "no call"
+end
+function cmd.hiker(p) R.Calls.medical(R.Vehicles.position(p), 1, { spot = require(RS.Shared.MapSpots).wild[1], title = "Lost in the desert", detail = "Test", pay = 5000, xp = 150, lost = Vector3.new(40, 0, 30), radius = 110 }) return "hiker" end
+function cmd.equip(p, name) local h = p.Character:FindFirstChildOfClass("Humanoid") for _, t in p.Backpack:GetChildren() do if t:GetAttribute("Gear") == name then h:EquipTool(t) return "holding" end end return "not in bag" end
+function cmd.hp(p) local h = p.Character:FindFirstChildOfClass("Humanoid") return h.Health .. "/" .. h.MaxHealth end
+function cmd.errors() local t = {} for _, e in game:GetService("LogService"):GetLogHistory() do if e.messageType ~= Enum.MessageType.MessageOutput and not e.message:find("do_not_fallback") and not e.message:find("TexturePack") and not e.message:find("badgeId") then table.insert(t, e.message:sub(1, 400)) end end return table.concat(t, "\n") end
 local f = Instance.new("BindableFunction")
 f.Name = "TestCtl"
 f.Parent = game:GetService("ServerStorage")
@@ -69,6 +130,78 @@ f.OnInvoke = function(line)
 	local p = Players:GetPlayers()[1]
 	local fn = cmd[parts[1]]
 	if not fn then return "no such command" end
-	return fn(p, table.unpack(parts, 2))
+	local ok, r = pcall(fn, p, table.unpack(parts, 2))
+	return ok and r or "ERROR " .. tostring(r)
 end
+local ask = Instance.new("RemoteFunction")
+ask.Name = "TestAsk"
+ask.OnServerInvoke = function(_, line) return f:Invoke(line) end
+ask.Parent = RS
+-- chase helpers: puts my car behind the runner of call <id>
+function cmd.behind(p, id, gap)
+	for _, c in R.Calls.list() do
+		if c.id == tonumber(id) and c.unit then
+			local r = c.unit.root
+			local at = r.CFrame * CFrame.new(0, 0, tonumber(gap or 40))
+			local flat = CFrame.lookAt(at.Position, at.Position + r.CFrame.LookVector * Vector3.new(1, 0, 1))
+			local hit = R.Vehicles.ground(at.Position)
+			R.Vehicles.place(R.Vehicles.of(p), flat - Vector3.new(0, at.Position.Y - (hit and hit.Position.Y or at.Position.Y), 0))
+			return "behind"
+		end
+	end
+	return "no runner"
+end
+local function unitOf(id) for _, c in R.Calls.list() do if c.id == tonumber(id) then return c.unit end end end
+-- lays my spike strip 45 studs in front of the runner, the way it drives
+function cmd.trap(p, id)
+	local u = unitOf(id)
+	if not u then return "no runner" end
+	local r = u.root
+	local v = r.AssemblyLinearVelocity
+	local at = r.Position + v.Unit * 45
+	local car = R.Vehicles.of(p)
+	-- the strip lands behind the car, so the car goes a bit further along the road
+	local hit = R.Vehicles.ground(at + v.Unit * 14)
+	R.Vehicles.place(car, CFrame.lookAt(hit.Position, hit.Position + v.Unit * Vector3.new(1, 0, 1)))
+	return string.format("runner at %.0f mph, hp %d", v.Magnitude / 1.2, u.hp)
+end
+function cmd.unit(_, id) local u = unitOf(id) return u and string.format("hp %d v %.0f popped %s", u.hp, u.root.AssemblyLinearVelocity.Magnitude / 1.2, tostring(u.popped)) or "gone" end
+function cmd.hurtunit(_, id, n) local u = unitOf(id) R.Npc.hurt(u.model, tonumber(n)) return cmd.unit(nil, id) end
+-- shield <amount>: how much gets past the shield from the front, the side and behind
+function cmd.shield(p, n)
+	local root = p.Character.PrimaryPart
+	local out = {}
+	for _, d in { { "front", Vector3.new(0, 0, -30) }, { "front left", Vector3.new(-20, 0, -25) }, { "side", Vector3.new(30, 0, 0) }, { "behind", Vector3.new(0, 0, 30) } } do
+		table.insert(out, d[1] .. " " .. R.Kits.block(p, root.CFrame:PointToWorldSpace(d[2]), tonumber(n)))
+	end
+	local t = p.Character:FindFirstChildOfClass("Tool")
+	return table.concat(out, ", ") .. " hp " .. tostring(t and t:GetAttribute("Hp"))
+end
+-- hangs a car on my hook: hitch <id>
+function cmd.hitch(p, id)
+	local truck = R.Vehicles.of(p) or R.Vehicles.out(p)
+	local old = truck:FindFirstChild("Towed") if old then old:Destroy() end
+	local m = RS.Assets.Cars[id]:Clone()
+	require(RS.Shared.Cars).paint(m, id, { paint = Color3.fromRGB(200, 40, 40), finish = "Satin" })
+	m.DriverSeat:Destroy() m.PassengerSeat:Destroy()
+	m.PrimaryPart.Anchored = true
+	m:PivotTo(truck.PrimaryPart.CFrame * CFrame.new(0, 0, 32))
+	m.Parent = workspace
+	return tostring(R.Vehicles.hitch(truck, m))
+end
+-- throws away open calls until one of this kind turns up: want <kind>
+function cmd.want(_, kind)
+	local t0 = os.clock()
+	while os.clock() - t0 < 100 do
+		for _, c in table.clone(R.Calls.list()) do
+			if c.state == "open" then
+				if c.kind == kind then return tostring(c.id) end
+				R.Calls.finish(c)
+			end
+		end
+		task.wait(1)
+	end
+	return "none"
+end
+function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
 print("TEST server ready")

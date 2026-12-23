@@ -12,6 +12,10 @@ local B = require(script.Parent.Build)
 local R = require(script.Parent.MapRoads)
 local City = require(script.Parent.MapCity)
 local Terrain = require(script.Parent.MapTerrain)
+local roadSource = ReplicatedStorage.Shared.Roads:Clone()
+local driveSource = ReplicatedStorage.Shared.MapDrives:Clone()
+roadSource.Parent, driveSource.Parent = script, script
+local Roads = require(roadSource)
 
 local V3 = Vector3.new
 local rgb = Color3.fromRGB
@@ -467,7 +471,7 @@ function County.desert()
 	local d = Map.DropOffs[3]
 	-- hangar drop-off, opening towards the runway (east)
 	local h = B.model(f, "Hangar")
-	pad(h, 1350, 1010, 150, 150, 6.2)
+	pad(h, 1334.5, 1010, 119, 150, 5.82) -- stops where the runway starts
 	local cream = rgb(206, 190, 160)
 	B.box(h, d.x - 34, 6, d.z, 2, 34, 78, cream, Mat.Metal, "FacadeMetal")
 	B.box(h, d.x, 6, d.z - 38, 70, 34, 2, cream, Mat.Metal, "FacadeMetal")
@@ -668,6 +672,362 @@ function County.mountain()
 	B.spot("hot", CFrame.new(1246, 261.8, -1196) * CFrame.Angles(0, rad(40), 0), 4, "Lookout Tower")
 	B.spot("crate", CFrame.new(1262, 261.8, -1184), 3)
 	B.spot("call", CFrame.new(1238, 261.8, -1186), 3, "Lookout Tower")
+end
+
+-- ---------------------------------------------------------- deep desert
+
+local function crossSign(parent, cf, size)
+	B.part(parent, cf, V3(size, size, 0.4), rgb(244, 246, 246), Mat.SmoothPlastic, nil, { CanCollide = false })
+	B.part(parent, cf * CFrame.new(0, 0, -0.26), V3(size * 0.7, size * 0.24, 0.2), rgb(214, 44, 40), Mat.Neon, nil, B.ghost)
+	B.part(parent, cf * CFrame.new(0, 0, -0.26), V3(size * 0.24, size * 0.7, 0.2), rgb(214, 44, 40), Mat.Neon, nil, B.ghost)
+end
+
+-- Field clinic: containers, a big tent and a landing circle
+function County.clinic()
+	local f = fresh("DesertClinic")
+	local p = Map.Places.Clinic
+	local x, z, y = p.x, p.z, p.y
+	pad(f, x, z, 124, 92, y, rgb(196, 184, 160), Mat.Concrete)
+	y += 0.4
+	local white = rgb(240, 242, 242)
+	for k, bx in { x - 44, x - 18 } do
+		B.box(f, bx, y, z - 32, 24, 10, 14, white, Mat.Metal, "FacadeMetal")
+		B.box(f, bx, y + 10, z - 32, 25, 0.6, 15, rgb(120, 126, 132), Mat.Metal)
+		B.box(f, bx + 5, y, z - 24.8, 4, 7.6, 0.4, rgb(70, 78, 88), Mat.SmoothPlastic)
+		B.box(f, bx - 5, y + 4, z - 24.8, 7, 3.4, 0.3, rgb(120, 190, 220), Mat.Glass, nil, { Transparency = 0.35 })
+		crossSign(f, CFrame.new(bx + (k == 1 and -10 or 10), y + 7.6, z - 24.7) * B.dirs.S, 3.4)
+	end
+	local tent = Props.put(f, "Quonset", CFrame.new(x + 34, y, z - 12), 0.9, { Color = rgb(236, 226, 204) })
+	tent.CanCollide = true
+	crossSign(f, CFrame.new(x + 34, y + 15, z + 16.6) * B.dirs.S, 6)
+	B.sign(f, CFrame.new(x - 31, y + 15, z - 27) * B.dirs.S, 44, 6, "DUSTBOWL CLINIC", { color = rgb(255, 255, 255), back = rgb(196, 44, 38), far = 1000, glow = 2.4 })
+	for _, sx in { -50, -12 } do
+		B.box(f, x + sx, y + 9, z - 27.6, 1, 6, 1, rgb(80, 84, 90), Mat.Metal)
+	end
+	-- landing circle
+	local ring = B.part(f, CFrame.new(x - 34, y + 0.06, z + 20) * CFrame.Angles(0, 0, math.pi / 2), V3(0.12, 34, 34), rgb(240, 240, 238), Mat.SmoothPlastic, nil, B.ghost)
+	ring.Shape = Enum.PartType.Cylinder
+	local inner = B.part(f, CFrame.new(x - 34, y + 0.1, z + 20) * CFrame.Angles(0, 0, math.pi / 2), V3(0.12, 30, 30), rgb(170, 62, 48), Mat.SmoothPlastic, nil, B.ghost)
+	inner.Shape = Enum.PartType.Cylinder
+	for _, s in { { -5, 0, 2.4, 14 }, { 5, 0, 2.4, 14 }, { 0, 0, 10, 2.4 } } do
+		B.part(f, CFrame.new(x - 34 + s[1], y + 0.18, z + 20 + s[2]), V3(s[3], 0.08, s[4]), rgb(244, 244, 242), Mat.SmoothPlastic, nil, B.ghost)
+	end
+	Props.put(f, "Generator", CFrame.new(x + 54, y, z + 26))
+	Props.put(f, "Tank", CFrame.new(x + 50, y, z - 36), 0.45)
+	for k = 0, 3 do
+		Props.put(f, "Crate", CFrame.new(x + 12 + (k % 2) * 4.4, y + math.floor(k / 2) * 4, z - 38))
+	end
+	B.bays(f, CFrame.new(x + 14, y, z + 28), 3, 16, 26)
+	for k = 0, 2 do
+		B.spot("rescue", CFrame.new(x - 2 + k * 16, y + 0.1, z + 28) * B.dirs.S, 1, "Clinic bay " .. (k + 1))
+	end
+	local drop = B.part(f, CFrame.new(x + 14, y + 0.12, z + 4), V3(26, 0.2, 14), rgb(255, 90, 70), Mat.Neon, nil, { CanCollide = false, Transparency = 0.6, Name = "ClinicPad" })
+	drop.CanQuery = false
+	B.spot("hospital", CFrame.new(x + 14, y, z + 4), 1, "Dustbowl Clinic")
+	for _, q in { { -58, 40 }, { 58, 40 }, { 0, -40 } } do
+		B.lamp(f, "modern", CFrame.new(x + q[1], y - 0.2, z + q[2]))
+	end
+end
+
+-- Ghost town with one street
+function County.dryCreek()
+	local f = fresh("DryCreek")
+	local p = Map.Places.DryCreek
+	local x, z, y = p.x, p.z, p.y
+	pad(f, x, z, 156, 120, y, rgb(176, 148, 110), Mat.Ground)
+	y += 0.4
+	local names = { { "SALOON", "BANK", "BARBER", "JAIL" }, { "HOTEL", "GENERAL STORE", "UNDERTAKER", "ASSAY" } }
+	local tints = { rgb(255, 255, 255), rgb(226, 206, 186), rgb(206, 220, 214), rgb(236, 200, 170) }
+	for s, list in names do
+		local face = s == 1 and B.dirs.S or B.dirs.N
+		for k, name in list do
+			if not (s == 2 and k == 3) then
+				local cf = CFrame.new(x - 54 + (k - 1) * 34, y, z + (s == 1 and -26 or 26)) * face
+				Props.put(f, "WestFront", cf, 1, { Color = tints[(k + s) % 4 + 1], CanCollide = true })
+				B.part(f, cf * CFrame.new(0, 6.5, 11), V3(23, 13, 20), rgb(122, 92, 66), Mat.WoodPlanks)
+				B.part(f, cf * CFrame.new(0, 13.4, 11) * CFrame.Angles(rad(-5), 0, 0), V3(24, 0.6, 22), rgb(92, 70, 54), Mat.WoodPlanks)
+				B.sign(f, cf * CFrame.new(0, 14.4, -0.7), 18, 3.6, name, { color = rgb(255, 226, 170), clear = true, glow = 1.2, far = 500 })
+			end
+		end
+	end
+	Props.put(f, "WaterTower", CFrame.new(x + 66, y, z - 34), 1.2)
+	Props.put(f, "Bones", CFrame.new(x - 66, y, z + 44) * CFrame.Angles(0, rad(60), 0), 0.8)
+	for k = 0, 3 do
+		Props.put(f, "Barrier", CFrame.new(x - 74, y, z - 12 + k * 8) * B.dirs.E)
+	end
+	for _, q in { { -36, -14 }, { 32, 14 }, { 66, 8 } } do
+		B.lamp(f, "classic", CFrame.new(x + q[1], y, z + q[2]))
+	end
+	B.spot("hot", CFrame.new(x + 16, y + 0.1, z + 38) * B.dirs.N, 4, "Dry Creek")
+	B.spot("crate", CFrame.new(x, y, z), 3)
+	B.spot("call", CFrame.new(x + 40, y, z), 2, "Dry Creek")
+end
+
+function County.saltLake()
+	local f = fresh("SaltLake")
+	local p = Map.Places.SaltLake
+	local function ramp(x, z, yaw, w, len, h, col)
+		local q = Instance.new("WedgePart")
+		q.Anchored = true
+		q.Size = V3(w, h, len)
+		q.CFrame = CFrame.new(x, ground(x, z) - 0.6 + h / 2, z) * CFrame.Angles(0, rad(yaw), 0)
+		q.Color = col
+		q.Material = Mat.Metal
+		q.MaterialVariant = "PaintSatin"
+		q.Name = "Ramp"
+		q.Parent = f
+	end
+	ramp(p.x - 60, p.z, 90, 30, 56, 14, rgb(226, 90, 46))
+	ramp(p.x + 60, p.z, -90, 30, 56, 14, rgb(226, 90, 46))
+	ramp(p.x, p.z - 70, 0, 24, 40, 9, rgb(60, 130, 210))
+	ramp(p.x, p.z + 76, 180, 24, 40, 9, rgb(60, 130, 210))
+	Props.put(f, "Bones", CFrame.new(p.x + 130, ground(p.x + 130, p.z - 60) - 0.4, p.z - 60) * CFrame.Angles(0, rad(-40), 0), 1.6)
+	local ad = CFrame.new(p.x - 176, ground(p.x - 176, p.z - 60) - 0.6, p.z - 60) * CFrame.Angles(0, rad(-70), 0)
+	Props.put(f, "Billboard", ad)
+	B.sign(f, ad * CFrame.new(0, 34, -0.5), 50, 19, "SALT LAKE\nNO SPEED LIMIT", { color = rgb(255, 214, 90), back = rgb(34, 36, 44), ppi = 14, far = 1300, glow = 1.4 })
+	B.spot("crate", CFrame.new(p.x + 20, 2.4, p.z + 20), 3)
+end
+
+function County.oilField()
+	local f = fresh("OilField")
+	local p = Map.Places.OilField
+	local y = p.y - 1
+	for k, q in { { -84, -20 }, { -28, 24 }, { 30, -22 }, { 84, 22 } } do
+		local x, z = p.x + q[1], p.z + q[2]
+		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, rad(k * 25), 0)
+		B.part(f, cf * CFrame.new(0, -1, 0), V3(16, 2.6, 26), rgb(160, 154, 142), Mat.Concrete)
+		local at = cf * CFrame.new(0, 0.3, 0)
+		local base = Props.put(f, "PumpJack", at)
+		base.CanCollide = true
+		local beam = Props.put(f, "PumpBeam", at * CFrame.new(0, 12, 0))
+		beam:SetAttribute("Hub", at * CFrame.new(0, 12, 0))
+		CollectionService:AddTag(beam, "PumpBeam")
+		B.spot("repair", cf * CFrame.new(5.4, 0.4, 4), 2, "Pump " .. k)
+	end
+	for _, q in { { -56, -44 }, { -34, -44 } } do
+		Props.put(f, "Tank", CFrame.new(p.x + q[1], y, p.z + q[2]), 0.6).CanCollide = true
+	end
+	B.sign(f, CFrame.new(p.x, y + 14, p.z + 58) * B.dirs.S, 40, 7, "RATTLESNAKE OIL", { color = rgb(255, 190, 60), back = rgb(40, 34, 30), far = 900 })
+	for _, s in { -16, 16 } do
+		B.box(f, p.x + s, y - 1, p.z + 57.4, 1.2, 16, 1.2, rgb(70, 72, 78), Mat.Metal)
+	end
+	B.lamp(f, "twin", CFrame.new(p.x, y - 0.4, p.z - 6))
+	B.spot("call", CFrame.new(p.x + 56, y, p.z + 48), 2, "Rattlesnake Oil")
+	B.spot("hot", CFrame.new(p.x - 58, y + 0.2, p.z + 46) * B.dirs.E, 3, "Rattlesnake Oil")
+	-- radio mast on the way up
+	local mx, mz = 2760, 470
+	local my = ground(mx, mz)
+	Props.put(f, "RadioMast", CFrame.new(mx, my - 0.6, mz)).CanCollide = true
+	B.light(B.neon(f, CFrame.new(mx, my + 82, mz), V3(1.6, 1.6, 1.6), rgb(255, 40, 30), "Blink"), 40, 3, rgb(255, 40, 30))
+	B.spot("repair", CFrame.new(mx + 7, my + 0.4, mz + 4), 3, "Radio mast")
+end
+
+function County.solarFarm()
+	local f = fresh("SolarFarm")
+	local p = Map.Places.SolarFarm
+	local y = p.y - 1.4
+	for r = 0, 5 do
+		for c = 0, 8 do
+			if c ~= 4 then
+				Props.put(f, "SolarPanel", CFrame.new(p.x - 60 + c * 15, y, p.z - 52 + r * 19)).CanCollide = true
+			end
+		end
+	end
+	B.box(f, p.x, y, p.z + 62, 16, 9, 9, rgb(236, 238, 240), Mat.Metal, "FacadeMetal")
+	B.sign(f, CFrame.new(p.x, y + 11.5, p.z + 62) * B.dirs.S, 26, 4, "OHMIC SOLAR", { color = rgb(120, 230, 255), clear = true, far = 700, glow = 3 })
+	B.spot("repair", CFrame.new(p.x, y + 0.6, p.z + 52), 2, "Solar control box")
+	B.spot("repair", CFrame.new(p.x, y + 0.6, p.z - 20), 2, "Solar row 2")
+	B.lamp(f, "modern", CFrame.new(p.x + 12, y, p.z + 56))
+end
+
+function County.boneyard()
+	local f = fresh("Boneyard")
+	local d = Map.DropOffs[4]
+	pad(f, d.x, d.z, 224, 104, d.y, rgb(186, 172, 146), Mat.Concrete)
+	local y = d.y + 0.4
+	for k, q in { { -84, -22, 30 }, { -52, 24, 200 }, { 58, -26, -20 }, { 86, 26, 160 } } do
+		local plane = Props.put(f, "Plane", CFrame.new(d.x + q[1], y - (k % 2) * 1.6, d.z + q[2]) * CFrame.Angles(0, rad(q[3]), k % 2 == 0 and rad(6) or 0), 1.15, { Color = k % 2 == 0 and rgb(206, 196, 176) or rgb(232, 232, 226) })
+		plane.CanCollide = true
+	end
+	B.part(f, CFrame.new(d.x, y + 0.1, d.z), V3(30, 0.2, 30), rgb(255, 190, 40), Mat.Neon, nil, { CanCollide = false, CanQuery = false, Transparency = 0.7 })
+	B.sign(f, CFrame.new(d.x, y + 18, d.z - 50) * B.dirs.N, 48, 7, "PLANE BONEYARD", { color = rgb(120, 255, 90), back = rgb(28, 30, 26), far = 900 })
+	for _, s in { -20, 20 } do
+		B.box(f, d.x + s, y, d.z - 49.4, 1.4, 18, 1.4, rgb(70, 72, 78), Mat.Metal)
+	end
+	for k = 0, 2 do
+		Props.put(f, "Wrecks", CFrame.new(d.x - 20 + k * 22, y, d.z + 42))
+	end
+	B.lamp(f, "twin", CFrame.new(d.x + 26, y - 0.2, d.z - 30))
+	B.lamp(f, "twin", CFrame.new(d.x - 26, y - 0.2, d.z + 26))
+	B.spot("hot", CFrame.new(d.x + 30, y + 0.1, d.z + 14) * B.dirs.E, 4, "Plane Boneyard")
+end
+
+function County.lastStop()
+	local f = fresh("LastStop")
+	local x, z, y = 2460, 1304, 8
+	pad(f, 2486, z, 168, 96, y)
+	local r = table.clone(Map.Resprays[5])
+	r.curb = 0.4
+	City.respray(f, r)
+	y += 0.4
+	B.box(f, x, y + 15, z - 4, 50, 2.4, 30, rgb(236, 238, 240), Mat.SmoothPlastic)
+	B.neon(f, CFrame.new(x, y + 16.2, z - 19.2), V3(50, 0.8, 0.4), rgb(255, 150, 40))
+	for _, s in { -16, 16 } do
+		B.box(f, x + s, y, z - 4, 1.8, 15, 1.8, rgb(210, 212, 214), Mat.Metal)
+		Props.put(f, "Pump", CFrame.new(x + s, y, z - 11))
+		Props.put(f, "Pump", CFrame.new(x + s, y, z + 3))
+	end
+	local l = B.neon(f, CFrame.new(x, y + 14.8, z - 4), V3(30, 0.3, 10), rgb(255, 250, 240))
+	B.light(l, 44, 2, rgb(255, 246, 232), true)
+	B.sign(f, CFrame.new(x, y + 21, z - 19), 44, 7, "LAST GAS 18", { color = rgb(255, 214, 90), back = rgb(120, 40, 30), far = 1200, glow = 2.6 })
+	B.building(f, x - 34, z + 26, 36, 24, 1, "stucco", { faces = { "N" }, y = y, roof = false })
+	B.spot("call", CFrame.new(x + 30, y, z - 34), 2, "Last Stop")
+	B.spot("crate", CFrame.new(x + 26, y, z + 36), 2)
+end
+
+function County.dunes()
+	local f = fresh("DeepDesert")
+	local rng = Random.new(404)
+	local chunk, n = {}, 0
+	for _ = 1, 2600 do
+		if n >= 330 then
+			break
+		end
+		local x, z = rng:NextNumber(1500, 3000), rng:NextNumber(-120, 1470)
+		local clear = Terrain.roadGap(x, z) > 14
+		for _, p in Terrain.pads do
+			if math.abs(x - p[1]) < p[3] + 8 and math.abs(z - p[2]) < p[4] + 8 then
+				clear = false
+			end
+		end
+		local y = ground(x, z)
+		local slope = math.max(math.abs(ground(x + 5, z) - y), math.abs(ground(x, z + 5) - y)) / 5
+		if clear and slope < 0.5 then
+			local key = math.floor(x / 400) .. "_" .. math.floor(z / 400)
+			chunk[key] = chunk[key] or B.model(f, key)
+			local kind = rng:NextNumber()
+			Props.put(chunk[key], kind < 0.62 and "Cactus" or kind < 0.98 and "RockRed" or "Bones", CFrame.new(x, y - 0.8, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), rng:NextNumber(0.7, 1.5))
+			n += 1
+		end
+	end
+	-- places far from any road, for people who got lost, and open ground for air drops
+	local wild, open = 0, 0
+	for _ = 1, 3000 do
+		local x, z = rng:NextNumber(1720, 2900), rng:NextNumber(40, 1400)
+		local gap = Terrain.roadGap(x, z)
+		local y = ground(x, z)
+		local flat = 0
+		for _, q in { { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } } do
+			flat = math.max(flat, math.abs(ground(x + q[1], z + q[2]) - y))
+		end
+		local near = false
+		for _, s in B.spots do
+			if (s.kind == "wild" or s.kind == "supply") and math.abs(s.x - x) + math.abs(s.z - z) < 170 then
+				near = true
+			end
+		end
+		if not near and y < 60 and flat < 2 and gap > 46 and gap < 190 then
+			if wild < 12 and wild <= open then
+				wild += 1
+				B.spot("wild", CFrame.new(x, y, z), 2, Roads.area(V3(x, y, z)))
+			elseif open < 12 then
+				open += 1
+				B.spot("supply", CFrame.new(x, y, z), 2, Roads.area(V3(x, y, z)))
+			end
+		end
+	end
+	return n .. " plants, " .. wild .. " wild, " .. open .. " supply"
+end
+
+-- ------------------------------------------------- people only, no cars
+
+-- Rooms you walk into. A solid block that only cars feel: x0, x1, z0, z1, floor.
+-- Your garage, the paint shops and the drop-offs are not here, because driving in is the point there.
+local walkIn = {
+	{ "Police HQ", -957, -803, -437, -363, 0.7 }, { "Rescue 18", -953, -807, 47, 104, 0.7 }, { "Mercy Hospital", -157, -87, -413, -307, 0.7 }, { "The Loadout", -9, 37, -109, -49, 0.7 },
+	{ "County Auto Mall", -229, -87, 283, 343, 0.7 }, { "Gallery", -713, -571, -197, -138, 0.7 }, { "Atelier", -1133, -1046, 215, 285, 0.7 }, { "Town Hall", -433, -367, 43, 76, 0.7 },
+}
+function County.noCars()
+	local f = fresh("NoCars")
+	for _, r in walkIn do
+		local p = B.part(f, CFrame.new((r[2] + r[3]) / 2, r[6] + 8, (r[4] + r[5]) / 2), V3(r[3] - r[2], 14, r[5] - r[4]), rgb(255, 255, 255), Mat.SmoothPlastic, nil, { Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false, Name = r[1] })
+		p.CollisionGroup = "NoCars"
+	end
+	return #walkIn
+end
+
+-- ------------------------------------------------------ edge of the map
+
+-- Puts every tree, rock and cactus back on the ground, and takes away those that no longer belong there
+function County.settle()
+	local only = RaycastParams.new()
+	only.FilterType = Enum.RaycastFilterType.Include
+	only.FilterDescendantsInstances = { workspace.Terrain }
+	only.IgnoreWater = true
+	local moved, gone = 0, 0
+	for _, name in { "Trees", "DeepDesert" } do
+		for _, m in workspace.Map[name]:GetChildren() do
+			for _, p in m:GetChildren() do
+				if p:IsA("MeshPart") then
+					local scale = p.Size.Y / Props.size(p.Name).Y
+					local base = p.Position.Y - p:GetAttribute("Offset").Y * scale
+					local hit = workspace:Raycast(V3(p.Position.X, 460, p.Position.Z), V3(0, -520, 0), only)
+					local sandy = hit and (hit.Material == Mat.Sand or hit.Material == Mat.Sandstone or hit.Material == Mat.Salt)
+					local green = p.Name:match("^Tree") or p.Name == "Pine"
+					if not hit or hit.Position.Y < -7 or (green and sandy) or (p.Name == "Cactus" and not sandy and hit.Material ~= Mat.Ground) then
+						p:Destroy()
+						gone += 1
+					elseif math.abs(base + 0.8 - hit.Position.Y) > 0.6 then
+						p.Position += V3(0, hit.Position.Y - 0.8 - base, 0)
+						moved += 1
+					end
+				end
+			end
+		end
+	end
+	return moved .. " moved, " .. gone .. " removed"
+end
+
+-- Walls nobody can see around everything you can reach, with a fence and signs where the mountains go on
+County.edge = { { -1572, -1486 }, { 1486, -1486 }, { 1486, -360 }, { 1700, -236 }, { 3052, -236 }, { 3052, 1492 }, { -1572, 1492 } }
+function County.border()
+	local f = fresh("Border")
+	local pts = County.edge
+	for i, a in pts do
+		local b = pts[i % #pts + 1]
+		local pa, pb = V3(a[1], 180, a[2]), V3(b[1], 180, b[2])
+		local len = (pb - pa).Magnitude
+		local n = math.ceil(len / 1900)
+		for k = 1, n do
+			local p, q = pa:Lerp(pb, (k - 1) / n), pa:Lerp(pb, k / n)
+			local w = B.part(f, CFrame.lookAt((p + q) / 2, q), V3(10, 900, (q - p).Magnitude + 10), rgb(255, 255, 255), Mat.SmoothPlastic, nil, { Transparency = 1, CanQuery = false, CastShadow = false, Name = "EdgeWall" })
+			w.CustomPhysicalProperties = PhysicalProperties.new(1, 0.02, 0.1, 100, 1)
+			CollectionService:AddTag(w, "EdgeWall")
+		end
+	end
+	-- the closed mountains
+	local posts = 0
+	for i = 2, 4 do
+		local a, b = pts[i], pts[i + 1]
+		local d = V3(b[1] - a[1], 0, b[2] - a[2])
+		local len, dir = d.Magnitude, d.Unit
+		for s = 6, len - 6, 12 do
+			local x, z = a[1] + dir.X * s, a[2] + dir.Z * s
+			local inward = dir:Cross(V3(0, 1, 0)) * -7
+			x += inward.X
+			z += inward.Z
+			local y0, y1 = ground(x - dir.X * 6, z - dir.Z * 6), ground(x + dir.X * 6, z + dir.Z * 6)
+			local y = math.min(y0, y1)
+			local cf = CFrame.lookAt(V3(x, y - 0.5, z), V3(x, y - 0.5, z) + dir) * CFrame.Angles(0, rad(90), 0)
+			Props.put(f, "Fence", cf)
+			posts += 1
+			if posts % 9 == 5 then
+				B.sign(f, cf * CFrame.new(0, 8, 0.6) * B.dirs.S, 11, 4.4, "AREA CLOSED\nOPENS IN A LATER UPDATE", { color = rgb(24, 24, 28), back = rgb(250, 190, 40), lit = false, far = 300 })
+				B.sign(f, cf * CFrame.new(0, 8, -0.6), 11, 4.4, "AREA CLOSED\nOPENS IN A LATER UPDATE", { color = rgb(24, 24, 28), back = rgb(250, 190, 40), lit = false, far = 300 })
+			end
+		end
+	end
+	return posts
 end
 
 -- --------------------------------------------------- highway, signs, trees

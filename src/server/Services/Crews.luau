@@ -54,15 +54,49 @@ function Crews.has(player: Player, id: string): boolean
 	if not data or not team then
 		return false
 	end
-	if team == "Street" then
-		return data.guns[id] == true
+	if team == "Street" and data.guns[id] then
+		return true
 	end
-	for _, g in Teams.list[team].gear or {} do
+	for _, g in Teams.list[team].gear do
 		if g[1] == id then
 			return Economy.level(player, team) >= g[2]
 		end
 	end
 	return false
+end
+
+local away: { [Player]: { [string]: number } } = {} -- broken or used up, back at this time
+
+-- Takes an item out of the bag for a while
+function Crews.hold(player: Player, id: string, seconds: number)
+	away[player] = away[player] or {}
+	away[player][id] = os.clock() + seconds
+	Crews.equip(player)
+	task.delay(seconds + 0.1, function()
+		if player.Parent then
+			Crews.equip(player)
+		end
+	end)
+end
+
+local function ready(player: Player, id: string): boolean
+	local t = away[player] and away[player][id]
+	return Crews.has(player, id) and not (t and os.clock() < t)
+end
+
+-- A vest is simply more health
+function Crews.vest(player: Player)
+	local team = player:GetAttribute("Team")
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not team or not hum or hum.Health <= 0 then
+		return
+	end
+	local max = 100 + Teams.vest(team, Economy.level(player, team))
+	if hum.MaxHealth ~= max then
+		local share = hum.Health / hum.MaxHealth
+		hum.MaxHealth = max
+		hum.Health = max * share
+	end
 end
 
 function Crews.equip(player: Player)
@@ -76,7 +110,7 @@ function Crews.equip(player: Player)
 			for _, t in holder:GetChildren() do
 				if t:IsA("Tool") then
 					local id = t:GetAttribute("Gear")
-					if id and Crews.has(player, id) then
+					if id and not have[id] and ready(player, id) then
 						have[id] = true
 					else
 						t:Destroy()
@@ -85,8 +119,9 @@ function Crews.equip(player: Player)
 			end
 		end
 	end
-	for _, id in { "Taser", "Pistol", "SMG", "Shotgun", "Rifle", "Medkit", "Hose" } do
-		if not have[id] and Crews.has(player, id) then
+	Crews.vest(player)
+	for _, id in Gear.order do
+		if not have[id] and ready(player, id) then
 			makeTool(id).Parent = pack
 		end
 	end
@@ -227,7 +262,7 @@ local function wake(player: Player, how: string?)
 		cf = how ~= "garage" and last and Vehicles.roadside(last) or front
 	end
 	Heat.move(player, cf * CFrame.new(-10, 0.6, 0))
-	if hot then
+	if hot and hot.PrimaryPart then
 		Vehicles.place(hot, cf)
 	else
 		model = Vehicles.summon(player, data.cars[data.current] and data.current or next(data.cars), cf)
@@ -291,24 +326,28 @@ function Crews.start()
 	end)
 	Data.onLoaded(function(player)
 		Crews.set(player, "Street")
+		player:GetAttributeChangedSignal("Level"):Connect(function()
+			Crews.equip(player) -- a new level can mean new gear
+		end)
 		player.CharacterAdded:Connect(function(char)
-			onCharacter(player, char)
+			-- first of all: somebody can go down again while the map around them is still loading
 			local hum = char:WaitForChild("Humanoid", 10)
 			if hum then
 				hum.Died:Once(function()
 					diedAt[player] = Vehicles.position(player) or char.PrimaryPart and char.PrimaryPart.Position
-					Heat.clear(player)
+					Heat.fell(player)
 					task.wait(3.2)
 					if player.Parent then
 						player:LoadCharacterAsync()
 					end
 				end)
 			end
+			onCharacter(player, char)
 		end)
 		player:LoadCharacterAsync()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		lastCar[player], lastSwitch[player], wakeAt[player], diedAt[player] = nil, nil, nil, nil
+		lastCar[player], lastSwitch[player], wakeAt[player], diedAt[player], away[player] = nil, nil, nil, nil, nil
 	end)
 
 	Net.on("Team", { "string" }, 1, switch)

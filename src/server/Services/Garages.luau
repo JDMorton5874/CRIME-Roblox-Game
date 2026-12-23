@@ -43,7 +43,7 @@ function Garages.dummy(id: string, look: any?, cf: CFrame, parent: Instance): Mo
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide = d.Name == "Root"
-			if d.Name:match("^Light") then
+			if d.Name:match("^Light") or d.Name:match("^Blink") then
 				d.Material = Enum.Material.SmoothPlastic
 			end
 		elseif d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("SpotLight") or d:IsA("Attachment") and d.Name ~= "Underglow" then
@@ -132,6 +132,19 @@ function Garages.refresh(n: number)
 	signs(n)
 end
 
+local due = {}
+-- A change of the owner's. Several in a row are drawn once
+local function soon(n: number)
+	if due[n] then
+		return
+	end
+	due[n] = true
+	task.delay(0.6, function()
+		due[n] = nil
+		Garages.refresh(n)
+	end)
+end
+
 -- A bay in a garage nobody owns, for the Hot List
 function Garages.npcBay(): (CFrame?, number?)
 	local free = {}
@@ -204,7 +217,7 @@ function Garages.addCar(player: Player, id: string, look: any?): string?
 	end
 	Data.touch(player, "cars", "display", "current", "next")
 	if slot[player] then
-		Garages.refresh(slot[player])
+		soon(slot[player])
 	end
 	return uid
 end
@@ -276,7 +289,7 @@ local function setLook(player, uid, field, value)
 		Cars.paint(m, car.id, car)
 	end
 	if slot[player] then
-		Garages.refresh(slot[player])
+		soon(slot[player])
 	end
 	return true
 end
@@ -325,7 +338,7 @@ local function display(player, uid, bay)
 	end
 	Data.touch(player, "display")
 	if slot[player] then
-		Garages.refresh(slot[player])
+		soon(slot[player])
 	end
 	return true
 end
@@ -360,9 +373,13 @@ function Garages.start()
 	end
 	Data.onLoaded(function(player, data)
 		assign(player)
-		-- rent for the time away
-		if data.seen > 0 then
-			local minutes = math.clamp((os.time() - data.seen) / 60, 0, Config.OfflineHours * 60)
+		-- rent for the time away. Double Rent counts for it too, so first wait until Roblox has said who owns it
+		local seen, t = data.seen, os.clock()
+		while seen > 0 and not player:GetAttribute("PassesChecked") and os.clock() - t < 15 do
+			task.wait(0.2)
+		end
+		if seen > 0 and Data.get(player) == data then
+			local minutes = math.clamp((os.time() - seen) / 60, 0, Config.OfflineHours * 60)
 			local pay = math.floor(minutes * Garages.rent(player) * Config.OfflineShare)
 			if minutes >= 5 and pay > 0 then
 				data.seen = os.time()
@@ -471,7 +488,7 @@ function Garages.start()
 		Data.touch(player, "cars", "display", "current")
 		Economy.give(player, Cars.get(car.id).price * 0.5, "Sold")
 		if slot[player] then
-			Garages.refresh(slot[player])
+			soon(slot[player])
 		end
 		return true
 	end)

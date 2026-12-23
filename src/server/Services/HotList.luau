@@ -147,6 +147,9 @@ local function add(tier: number, o: any?)
 	return e
 end
 
+-- free bays of the Old Town Lot, so new players who arrive together each get their own
+local firstBays = { 0, 15, -15, 30, -30, -45, 60 }
+
 function HotList.firstCar(player: Player)
 	for _, e in entries do
 		if e.only == player then
@@ -154,7 +157,18 @@ function HotList.firstCar(player: Player)
 		end
 	end
 	local s = Spots.starter[1]
-	return add(1, { cf = CFrame.new(s[1], s[2], s[3]) * CFrame.Angles(0, math.rad(s[4]), 0), name = s[6], car = "Kitsune", pay = Config.FirstPayout, only = player })
+	local x = s[1]
+	for _, dx in firstBays do
+		local taken = false
+		for _, e in entries do
+			taken = taken or e.state == "listed" and math.abs(e.x - s[1] - dx) < 8 and math.abs(e.z - s[3]) < 12
+		end
+		if not taken then
+			x = s[1] + dx
+			break
+		end
+	end
+	return add(1, { cf = CFrame.new(x, s[2], s[3]) * CFrame.Angles(0, math.rad(s[4]), 0), name = s[6], car = "Kitsune", pay = Config.FirstPayout, only = player })
 end
 
 local function chooseDrop(pos: Vector3): any
@@ -211,7 +225,7 @@ local function done(player: Player, id: number)
 	if not e or e.trying ~= player or e.state ~= "listed" or not pos or os.clock() - e.tryAt < 1 or os.clock() - e.tryAt > 45 then
 		return false
 	end
-	if (pos - Vector3.new(e.x, e.y, e.z)).Magnitude > 30 then
+	if (pos - Vector3.new(e.x, e.y, e.z)).Magnitude > 30 or running(player) or player:GetAttribute("Team") ~= "Street" then
 		return false
 	end
 	local data = Data.get(player)
@@ -222,6 +236,8 @@ local function done(player: Player, id: number)
 	e.expires = os.clock() + Config.HotTime[e.tier]
 	e.drop = data.stats.boosted == 0 and Map.DropOffs[1] or chooseDrop(pos)
 	e.blocked, e.lonely = 0, 0
+	-- nobody gets there faster than the fastest car in the county could
+	e.soonest = os.clock() + Util.dist2(pos, Vector3.new(e.drop.x, 0, e.drop.z)) / 340
 	if e.garage then
 		Garages.release(e.garage)
 		e.garage = nil
@@ -303,10 +319,12 @@ local function deliver(e)
 	task.wait(0.25)
 	-- your own car is waiting outside
 	if player.Parent and data.current ~= "" and player:GetAttribute("Team") == "Street" then
-		local out = CFrame.new(d.x, d.y, d.z) * CFrame.Angles(0, math.rad(({ Dock = 0, Barn = 180, Hangar = -90 })[d.id]), 0) * CFrame.new(0, 0.7, -62)
-		local model = Vehicles.summon(player, data.current, out)
+		-- on the street in front of it, ready to drive off along the road
+		local out = Vehicles.roadside(Vector3.new(d.x, d.y, d.z))
+		local model = out and Vehicles.summon(player, data.current, out)
 		if model then
-			task.wait(0.15)
+			Heat.move(player, out * CFrame.new(-7, 3, 0))
+			task.wait(0.35)
 			Vehicles.sit(player, model, "DriverSeat")
 		end
 	end
@@ -322,6 +340,9 @@ local function chased(player: Player, pos: Vector3): boolean
 	end
 	if Npc.copsNear(pos, Config.DropBlockRange) > 0 then
 		return true
+	end
+	if Heat.protected(player) then
+		return false -- police players leave newer players alone
 	end
 	for _, p in Players:GetPlayers() do
 		if p:GetAttribute("Team") == "Police" then
@@ -352,7 +373,7 @@ local function step(dt: number)
 			if inside then
 				e.lonely = 0
 				local d = e.drop
-				if Util.dist2(root.Position, Vector3.new(d.x, 0, d.z)) < Config.DropRadius and Vehicles.speed(player) < 28 then
+				if os.clock() > e.soonest and Util.dist2(root.Position, Vector3.new(d.x, 0, d.z)) < Config.DropRadius and Vehicles.speed(player) < 28 then
 					if chased(player, root.Position) and e.blocked < Config.DropBlockMax then
 						if e.blocked == 0 then
 							Net.send(player, "Toast", "Not with the cops outside! Hold on or shake them.", "warn")
@@ -371,7 +392,7 @@ local function step(dt: number)
 				end
 			else
 				e.lonely += dt
-				if e.lonely > 45 or (pos and Util.dist2(pos, root.Position) > 420) then
+				if e.lonely > 45 or (e.lonely > 10 and pos and Util.dist2(pos, root.Position) > 420) then
 					Net.send(player, "JobOver", "You left the car behind. The buyer hung up.")
 					drop(e)
 				end
@@ -379,7 +400,7 @@ local function step(dt: number)
 		elseif e.state == "listed" then
 			if e.only and (not e.only.Parent or e.only:GetAttribute("Team") ~= "Street") then
 				drop(e)
-			elseif not e.only and not e.trying and os.clock() - e.born > Config.HotRefresh then
+			elseif not e.only and not (e.trying and os.clock() - e.tryAt < 45) and os.clock() - e.born > Config.HotRefresh then
 				local near = false
 				for _, p in Players:GetPlayers() do
 					local at = Vehicles.position(p)

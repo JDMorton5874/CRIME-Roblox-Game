@@ -13,6 +13,7 @@ local list = {
 	Kitsune = { brand = "Hoshi", name = "Kitsune", class = "D", top = 136, zero = 5.2, grip = 1, slide = 0.95, drive = "R", engine = "four", paint = rgb(240, 96, 30), shop = "AutoMall", blurb = "Born sideways. The best first real car in the county." },
 	Takt = { brand = "Kessler", name = "Takt", class = "C", top = 150, zero = 4.7, grip = 1.1, slide = 0.4, drive = "A", engine = "six", paint = rgb(30, 44, 70), shop = "Gallery", blurb = "Quiet, quick, never late." },
 	Warden = { brand = "Oxley", name = "Warden", class = "C", top = 140, zero = 5, grip = 1, slide = 0.35, drive = "A", dirt = 1, engine = "eight", paint = rgb(36, 40, 44), shop = "AutoMall", blurb = "Goes over things other cars go around." },
+	Dune = { brand = "Oxley", name = "Dune", class = "C", top = 134, zero = 5.1, grip = 1, slide = 0.45, drive = "A", dirt = 1, engine = "eight", paint = rgb(214, 172, 96), accent = rgb(44, 46, 50), shop = "AutoMall", blurb = "Roads are only a suggestion." },
 	Vandal = { brand = "Harlan", name = "Vandal", class = "B", top = 172, zero = 3.9, grip = 0.98, slide = 0.8, drive = "R", engine = "eight", paint = rgb(24, 26, 32), shop = "AutoMall", blurb = "Loud on purpose." },
 	Slab = { brand = "Ohmic", name = "Slab", class = "B", top = 158, zero = 3.3, grip = 1.02, slide = 0.3, drive = "A", dirt = 0.8, engine = "volt", paint = rgb(156, 164, 170), shop = "Gallery", blurb = "A folded sheet of metal that beats sports cars at the lights." },
 	Raiju = { brand = "Hoshi", name = "Raiju", class = "B", top = 178, zero = 3.6, grip = 1.12, slide = 0.55, drive = "A", engine = "six", paint = rgb(24, 74, 210), shop = "AutoMall", blurb = "Four driven wheels and a very big wing." },
@@ -26,11 +27,13 @@ local list = {
 	Parcel = { brand = "Oxley", name = "Parcel", class = "D", top = 108, zero = 7, grip = 0.9, slide = 0.2, drive = "F", engine = "four", paint = rgb(240, 240, 238), hidden = true, blurb = "Delivers." },
 	Engine = { brand = "Oxley", name = "Engine 18", class = "C", top = 128, zero = 5.8, grip = 1, slide = 0.15, drive = "A", armor = 0.5, engine = "diesel", paint = rgb(200, 30, 24), accent = rgb(246, 246, 242), hidden = true, blurb = "Fire engine." },
 	Medic = { brand = "Oxley", name = "Medic 18", class = "C", top = 142, zero = 4.8, grip = 1.04, slide = 0.25, drive = "A", engine = "diesel", paint = rgb(244, 244, 242), accent = rgb(232, 74, 30), hidden = true, blurb = "Ambulance." },
+	Lifter = { brand = "Oxley", name = "Lifter", class = "C", top = 126, zero = 5.4, grip = 0.98, slide = 0.2, drive = "A", dirt = 0.6, engine = "diesel", paint = rgb(244, 244, 240), accent = rgb(250, 180, 30), hidden = true, blurb = "Bucket truck." },
+	Nomad = { brand = "Oxley", name = "Nomad", class = "C", top = 122, zero = 5.8, grip = 0.98, slide = 0.2, drive = "A", dirt = 1, armor = 0.25, engine = "diesel", paint = rgb(196, 168, 120), accent = rgb(226, 214, 186), hidden = true, blurb = "Desert supply truck." },
 	Hauler = { brand = "Oxley", name = "Hauler", class = "C", top = 134, zero = 5, grip = 1, slide = 0.25, drive = "A", dirt = 0.6, engine = "diesel", paint = rgb(250, 180, 30), accent = rgb(26, 28, 32), hidden = true, blurb = "Tow truck." },
 }
 
 -- small price steps inside a class so the shop is not a wall of equal numbers
-local factor = { Pocket = 0.9, Regent = 0.92, Grit = 0.96, Kitsune = 1, Takt = 1.04, Warden = 0.94, Vandal = 0.94, Slab = 1, Raiju = 1.08, Tangent = 0.95, Hush = 1, Falce = 1.1, Notturna = 1.05, Widowmaker = 0.95 }
+local factor = { Pocket = 0.9, Regent = 0.92, Grit = 0.96, Kitsune = 1, Takt = 1.04, Warden = 0.94, Dune = 0.9, Vandal = 0.94, Slab = 1, Raiju = 1.08, Tangent = 0.95, Hush = 1, Falce = 1.1, Notturna = 1.05, Widowmaker = 0.95 }
 
 for id, c in list do
 	c.id = id

@@ -11,7 +11,7 @@ local Data = require(script.Parent.Data)
 local Economy = {}
 
 -- the kinds of pay that count as a job for VIP
-local jobs = { ["Delivery"] = true, ["Runner busted"] = true, ["Fire out"] = true, ["Patient treated"] = true, ["Towed"] = true, ["Parcel delivered"] = true, ["All delivered"] = true, ["Safe and on time"] = true, ["Late, but safe"] = true }
+local jobs = { ["Delivery"] = true, ["Runner busted"] = true, ["Fire out"] = true, ["Patient treated"] = true, ["Towed"] = true, ["Parcel delivered"] = true, ["All delivered"] = true, ["Safe and on time"] = true, ["Late, but safe"] = true, ["Repair done"] = true, ["Supplies delivered"] = true, ["ATM cracked"] = true, ["First on scene"] = true, ["Backup"] = true, ["Bust"] = true }
 
 local function stat(player, name, value)
 	local folder = player:FindFirstChild("leaderstats")
@@ -24,7 +24,7 @@ end
 -- why is a short label the player sees next to the amount. quiet skips the pop-up.
 function Economy.give(player: Player, amount: number, why: string?, quiet: boolean?)
 	local data = Data.get(player)
-	local n = math.floor(amount * (jobs[why or ""] and player:GetAttribute("PassVip") and Config.VipBonus or 1))
+	local n = math.floor(amount * (jobs[(why or ""):match("^[^:]*")] and player:GetAttribute("PassVip") and Config.VipBonus or 1))
 	if not data or n <= 0 then
 		return 0
 	end

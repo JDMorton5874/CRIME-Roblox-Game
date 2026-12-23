@@ -239,9 +239,8 @@ function Ui.panel(name: string, title: string, w: number, h: number, o: any?): F
 	current = { name = name, shade = shade, scale = scale, onClose = opt.onClose }
 	Ui.tween(shade, { BackgroundTransparency = opt.shade or 0.5 })
 	Ui.tween(scale, { Scale = 1 }, pop)
-	Audio.play("open")
 	shade.Activated:Connect(function()
-		if not opt.stay and current and current.shade == shade then
+		if not opt.stay and not opt.firm and current and current.shade == shade then
 			Ui.close()
 		end
 	end)

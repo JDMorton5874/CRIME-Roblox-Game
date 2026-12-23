@@ -3,7 +3,7 @@
 ]]
 local Config = {}
 
-Config.GameName = "CRIME"
+Config.GameName = "Crime County" -- the full name on Roblox is Crime County: Route 18
 Config.MPH = 1.2 -- studs per second in one mph
 Config.MaxPlayers = 12
 
@@ -61,19 +61,24 @@ Config.NewPlayerShield = 300
 Config.SafeLevel = 5 -- police players cannot shoot, tase or catch street players up to this level
 Config.KnockoutFine = 0.02
 
+-- -------------------------------------------------------- jobs
+Config.AtmPay = { 900, 350 } -- base, and per street level
+Config.AtmWait = 300 -- seconds until an ATM is full again
+Config.SupplyFlareWait = 240
+
 -- -------------------------------------------------------------- store
 -- An id of 0 means: not for sale yet. Prices here are only shown until Roblox reports the real one.
 Config.Passes = {
-	Vip = { id = 0, order = 1, price = 199, name = "VIP", text = "25% more cash from every job, and a gold sign on your garage" },
-	Rent = { id = 0, order = 2, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
-	Radio = { id = 0, order = 3, price = 99, name = "Car Radio", text = "Play your own song from your car" },
+	Vip = { id = 2128939576, order = 1, price = 199, name = "VIP", text = "25% more cash from every job, and a gold sign on your garage" },
+	Rent = { id = 2130470035, order = 2, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
+	Radio = { id = 2130356164, order = 3, price = 99, name = "Car Radio", text = "Play your own song from your car" },
 }
 Config.Products = {
-	{ id = 0, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
-	{ id = 0, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
-	{ id = 0, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
+	{ id = 3750842788, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
+	{ id = 3750842958, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
+	{ id = 3750842965, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
 }
-Config.Badges = { Welcome = 0, FirstBoost = 0, FiveStar = 0, OnDuty = 0, ClassS = 0 }
+Config.Badges = { Welcome = 1568785750020870, FirstBoost = 1245729219287640, FiveStar = 2576664786898252, OnDuty = 1065739055320198, ClassS = 3126681535658169 }
 Config.VipBonus = 1.25
 Config.RadioPass = Config.Passes.Radio.id
 

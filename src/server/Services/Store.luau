@@ -61,8 +61,18 @@ function Store.badge(player: Player, name: string)
 	if not data or not id or id == 0 or data.badges[name] then
 		return
 	end
-	local ok, res = pcall(BadgeService.AwardBadgeAsync, BadgeService, player.UserId, id)
-	if ok and res then
+	-- one try a minute, so a badge that will not go through does not fill the log
+	local key = "Badge" .. name
+	if os.clock() - (player:GetAttribute(key) or -99) < 60 then
+		return
+	end
+	player:SetAttribute(key, os.clock())
+	local ok, given = pcall(BadgeService.AwardBadgeAsync, BadgeService, player.UserId, id)
+	if ok and not given then
+		-- Roblox says no when somebody has it already
+		ok, given = pcall(BadgeService.UserHasBadgeAsync, BadgeService, player.UserId, id)
+	end
+	if ok and given then
 		data.badges[name] = true
 	end
 end
@@ -136,6 +146,7 @@ function Store.start()
 				end
 			end
 		end
+		player:SetAttribute("PassesChecked", true) -- Garages waits for this before it pays the rent for the time away
 	end)
 	task.spawn(function()
 		while true do

@@ -15,6 +15,7 @@ local Util = require(Shared.Util)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Npc = require(script.Parent.Npc)
+local Smoke = require(script.Parent.Smoke)
 local Vehicles = require(script.Parent.Vehicles)
 
 local V3 = Vector3.new
@@ -73,6 +74,23 @@ end
 function Heat.clear(player: Player)
 	apply(player, 0)
 end
+-- Dying or resetting while wanted is no way out: the hot car is gone and it costs the same as a bust
+function Heat.fell(player: Player)
+	local stars, data = Heat.get(player), Data.get(player)
+	if stars == 0 or not data then
+		return
+	end
+	if data.stats.boosted == 0 then
+		-- the very first run: no fine, and the car is still theirs
+		Heat.clear(player)
+		return
+	end
+	if carHook then
+		carHook(player)
+	end
+	Economy.fine(player, math.min(data.cash * Config.FinePercent, 2500 * stars), "Busted")
+	Heat.clear(player)
+end
 
 -- Moves a player on foot, with the map loaded around the new place first
 function Heat.move(player: Player, cf: CFrame)
@@ -97,6 +115,13 @@ local function spot(list): CFrame
 end
 Heat.spot = spot
 
+-- The same pair pays half as much every time: divide by 1, 2, 4, 8 and so on
+function Heat.again(cop: Player, suspect: Player): number
+	local key = cop.UserId .. "_" .. suspect.UserId
+	repeats[key] = (repeats[key] or 0) + 1
+	return 2 ^ (repeats[key] - 1)
+end
+
 -- officers is a list of police players who made the bust. Empty when the county's own cops did it.
 local function busted(player: Player, officers: { Player })
 	local stars = Heat.get(player)
@@ -116,11 +141,10 @@ local function busted(player: Player, officers: { Player })
 	data.stats.busted += 1
 	Data.touch(player, "stats")
 	for _, cop in officers do
-		local key = cop.UserId .. "_" .. player.UserId
-		repeats[key] = (repeats[key] or 0) + 1
-		local share = (payout > 0 and payout * Config.BustShare or 1800 * stars) / 2 ^ (repeats[key] - 1) / #officers
+		local less = Heat.again(cop, player)
+		local share = (payout > 0 and payout * Config.BustShare or 1800 * stars) / less / #officers
 		Economy.give(cop, share, "Bust: " .. player.DisplayName)
-		Economy.xp(cop, "Police", 90 + stars * 60)
+		Economy.xp(cop, "Police", (90 + stars * 60) / less)
 		local cd = Data.get(cop)
 		if cd then
 			cd.stats.busts += 1
@@ -176,7 +200,7 @@ function Heat.watched(player: Player): boolean
 	if not pos then
 		return false
 	end
-	return Npc.sees(player) or (policeAround(pos))
+	return not Smoke.covers(pos) and (Npc.sees(player) or not Heat.protected(player) and (policeAround(pos)))
 end
 
 local function step(dt: number)
@@ -191,7 +215,7 @@ local function step(dt: number)
 				if Heat.protected(player) then
 					seen, close = false, {}
 				end
-				seen = seen or Npc.sees(player)
+				seen = (seen or Npc.sees(player)) and not Smoke.covers(pos)
 				if seen then
 					s.unseen = 0
 				else
@@ -213,7 +237,7 @@ local function step(dt: number)
 				local model = Vehicles.of(player)
 				local speed = model and Vehicles.speed(player) or onFootSpeed(player)
 				local data = Data.get(player)
-				local safe = data and data.stats.boosted == 0 -- the first run never ends in a cell
+				local safe = data and data.stats.boosted == 0 and Economy.level(player, "Street") == 1 -- the first run never ends in a cell
 				-- a cop inside your circle fills the bar fast, being watched fills it slowly, getting away empties it
 				if safe then
 					s.bust = 0

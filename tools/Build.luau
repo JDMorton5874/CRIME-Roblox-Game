@@ -276,6 +276,7 @@ end
 
 -- Parked car: looks only, one simple box to bump into
 local parkedPaint = { rgb(188, 34, 30), rgb(28, 62, 122), rgb(226, 228, 230), rgb(34, 36, 40), rgb(120, 126, 132), rgb(38, 92, 70), rgb(214, 152, 44), rgb(92, 46, 104), rgb(164, 176, 186) }
+local lampOff = { LightF = rgb(206, 212, 220), LightD = rgb(214, 220, 228), LightR = rgb(110, 16, 14), LightW = rgb(198, 200, 204), BlinkL = rgb(150, 92, 20), BlinkR = rgb(150, 92, 20), LightA = rgb(150, 92, 20) }
 local paintAt = 0
 function B.parked(parent, id, cf, color)
 	local src = ReplicatedStorage.Assets.Cars[id]
@@ -300,9 +301,9 @@ function B.parked(parent, id, cf, color)
 			local c = copy(p)
 			if p.Name == "Body" then
 				c.Color = color or parkedPaint[paintAt]
-			elseif p.Name:match("^Light") then
+			elseif lampOff[p.Name] then
 				c.Material = Mat.SmoothPlastic
-				c.Color = p.Name == "LightR" and rgb(110, 16, 14) or p.Name == "LightF" and rgb(190, 196, 204) or rgb(150, 92, 20)
+				c.Color = lampOff[p.Name]
 			elseif p.Name == "Glass" then
 				c.Transparency = 0.08
 			end

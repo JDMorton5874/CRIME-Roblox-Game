@@ -68,7 +68,7 @@ local function furniture(parent, c, o)
 		end
 		if opt.trees ~= false then
 			for _, t in { -0.42, 0, 0.42 } do
-				local kind = opt.palm and "Palm" or ((k == 1) and "TreeB" or "TreeA")
+				local kind = opt.palm and "Palm" or ((t == 0) and "TreeB" or "TreeA")
 				local at = base * CFrame.new(t * long * 0.96, 0, 1.4)
 				B.part(parent, at * CFrame.new(0, 0.05, 0), V3(5, 0.12, 5), rgb(74, 60, 46), Mat.Ground, nil, B.ghost)
 				Props.put(parent, kind, at * CFrame.Angles(0, t * 9, 0), opt.palm and 1 or 0.86)

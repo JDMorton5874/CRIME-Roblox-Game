@@ -33,8 +33,8 @@ function R.folder(name)
 end
 
 -- A plain texture keeps the lane lines. SurfaceAppearances would each need their own upload.
-local function skin(kind)
-	return Content.fromUri(Tex.saved("Road_" .. kind .. "_color", 3))
+local function skin(kind, bare)
+	return Content.fromUri(Tex.saved("Road_" .. kind .. (bare and "_bare" or "") .. "_color", 3))
 end
 
 local function junctionCut(e, id)
@@ -100,7 +100,10 @@ local function sideCut(e, id, step)
 	return math.max(4, (Map.RoadTypes[a.kind].width / 2 - 1.5 - Map.RoadTypes[e.kind].width / 2 * cos) / sin)
 end
 
+local joint -- see side roads below
+local ends = {} -- the direction a road must have at its first and last point
 local function trimmed(e, step)
+	local ja, jb = joint(e, e.a), joint(e, e.b)
 	local pts = table.clone(Map.path(e, step))
 	local function cutFrom(list, dist)
 		local left = dist
@@ -118,16 +121,23 @@ local function trimmed(e, step)
 			list[1] = list[1]:Lerp(list[2], math.min(left / (list[2] - list[1]).Magnitude, 0.95))
 		end
 	end
-	cutFrom(pts, junctionCut(e, e.a) + sideCut(e, e.a, step))
+	cutFrom(pts, junctionCut(e, e.a) + (ja and ja.dist or sideCut(e, e.a, step)))
 	local rev = {}
 	for i = #pts, 1, -1 do
 		table.insert(rev, pts[i])
 	end
-	cutFrom(rev, junctionCut(e, e.b) + sideCut(e, e.b, step))
+	cutFrom(rev, junctionCut(e, e.b) + (jb and jb.dist or sideCut(e, e.b, step)))
 	local out = {}
 	for i = #rev, 1, -1 do
 		table.insert(out, rev[i])
 	end
+	if ja then
+		out[1] = ja.at
+	end
+	if jb then
+		out[#out] = jb.at
+	end
+	ends[out] = { ja and ja.dir, jb and -jb.dir }
 	return out
 end
 R.trimmed = trimmed
@@ -137,6 +147,10 @@ local ghosts = {}
 local function sideOf(pts, i)
 	local g = ghosts[pts]
 	local d = (pts[i + 1] or g and g[2] or pts[i]) - (pts[i - 1] or g and g[1] or pts[i])
+	local fix = ends[pts]
+	if fix and (i == 1 and fix[1] or i == #pts and fix[2]) then
+		d = i == 1 and fix[1] or fix[2]
+	end
 	return V3(-d.Z, 0, d.X).Unit, d.Unit
 end
 
@@ -215,7 +229,7 @@ function R.surfaces(from, to)
 		ghosts[pts] = { continuing(e, e.a), continuing(e, e.b) }
 		local m = Kit.new("Road" .. i)
 		local key, place
-		if straight(pts) and not ghosts[pts][1] and not ghosts[pts][2] then
+		if straight(pts) and not ghosts[pts][1] and not ghosts[pts][2] and not ends[pts][1] and not ends[pts][2] then
 			-- same length, same mesh: model it at the origin and place it
 			local a, b = pts[1], pts[#pts]
 			local len = (b - a).Magnitude
@@ -231,50 +245,12 @@ function R.surfaces(from, to)
 		p.CFrame = place * CFrame.new(p:GetAttribute("Offset")) + V3(0, y, 0)
 		p.TextureContent = skin(e.kind)
 		p.Parent = f
-		-- plain tarmac over the main road's edge line where this road joins it
-		for _, id in { e.a, e.b } do
-			local a, b = through(e, id)
-			if a then
-				local tip = id == e.a and pts[1] or pts[#pts]
-				local inner = id == e.a and pts[2] or pts[#pts - 1]
-				local pa, best = Map.path(a, 4), nil
-				for _, o in { a, b } do
-					local path = Map.path(o, 4)
-					for k = 1, #path - 1 do
-						local d = (V3(path[k].X, 0, path[k].Z) - V3(tip.X, 0, tip.Z)).Magnitude
-						if not best or d < best[1] then
-							best = { d, path[k], (path[k + 1] - path[k]) }
-						end
-					end
-				end
-				local along = V3(best[3].X, 0, best[3].Z).Unit
-				local across = along:Cross(V3(0, 1, 0))
-				if across:Dot(V3(inner.X - best[2].X, 0, inner.Z - best[2].Z)) < 0 then
-					across = -across
-				end
-				local mainHalf = Map.RoadTypes[a.kind].width / 2
-				local mine = (V3(inner.X - tip.X, 0, inner.Z - tip.Z)).Unit
-				local sin = math.max(0.35, math.abs(mine:Dot(across)))
-				local reach = (mainHalf - V3(tip.X - best[2].X, 0, tip.Z - best[2].Z):Dot(across)) / sin
-				local at = tip + mine * reach
-				local cf = CFrame.lookAt(V3(at.X, 0, at.Z), V3(at.X, 0, at.Z) + across) + V3(0, Map.Nodes[id][3] or 0, 0)
-				local patch = Instance.new("Part")
-				patch.Name = "Mouth"
-				patch.Anchored = true
-				patch.CanCollide, patch.CanQuery, patch.CanTouch, patch.CastShadow = false, false, false, false
-				patch.Material = Enum.Material.Asphalt
-				patch.MaterialVariant = "RoadPlain"
-				patch.Color = Color3.new(1, 1, 1)
-				patch.Size = V3(hw * 2 / sin - 1, 0.1, 9)
-				patch.CFrame = cf * CFrame.new(0, 0.12, 0.8)
-				patch.Parent = p
-			end
-		end
 		made += 1
 	end
 	return made
 end
 
+local triangle
 local function block(parent, name, cf, size, props)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -290,10 +266,13 @@ local function block(parent, name, cf, size, props)
 	return p
 end
 R.block = block
+R.triangle = function(...)
+	return triangle(...)
+end
 
 local grip = PhysicalProperties.new(1, 0.7, 0.05, 1, 1)
 
-local function triangle(f, a, b, c, look)
+function triangle(f, a, b, c, look)
 	-- two wedges per triangle, laid so that their flat side is the road surface
 	local ab, ac, bc = b - a, c - a, c - b
 	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
@@ -334,45 +313,306 @@ local function slopes(e): boolean
 	return hi - lo > 0.05
 end
 
--- Earth banks beside sloping roads, from the edge of the tarmac down to the land, so a car can drive back up anywhere
+-- Tells how high something may be at a spot without poking through a road
+function R.capper()
+	-- every road point in 64 stud squares, to stay below other roads
+	local near = {}
+	for _, e in Map.Edges do
+		for _, p in Map.path(e, 12) do
+			local k = math.floor(p.X / 64) * 4096 + math.floor(p.Z / 64)
+			near[k] = near[k] or {}
+			table.insert(near[k], { p, Map.RoadTypes[e.kind].width / 2 })
+		end
+	end
+	local function under(x, z, y)
+		local cx, cz = math.floor(x / 64), math.floor(z / 64)
+		for ox = -1, 1 do
+			for oz = -1, 1 do
+				for _, q in near[(cx + ox) * 4096 + cz + oz] or {} do
+					local d = math.sqrt((q[1].X - x) ^ 2 + (q[1].Z - z) ^ 2)
+					if d < q[2] + 2.5 and q[1].Y - 0.5 < y then
+						y = q[1].Y - 0.5
+					end
+				end
+			end
+		end
+		return y
+	end
+	return under
+end
+
+-- Slopes beside the roads: one unbroken strip on each side that runs from the tarmac down into the land.
+-- A gravel edge fades into the colour of the ground below, so there is no hard line and no patchwork.
+local REACH = { 0, 1.6, 4, 8, 13, 19, 26, 34, 44 }
+local gravel, dust = Color3.fromRGB(150, 144, 134), Color3.fromRGB(214, 184, 140)
+-- a part shows the same colour darker than the terrain does
+local boost = { [Enum.Material.Sand] = 1.12, [Enum.Material.Sandstone] = 1.2, [Enum.Material.Snow] = 1.1, [Enum.Material.Rock] = 1.35, [Enum.Material.Slate] = 1.35 }
+local function bright(mat: Enum.Material, snowy: boolean?): Color3
+	if mat == Enum.Material.Water or mat == Enum.Material.Air then
+		mat = Enum.Material.Grass
+	end
+	local c, k = workspace.Terrain:GetMaterialColor(mat), boost[mat] or 1.75
+	if snowy then
+		-- the snow texture is white, the ground texture is only about half as bright
+		if mat == Enum.Material.Snow then
+			return Color3.fromRGB(228, 238, 255)
+		end
+		k *= 0.56
+	end
+	return Color3.new(math.min(c.R * k, 1), math.min(c.G * k, 1), math.min(c.B * k, 1))
+end
+R.bright = bright
 function R.banks()
 	local f = R.folder("Banks")
 	f:ClearAllChildren()
+	local under = R.capper()
 	local only = RaycastParams.new()
 	only.FilterType = Enum.RaycastFilterType.Include
 	only.FilterDescendantsInstances = { workspace.Terrain }
 	only.IgnoreWater = true
-	local n = 0
+	local function land(x, z, y)
+		local hit = workspace:Raycast(V3(x, y + 90, z), V3(0, -260, 0), only)
+		return hit and hit.Position.Y or y - 40, hit and hit.Material or Enum.Material.Ground
+	end
+
+	-- every road that keeps going under one name is done in one go, so there are no joints in its slopes
+	local used, chains = {}, {}
+	local function step(e, id)
+		for _, o in Map.EdgesAt[id] do
+			if o ~= e and not used[o] and o.name == e.name and o.kind == e.kind and slopes(o) and not R.isSquare(id) then
+				return o, o.a == id and o.b or o.a
+			end
+		end
+		return nil
+	end
 	for _, e in Map.Edges do
-		if slopes(e) then
-			local line = Map.path(e, 16)
-			ghosts[line] = { continuing(e, e.a), continuing(e, e.b) }
-			local hw = Map.RoadTypes[e.kind].width / 2
-			for _, sg in { -1, 1 } do
-				local last = nil
-				for i, p in line do
-					local s = sideOf(line, i) * sg
-					local edge = p + s * (hw - 0.2) + V3(0, R.lift[e.kind] - 0.05, 0)
-					local far = p + s * (hw + 26)
-					local hit = workspace:Raycast(V3(far.X, far.Y + 60, far.Z), V3(0, -160, 0), only)
-					local here = nil
-					if hit and Terrain.waterDepth(far.X, far.Z) < -16 and Terrain.roadGap(far.X, far.Z) > 9 and hit.Position.Y < edge.Y - 0.3 and hit.Position.Y > edge.Y - 26 then
-						here = { edge, V3(far.X, hit.Position.Y - 0.4, far.Z), hit.Material }
+		if slopes(e) and not used[e] then
+			used[e] = true
+			local list = { { e, true } }
+			local at, id = step(e, e.b)
+			local cur = e
+			while at do
+				used[at] = true
+				table.insert(list, { at, at.b == id })
+				cur = at
+				at, id = step(cur, id)
+			end
+			at, id = step(e, e.a)
+			while at do
+				used[at] = true
+				table.insert(list, 1, { at, at.a == id })
+				cur = at
+				at, id = step(cur, id)
+			end
+			local pts = {}
+			for _, q in list do
+				local p = Map.path(q[1], 12)
+				for i = 1, #p do
+					local v = q[2] and p[i] or p[#p + 1 - i]
+					if #pts == 0 or (pts[#pts] - v).Magnitude > 0.5 then
+						table.insert(pts, v)
 					end
-					if here and last then
-						local mat = here[3] == Enum.Material.Water and Enum.Material.Grass or here[3]
-						local look = { Transparency = 0, Name = "Bank", Material = mat, Color = workspace.Terrain:GetMaterialColor(mat) }
-						triangle(f, last[1], last[2], here[1], look)
-						triangle(f, last[2], here[2], here[1], look)
-						n += 1
-					end
-					last = here
 				end
 			end
-			task.wait()
+			table.insert(chains, { e = e, pts = pts, ring = #pts > 10 and (pts[1] - pts[#pts]).Magnitude < 1 })
 		end
 	end
-	return n
+
+	local jobs, n = {}, 0
+	for ci, chain in chains do
+		local e, line = chain.e, chain.pts
+		if chain.ring then
+			ghosts[line] = { line[#line - 1], line[2] }
+		else
+			ghosts[line] = nil
+		end
+		local hw = Map.RoadTypes[e.kind].width / 2
+		local desert = e.kind == "desert"
+		-- how tight the road bends at every point: + means the inside is on the right
+		local bend = {}
+		for i = 1, #line do
+			local s0, s1 = sideOf(line, math.max(i - 1, 1)), sideOf(line, math.min(i + 1, #line))
+			local d = (line[math.min(i + 1, #line)] - line[math.max(i - 1, 1)])
+			bend[i] = (s1 - s0):Dot(d.Unit) / math.max(V3(d.X, 0, d.Z).Magnitude, 1)
+		end
+		for _, sg in { -1, 1 } do
+			local rows, tints, spots, mats = {}, {}, {}, {}
+			local part = 0
+			local function flush()
+				if #rows > 1 then
+					-- one look for the whole run between two bridges: snow or no snow, 36 rows at a time
+					local snowy = {}
+					for from = 1, #rows, 36 do
+						local count = 0
+						for i = from, math.min(from + 35, #rows) do
+							count += mats[i] == Enum.Material.Snow and 1 or 0
+						end
+						for i = from, math.min(from + 35, #rows) do
+							snowy[i] = count > 9
+						end
+					end
+					local soft = {}
+					for i = 1, #tints do
+						local sum, w = Vector3.zero, 0
+						for k = math.max(1, i - 5), math.min(#tints, i + 5) do
+							local g = 1 / (1 + math.abs(k - i))
+							local c = bright(mats[k], false)
+							sum += V3(c.R, c.G, c.B) * g
+							w += g
+						end
+						soft[i] = Color3.new(sum.X / w, sum.Y / w, sum.Z / w)
+					end
+					local function color(i, j, snow)
+						local r = REACH[j]
+						local edge = desert and dust or snow and Color3.fromRGB(96, 94, 92) or gravel
+						local far = soft[i]
+						if snow then
+							local sum, w = Vector3.zero, 0
+							for k = math.max(1, i - 5), math.min(#mats, i + 5) do
+								local g = 1 / (1 + math.abs(k - i))
+								local q = bright(mats[k], true)
+								sum += V3(q.R, q.G, q.B) * g
+								w += g
+							end
+							far = Color3.new(sum.X / w, sum.Y / w, sum.Z / w)
+						end
+						local c = edge:Lerp(far, math.clamp((r - 0.8) / 7, 0, 1))
+						local here = spots[i][j] and bright(spots[i][j], snow)
+						if here then
+							c = c:Lerp(here, 0.75)
+						end
+						local q = rows[i][j]
+						local shade = 1 + math.noise(q.X / 9, q.Z / 9, 3.3) * 0.16
+						return Color3.new(math.min(c.R * shade, 1), math.min(c.G * shade, 1), math.min(c.B * shade, 1))
+					end
+					for from = 1, #rows - 1, 36 do
+						part += 1
+						local snow = snowy[from]
+						local to = math.min(#rows, from + 36)
+						local m = Kit.new("Bank")
+						for i = from, to - 1 do
+							for j = 1, #REACH - 1 do
+								local p = { rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j] }
+								local c = { color(i, j, snow), color(i, j + 1, snow), color(i + 1, j + 1, snow), color(i + 1, j, snow) }
+								for _, t in { { 1, 2, 3 }, { 1, 3, 4 } } do
+									local q = sg > 0 and { t[1], t[2], t[3] } or { t[1], t[3], t[2] }
+									if (p[q[2]] - p[q[1]]):Cross(p[q[3]] - p[q[1]]).Magnitude > 1e-2 then
+										local ids = { Kit.vert(m, p[q[1]]), Kit.vert(m, p[q[2]]), Kit.vert(m, p[q[3]]) }
+										table.insert(m.t, { ids[1], ids[2], ids[3], 1, nil, nil, nil, nil, nil, { c[q[1]], c[q[2]], c[q[3]] } })
+									end
+								end
+							end
+						end
+						if #m.t > 0 then
+							table.insert(jobs, { m, string.format("Slope %d %s %d", ci, sg < 0 and "L" or "R", part), desert and Enum.Material.Sand or snow and Enum.Material.Snow or Enum.Material.Ground })
+						end
+					end
+					-- what cars drive on
+					for i = 1, #rows - 1 do
+						for j = 1, #REACH - 1, 2 do
+							local j2 = math.min(j + 2, #REACH)
+							for _, t in { { rows[i][j], rows[i][j2], rows[i + 1][j] }, { rows[i][j2], rows[i + 1][j2], rows[i + 1][j] } } do
+								if (t[2] - t[1]):Cross(t[3] - t[1]).Magnitude > 1 then
+									triangle(f, t[1], t[2], t[3], { Name = "BankTri" })
+								end
+							end
+						end
+					end
+					n += #rows - 1
+				end
+				rows, tints, spots, mats = {}, {}, {}, {}
+			end
+			for i, p in line do
+				local s = sideOf(line, i) * sg
+				local top = p.Y + R.lift[e.kind] - 0.06
+				if Terrain.waterDepth(p.X, p.Z) > -10 then
+					flush()
+				else
+					-- on the inside of a bend the slope ends before its neighbours would cross it
+					local most = REACH[#REACH]
+					for k = math.max(1, i - 5), math.min(#line, i + 5) do
+						local b = bend[k] * -sg
+						if b > 1e-4 then
+							most = math.min(most, math.max(2.5, 0.82 / b - hw + math.abs(k - i) * 1.5))
+						end
+					end
+					local row, tint, spot = {}, nil, {}
+					local lowest = p + s * (hw - 0.3 + most)
+					local far = land(lowest.X, lowest.Z, top)
+					local grade = most < REACH[#REACH] - 1 and math.max(0.6, (top - far + 1) / math.max(most - 1.6, 1)) or 0.6
+					local foot = p + s * (hw - 0.3 + 4)
+					local level = land(foot.X, foot.Z, top)
+					local gentle = top - level < 1.5 and level < top + 0.3 -- land and road are nearly level: a soft shoulder will do
+					local met, last = false, nil -- where the slope has reached the land, and its last point below it
+					for j, r0 in REACH do
+						local r = math.min(r0, most)
+						local q = p + s * (hw - 0.3 + r)
+						if j == 1 then
+							row[j] = V3(q.X, top, q.Z)
+						elseif last then
+							row[j] = last
+						else
+							local ground, mat = land(q.X, q.Z, top)
+							local y
+							if met then
+								y = math.min(ground, row[j - 1].Y) - 4
+								last = true
+							elseif gentle then
+								y = j == 2 and top - (top - level) * 0.3 or math.min(ground, level) - 0.15
+								met = j > 2
+							else
+								y = top - math.max(0, r - 1.6) * grade
+								if y <= ground - 0.2 then
+									met = true
+									y = math.max(y, ground - 1.2)
+								elseif j == #REACH then
+									y = ground - 4
+								end
+							end
+							y = r > 2 and under(q.X, q.Z, y) or y
+							row[j] = V3(q.X, y, q.Z)
+							if last then
+								last = row[j]
+							end
+							if (met or j == #REACH) and mat then
+								spot[j] = mat
+								tint = tint or mat
+							end
+						end
+					end
+					table.insert(rows, row)
+					table.insert(mats, tint or Enum.Material.Ground)
+					table.insert(tints, true)
+					table.insert(spots, spot)
+				end
+			end
+			flush()
+		end
+		task.wait()
+	end
+	-- upload a few at a time
+	local left, failed = #jobs, {}
+	local at = 0
+	for _ = 1, 5 do
+		task.spawn(function()
+			while at < #jobs do
+				at += 1
+				local j = jobs[at]
+				local ok, p = pcall(Prefab.mesh, j[1], j[2], { smooth = 60, tag = "d", shadow = false, name = "Bank", props = { Anchored = true, Color = Color3.new(1, 1, 1), Material = j[3] } })
+				if ok then
+					p.CFrame = CFrame.new(p:GetAttribute("Offset"))
+					p.Parent = f
+				else
+					table.insert(failed, j[2] .. ": " .. tostring(p))
+				end
+				left -= 1
+			end
+		end)
+	end
+	while left > 0 do
+		task.wait(0.2)
+	end
+	return n .. " rows, " .. #jobs .. " meshes, failed " .. #failed .. " " .. (failed[1] or "")
 end
 
 -- Level roads are boxes. Slopes are triangles that share corners, so there is no lip between two pieces.
@@ -421,6 +661,313 @@ function R.collision()
 	return n
 end
 
+-- ---------------------------------------------------------- side roads
+
+-- the white edge line of every kind of road: distance from the edge of the tarmac, width, colour in the picture
+local function paint(r, g, b, fade)
+	return Color3.fromRGB(r, g, b):Lerp(Color3.fromRGB(226, 226, 220), fade)
+end
+local edgeLine = {
+	highway = { 3, 0.6, paint(52, 54, 60, 0.92) }, avenue = { 1.4, 0.4, paint(52, 54, 60, 0.92) }, street = { 6.4, 0.35, paint(52, 54, 60, 0.7) },
+	mountain = { 2.5, 0.4, paint(60, 62, 68, 0.92) }, desert = { 3, 0.4, paint(86, 80, 74, 0.5) }, runway = { 2, 0.8, paint(70, 71, 76, 0.92) },
+}
+
+local function flat2(p)
+	return V2(p.X, p.Z)
+end
+-- the same line moved sideways
+local function offset(pts, d)
+	local out = {}
+	for i = 1, #pts do
+		local g = (pts[math.min(i + 1, #pts)] - pts[math.max(i - 1, 1)])
+		out[i] = pts[i] + V3(-g.Z, 0, g.X).Unit * d
+	end
+	return out
+end
+local function crossing(P, Q)
+	for i = 1, #P - 1 do
+		local a, r = flat2(P[i]), flat2(P[i + 1]) - flat2(P[i])
+		for j = 1, #Q - 1 do
+			local c, s = flat2(Q[j]), flat2(Q[j + 1]) - flat2(Q[j])
+			local den = r:Cross(s)
+			if math.abs(den) > 1e-6 then
+				local t, u = (c - a):Cross(s) / den, (c - a):Cross(r) / den
+				if t >= 0 and t <= 1 and u >= 0 and u <= 1 then
+					return i + t, j + u
+				end
+			end
+		end
+	end
+	return nil
+end
+local function atParam(pts, t)
+	local i = math.clamp(math.floor(t), 1, #pts - 1)
+	return pts[i]:Lerp(pts[i + 1], t - i)
+end
+local function walk(pts, t, dist)
+	local dir = dist > 0 and 1 or -1
+	local left = math.abs(dist)
+	local here = atParam(pts, t)
+	while left > 0 do
+		local nextT = dir > 0 and math.floor(t + 1e-6) + 1 or math.ceil(t - 1e-6) - 1
+		if nextT < 1 or nextT > #pts then
+			return t
+		end
+		local there = atParam(pts, nextT)
+		local d = (there - here).Magnitude
+		if d >= left then
+			return t + (nextT - t) * left / d
+		end
+		left -= d
+		t, here = nextT, there
+	end
+	return t
+end
+
+local function between(pts, t0, t1, steps)
+	local out = {}
+	for i = 1, steps do
+		out[i] = atParam(pts, t0 + (t1 - t0) * i / steps)
+	end
+	return out
+end
+local function curve(p0, x, p1, steps)
+	local out = {}
+	for i = 0, steps do
+		local t = i / steps
+		out[i + 1] = p0:Lerp(x, t):Lerp(x:Lerp(p1, t), t)
+	end
+	return out
+end
+
+-- Everything about the place where road e joins a bigger road at node id: the round corners, and the exact spot
+-- where the side road's own tarmac starts. Nothing when it does not join from the side.
+local ROUND = 20
+local joints = {}
+function joint(e, id)
+	local key = e.index .. id
+	if joints[key] ~= nil then
+		return joints[key] or nil
+	end
+	joints[key] = false
+	local ma, mb = through(e, id)
+	if not ma or e.kind == "runway" then
+		return nil
+	end
+	-- main road through the node, side road going away from it
+	local function from(o)
+		local p = Map.path(o, 4)
+		if o.a == id then
+			return p
+		end
+		local r = {}
+		for i = #p, 1, -1 do
+			table.insert(r, p[i])
+		end
+		return r
+	end
+	local pa, pb, side = from(ma), from(mb), from(e)
+	local main = {}
+	for i = math.min(#pa, 60), 2, -1 do
+		table.insert(main, pa[i])
+	end
+	for i = 1, math.min(#pb, 60) do
+		table.insert(main, pb[i])
+	end
+	side = table.move(side, 1, math.min(#side, 50), 1, {})
+	local hm, hs = Map.RoadTypes[ma.kind].width / 2, Map.RoadTypes[e.kind].width / 2
+	local mid = #main - math.min(#pb, 60) + 1
+	local g = main[mid + 1] - main[mid - 1]
+	local sign = V3(-g.Z, 0, g.X):Dot(side[math.min(8, #side)] - side[1]) > 0 and 1 or -1
+	local im, is = edgeLine[ma.kind], edgeLine[e.kind]
+	local j = { kind = ma.kind, main = main, side = side, hs = hs, corner = {} }
+	j.edge, j.inner, j.line = offset(main, sign * hm), offset(main, sign * (hm - im[1] - im[2] / 2 - 0.2)), offset(main, sign * (hm - im[1]))
+	local far = 0
+	for k, s in { -1, 1 } do
+		local border, stripe = offset(side, s * hs), offset(side, s * (hs - is[1]))
+		local tm, ts = crossing(j.edge, border)
+		local lm, ls = crossing(j.line, stripe)
+		if not tm or not lm then
+			warn("no junction for", id, e.name)
+			return nil
+		end
+		j.corner[k] = { border = border, stripe = stripe, tm = tm, lm = lm, b = walk(border, ts, ROUND) }
+		far = math.max(far, j.corner[k].b)
+	end
+	for k = 1, 2 do
+		local c, o = j.corner[k], j.corner[3 - k]
+		c.a = walk(j.edge, c.tm, (c.tm < o.tm and -1 or 1) * ROUND)
+	end
+	-- the side road starts with a straight cut across it, where the longer of the two corners ends
+	j.far, j.at = far, atParam(side, far)
+	-- the direction of the borders there, so that both pieces share the very same two corner points
+	local l, r = atParam(j.corner[1].border, far), atParam(j.corner[2].border, far)
+	local s = (r - l) * V3(1, 0, 1)
+	j.dir = V3(s.Z, 0, -s.X).Unit
+	j.dist = 0
+	for i = 1, math.floor(far) - 1 do
+		j.dist += (side[i + 1] - side[i]).Magnitude
+	end
+	j.dist += (j.at - side[math.floor(far)]).Magnitude
+	joints[key] = j
+	return j
+end
+
+-- One piece of tarmac for every place where a road joins a bigger one: round corners, no patch, and the white
+-- line runs around the corner like on a real road
+function R.mouths()
+	local f = R.folder("Mouths")
+	f:ClearAllChildren()
+	local jobs, n = {}, 0
+	for id in Map.Nodes do
+		for order, e in Map.EdgesAt[id] do
+			local j = joint(e, id)
+			if not j then
+				continue
+			end
+			local main, side, corner, hs = j.main, j.side, j.corner, j.hs
+			local function heightOf(list, p)
+				local best, y = math.huge, 0
+				for i = 1, #list - 1 do
+					local s, d = flat2(list[i]), flat2(list[i + 1]) - flat2(list[i])
+					local t = math.clamp((flat2(p) - s):Dot(d) / math.max(d:Dot(d), 1e-6), 0, 1)
+					local gap = (s + d * t - flat2(p)).Magnitude
+					if gap < best then
+						best, y = gap, list[i].Y + (list[i + 1].Y - list[i].Y) * t
+					end
+				end
+				return y
+			end
+			-- height: just above the main road at one end, level with the side road at the other
+			local high, low = R.lift[j.kind] + 0.05 + order * 0.006, R.lift[e.kind]
+			local function level(p, t)
+				local s = math.clamp(t, 0, 1)
+				s = s * s * (3 - 2 * s)
+				return (heightOf(main, p) + high) * (1 - s) + (heightOf(side, p) + low) * s
+			end
+			local N, M, K = 14, 4, 16
+			local sides = {}
+			for k = 1, 2 do
+				local c = corner[k]
+				local pts = curve(atParam(j.edge, c.a), atParam(j.edge, c.tm), atParam(c.border, c.b), N)
+				table.insert(pts, 1, atParam(j.inner, c.a))
+				for _, p in between(c.border, c.b, j.far, M) do
+					table.insert(pts, p)
+				end
+				sides[k] = pts
+			end
+			local L, Rr = sides[1], sides[2]
+			local rowsN = #L
+			local rows = {}
+			for v = 1, rowsN do
+				rows[v] = {}
+				local tv = (v - 1) / (rowsN - 1)
+				for u = 0, K do
+					local tu = u / K
+					local bottom = atParam(j.inner, corner[1].a + (corner[2].a - corner[1].a) * tu)
+					local top = L[rowsN]:Lerp(Rr[rowsN], tu)
+					local p = bottom * (1 - tv) + top * tv + L[v] * (1 - tu) + Rr[v] * tu - (L[1] * (1 - tu) + Rr[1] * tu) * (1 - tv) - (L[rowsN] * (1 - tu) + Rr[rowsN] * tu) * tv
+					rows[v][u + 1] = V3(p.X, level(p, (v - 2) / (rowsN - 3)), p.Z)
+				end
+			end
+			-- texture: the side road's own picture without its paint, carried on past its end, so cracks and wheel
+			-- tracks run through
+			local along = e.a == id and j.dir or -j.dir
+			local across = V3(-along.Z, 0, along.X)
+			local function uv(p)
+				local r = p - j.at
+				return V2(0.5 + r:Dot(across) / (hs * 2), r:Dot(along) / 48)
+			end
+			local m = Kit.new("Mouth")
+			for v = 1, rowsN - 1 do
+				for u = 1, K do
+					local q = { rows[v][u], rows[v][u + 1], rows[v + 1][u + 1], rows[v + 1][u] }
+					for _, t in { { 1, 2, 3 }, { 1, 3, 4 } } do
+						local p1, p2, p3 = q[t[1]], q[t[2]], q[t[3]]
+						local y = (p2 - p1):Cross(p3 - p1).Y
+						if y < 0 then
+							p2, p3 = p3, p2
+						end
+						if math.abs(y) > 1e-3 then
+							Kit.tri(m, Kit.vert(m, p1), Kit.vert(m, p2), Kit.vert(m, p3), 1, uv(p1), uv(p2), uv(p3))
+						end
+					end
+				end
+			end
+			table.insert(jobs, { m, "Mouth " .. id .. " " .. e.index, e.kind })
+			-- white lines around both corners, from the look of the one road to the look of the other
+			local lines = Kit.new("Lines")
+			local im, is = edgeLine[j.kind], edgeLine[e.kind]
+			for k = 1, 2 do
+				local c = corner[k]
+				local pts = curve(atParam(j.line, c.a), atParam(j.line, c.lm), atParam(c.stripe, c.b), 18)
+				if j.far - c.b > 0.05 then
+					for _, p in between(c.stripe, c.b, j.far, M) do
+						table.insert(pts, p)
+					end
+				end
+				local strip, color = {}, {}
+				for i, p in pts do
+					local d = (pts[math.min(i + 1, #pts)] - pts[math.max(i - 1, 1)])
+					local t = (i - 1) / (#pts - 1)
+					local s = V3(-d.Z, 0, d.X).Unit * ((im[2] + (is[2] - im[2]) * t) / 2)
+					local y = level(p, t) + 0.05
+					strip[i] = { V3(p.X - s.X, y, p.Z - s.Z), V3(p.X + s.X, y, p.Z + s.Z) }
+					color[i] = im[3]:Lerp(is[3], t)
+				end
+				for i = 1, #strip - 1 do
+					local q = { strip[i][1], strip[i][2], strip[i + 1][2], strip[i + 1][1] }
+					local col = { color[i], color[i], color[i + 1], color[i + 1] }
+					for _, t in { { 1, 2, 3 }, { 1, 3, 4 } } do
+						local x, y, z = t[1], t[2], t[3]
+						if (q[y] - q[x]):Cross(q[z] - q[x]).Y < 0 then
+							y, z = z, y
+						end
+						table.insert(lines.t, { Kit.vert(lines, q[x]), Kit.vert(lines, q[y]), Kit.vert(lines, q[z]), 1, nil, nil, nil, nil, nil, { col[x], col[y], col[z] } })
+					end
+				end
+			end
+			table.insert(jobs, { lines, "MouthLines " .. id .. " " .. e.index, nil })
+			-- something to drive on in the corners
+			for k = 1, 2 do
+				local x = atParam(j.edge, corner[k].tm)
+				x = V3(x.X, heightOf(main, x) + 0.1, x.Z)
+				for v = 2, rowsN - 1 do
+					local p, q = rows[v][k == 1 and 1 or K + 1], rows[v + 1][k == 1 and 1 or K + 1]
+					if (p - x):Cross(q - x).Magnitude > 0.4 then
+						triangle(f, x, p - V3(0, 0.06, 0), q - V3(0, 0.06, 0))
+					end
+				end
+			end
+			n += 1
+		end
+	end
+	local at, left, fail = 0, #jobs, ""
+	for _ = 1, 5 do
+		task.spawn(function()
+			while at < #jobs do
+				at += 1
+				local j = jobs[at]
+				local ok, p = pcall(Prefab.mesh, j[1], j[2], { smooth = 60, tag = "e", shadow = false, name = j[3] and "Mouth" or "MouthLine", props = { Anchored = true, Color = Color3.new(1, 1, 1), Material = j[3] and Enum.Material.Asphalt or Enum.Material.SmoothPlastic } })
+				if ok then
+					p.CFrame = CFrame.new(p:GetAttribute("Offset"))
+					if j[3] then
+						p.TextureContent = skin(j[3], true)
+					end
+					p.Parent = f
+				else
+					fail = tostring(p)
+				end
+				left -= 1
+			end
+		end)
+	end
+	while left > 0 do
+		task.wait(0.2)
+	end
+	return n .. " junctions " .. fail
+end
+
 function R.junctions()
 	local f = R.folder("Junctions")
 	f:ClearAllChildren()
@@ -460,6 +1007,74 @@ function R.junctions()
 					end
 				end
 			end
+		end
+	end
+	return n
+end
+
+-- Narrow gaps between a road and the pavement next to it get a gutter, so no wheel can fall in
+function R.gutters()
+	local f = R.folder("Gutters")
+	f:ClearAllChildren()
+	local see = RaycastParams.new()
+	see.FilterType = Enum.RaycastFilterType.Include
+	see.FilterDescendantsInstances = { workspace.Map, workspace.Terrain }
+	see.IgnoreWater, see.RespectCanCollide = true, true
+	local n = 0
+	for _, e in Map.Edges do
+		local flat = not slopes(e)
+		if not flat or e.kind == "mountain" or e.kind == "desert" then
+			continue
+		end
+		local hw = Map.RoadTypes[e.kind].width / 2
+		local pts = Map.path(e, 4)
+		for _, sg in { -1, 1 } do
+			-- where the hole starts and ends at this spot, as distances from the edge of the road
+			local function hole(i)
+				local p = pts[i]
+				local s = sideOf(pts, i) * sg
+				local from = nil
+				for k = 0, 30 do
+					local o = 0.15 + k * 0.25
+					local q = p + s * (hw + o)
+					local hit = workspace:Raycast(V3(q.X, p.Y + 1.5, q.Z), V3(0, -9, 0), see)
+					local solid = hit ~= nil and hit.Position.Y > p.Y - 0.55
+					if not from and not solid then
+						from = o
+					elseif from and solid then
+						return hit.Instance ~= workspace.Terrain and from or nil, o
+					end
+				end
+				return nil
+			end
+			local run: any = nil
+			local function close()
+				if run and run.last > run.first then
+					local a, b = pts[run.first], pts[run.last]
+					local d = (b - a).Unit
+					local s = V3(-d.Z, 0, d.X) * sg
+					local mid = (a + b) / 2 + s * (hw + (run.from + run.to) / 2)
+					block(f, "Gutter", CFrame.lookAt(V3(mid.X, a.Y + R.lift[e.kind] - 0.55, mid.Z), V3(mid.X, a.Y + R.lift[e.kind] - 0.55, mid.Z) + d), V3(run.to - run.from + 0.9, 1, (b - a).Magnitude + 4), { Material = Enum.Material.Concrete, Color = Color3.fromRGB(146, 144, 140), CastShadow = false, CanTouch = false, CustomPhysicalProperties = grip })
+					n += 1
+				end
+				run = nil
+			end
+			for i = 1, #pts do
+				local from, to = hole(i)
+				local dir = run and i > run.first + 1 and (pts[i] - pts[run.first]).Unit:Dot((pts[run.first + 1] - pts[run.first]).Unit) or 1
+				if from and to - from < 7 then
+					if run and math.abs(run.from - from) < 0.6 and math.abs(run.to - to) < 0.6 and dir > 0.9995 then
+						run.last = i
+						run.from, run.to = math.min(run.from, from), math.max(run.to, to)
+					else
+						close()
+						run = { first = i, last = i, from = from, to = to }
+					end
+				else
+					close()
+				end
+			end
+			close()
 		end
 	end
 	return n

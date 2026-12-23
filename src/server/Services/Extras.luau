@@ -87,7 +87,30 @@ local function raceStart(player: Player, id: string)
 	if Util.dist2(model.PrimaryPart.Position, V3(race.x, 0, race.z)) > 60 then
 		return false, "Drive to the start line."
 	end
-	Vehicles.place(model, CFrame.new(race.x, race.y + 0.4, race.z) * CFrame.Angles(0, math.rad(race.yaw), 0))
+	-- the first free place at the line or behind it, so two people who start together do not land inside each other
+	local line = CFrame.new(race.x, race.y + 0.4, race.z) * CFrame.Angles(0, math.rad(race.yaw), 0)
+	local place = nil
+	for k = 0, 3 do
+		local cf = line * CFrame.new(0, 0, k * 26)
+		local hit = k > 0 and Vehicles.ground(cf.Position)
+		if hit then
+			cf = cf - cf.Position + hit.Position + V3(0, 0.4, 0)
+		end
+		local free = true
+		for _, m in Vehicles.folder:GetChildren() do
+			if m ~= model and m:IsA("Model") and m.PrimaryPart and Util.dist2(m.PrimaryPart.Position, cf.Position) < 20 then
+				free = false
+			end
+		end
+		if free then
+			place = cf
+			break
+		end
+	end
+	if not place then
+		return false, "The start line is full. Give it a moment."
+	end
+	Vehicles.place(model, place)
 	local at = workspace:GetServerTimeNow() + 3.6
 	racing[player] = { race = race, i = 1, at = at, class = Cars.get(model:GetAttribute("CarId")).class, model = model }
 	return true, at
@@ -270,7 +293,7 @@ local function courierStep()
 		elseif os.clock() > c.ends then
 			courier[player] = nil
 			Net.send(player, "JobOver", "Too slow. The parcels go by drone now.")
-		elseif pos and Util.dist2(pos, c.stops[c.i].pos) < 22 and Vehicles.speed(player) < 16 then
+		elseif pos and Vehicles.of(player) and Util.dist2(pos, c.stops[c.i].pos) < 22 and Vehicles.speed(player) < 16 then
 			Economy.give(player, c.pay, "Parcel delivered")
 			Economy.xp(player, "Street", 18)
 			c.i += 1
@@ -358,7 +381,7 @@ local function radio(player: Player, text: string)
 	return true
 end
 
-local settingKeys = { music = true, sounds = true, radios = true, arrows = true, camera = true, units = true, autolights = true }
+local settingKeys = { music = true, sounds = true, radios = true, arrows = true, camera = true, units = true, autolights = true, alerts = true }
 
 function Extras.start()
 	Net.on("RaceStart", { "string" }, 1, raceStart)

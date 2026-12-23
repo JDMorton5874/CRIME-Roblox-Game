@@ -408,21 +408,27 @@ function open.map()
 	if not State.ready then
 		return
 	end
-	local body = Ui.panel("map", "THE COUNTY", 900, 640)
+	local body = Ui.panel("map", "THE COUNTY", 1100, 600)
 	local P = Gps.picture
-	local pic = new("ImageButton", { Image = P.id, AutoButtonColor = false, Size = UDim2.fromOffset(556, 556), BackgroundColor3 = C.slate, Selectable = false, Parent = body }, { Ui.corner(12) })
-	local info = Ui.label("Tap the map to set your marker", 18, { FontFace = Ui.bodyBold, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(572, 4), Size = UDim2.new(1, -576, 0, 70), Parent = body })
+	local W, H = 776, 513
+	local pic = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(W, H), BackgroundColor3 = C.slate, Selectable = false, Parent = body }, { Ui.corner(12) })
+	Gps.paint(new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = pic }, { Ui.corner(12) }))
+	local info = Ui.label("Tap the map to set your marker", 18, { FontFace = Ui.bodyBold, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(W + 16, 4), Size = UDim2.new(1, -W - 20, 0, 70), Parent = body })
 	local function uv(p: Vector3): UDim2
-		return UDim2.fromScale((p.X - P.x) / P.size, (p.Z - P.z) / P.size)
+		return UDim2.fromScale((p.X - P.x) / P.w, (p.Z - P.z) / P.h)
 	end
-	local legend = Ui.scroll(body, { Position = UDim2.fromOffset(572, 78), Size = UDim2.new(1, -572, 1, -136) })
+	local legend = Ui.scroll(body, { Position = UDim2.fromOffset(W + 16, 78), Size = UDim2.new(1, -W - 16, 1, -136) })
 	Ui.list(5).Parent = legend
 	local function mark(p: Vector3, name: string)
 		State.set("waypoint", p)
 		info.Text = "Marker set: " .. name
-		Audio.play("ping")
+		Audio.play("click")
 	end
-	for _, b in Gps.blips() do
+	local blips, here, listed = Gps.blips(), State.position() or V3(0, 0, 0), {}
+	table.sort(blips, function(a, b)
+		return Util.dist2(a.pos, here) < Util.dist2(b.pos, here)
+	end)
+	for _, b in blips do
 		local d = new("TextButton", { Text = b.icon, TextSize = 14, FontFace = Ui.head, TextColor3 = C.text, BackgroundColor3 = b.color, AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = uv(b.pos), Size = UDim2.fromOffset(b.size or 22, b.size or 22), ZIndex = 3, Parent = pic }, { Ui.corner(12), Ui.stroke(C.ink, 1.5) })
 		d.Activated:Connect(function()
 			mark(b.pos, b.name)
@@ -430,7 +436,8 @@ function open.map()
 		d.MouseEnter:Connect(function()
 			info.Text = b.name
 		end)
-		if b.icon ~= "" then
+		if b.icon ~= "" and not listed[b.name] then
+			listed[b.name] = true
 			local row = new("TextButton", { Text = "", BackgroundColor3 = C.slate, Size = UDim2.new(1, -8, 0, 32), AutoButtonColor = true, Parent = legend }, { Ui.corner(8) })
 			Ui.label(b.icon, 17, mid({ FontFace = Ui.head, Size = UDim2.fromOffset(32, 32), Parent = row }))
 			Ui.label(b.name, 15, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -40, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
@@ -446,11 +453,11 @@ function open.map()
 	pic.Activated:Connect(function(input)
 		local at = Vector2.new(input.Position.X, input.Position.Y) - pic.AbsolutePosition
 		local u, v = at.X / pic.AbsoluteSize.X, at.Y / pic.AbsoluteSize.Y
-		local p = V3(P.x + u * P.size, 0, P.z + v * P.size)
+		local p = V3(P.x + u * P.w, 0, P.z + v * P.h)
 		local _, _, d, near = Roads.nearest(p, 400)
 		mark(near and d < 300 and near or p, Roads.area(p))
 	end)
-	Ui.button("CLEAR MARKER", { Size = UDim2.new(1, -572, 0, 46), Position = UDim2.new(0, 572, 1, -50), Color = C.soft, Parent = body }, function()
+	Ui.button("CLEAR MARKER", { Size = UDim2.new(1, -W - 16, 0, 46), Position = UDim2.new(0, W + 16, 1, -50), Color = C.soft, Parent = body }, function()
 		State.set("waypoint", nil)
 		info.Text = "Marker cleared"
 	end)
@@ -484,7 +491,7 @@ function open.team()
 		local b = Ui.button(mine and "ON DUTY" or "JOIN", { Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 1, -60), Color = t.color, TextSize = 22, Parent = f }, function()
 			if ask("Team", id) then
 				Ui.close()
-				Hud.banner(string.upper(t.name), { id == "Street" and "Back on the street" or "Press CARS to get a vehicle" }, t.color:Lerp(rgb(0, 0, 0), 0.4), "good")
+				Hud.banner(string.upper(t.name), { id == "Street" and "Back on the street" or Ui.isTouch() and "Get a vehicle on your phone" or "Press G to get a vehicle" }, t.color:Lerp(rgb(0, 0, 0), 0.4), "good")
 			end
 		end)
 		Ui.enable(b, not mine)
@@ -520,7 +527,7 @@ function Menus.guns()
 		b = Ui.button(owned and "IN YOUR BAG" or ok and "BUY" or "STREET LEVEL " .. g.level, { Size = UDim2.new(1, -32, 0, 44), Position = UDim2.fromOffset(16, 286), Parent = f }, function()
 			if ask("BuyGun", id) then
 				Audio.play("reload")
-				Hud.toast(g.name .. " is in your bag. Press " .. (Ui.isTouch() and "it" or "1") .. " to take it out.", "good")
+				Hud.toast(g.name .. " is in your bag. Take it out on your belt.", "good")
 				Ui.enable(b, false, "IN YOUR BAG")
 			end
 		end)
@@ -567,7 +574,7 @@ function open.shop()
 	end
 end
 
-local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" } }
+local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" } }
 
 function open.more()
 	if not State.ready then
@@ -581,7 +588,7 @@ function open.more()
 	local function card(parent, title, text, h)
 		local f = Ui.card(parent, { Size = UDim2.new(1, -8, 0, h or 84) })
 		Ui.label(title, 21, { FontFace = Ui.head, Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -170, 0, 28), Parent = f })
-		Ui.label(text, 15, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 38), Size = UDim2.new(1, -176, 0, 40), Parent = f })
+		Ui.label(text, 15, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 38), Size = UDim2.new(1, (h or 84) > 84 and -32 or -176, 1, -44), Parent = f })
 		return f
 	end
 	local function action(f, text, fn, on)
@@ -654,7 +661,7 @@ function open.more()
 	end
 	local st = State.data.stats
 	card(right, "YOUR RECORD", st.boosted .. " cars delivered, " .. st.busts .. " busts made, busted " .. st.busted .. " times, " .. st.calls .. " calls, " .. st.towed .. " tows")
-	card(right, "CONTROLS", "WASD drive, SPACE drift, SHIFT nitro, F get out, L lights, H horn, J siren, R back on the road")
+	card(right, "CONTROLS", "WASD drive, SPACE drift, SHIFT nitro, F get out, H horn, J siren, R back on the road. L lights, U high beam, Z and C indicators, X hazards. P phone", 128)
 end
 
 -- --------------------------------------------------------------- pads

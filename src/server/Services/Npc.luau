@@ -320,8 +320,19 @@ end
 
 local carParams = Vehicles.groundParams
 
+-- Solid things only: walls, houses, posts. Slopes and guard rails along the road do not count
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Include
+wallParams.RespectCanCollide = true
+wallParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") }
+
 local function drive(u, look: Vector3, want: number, dt: number, accel: number)
 	local pos = u.root.Position
+	-- sees a wall coming and brakes for it
+	local wall = workspace:Raycast(pos + V3(0, 1.4, 0), u.dir * (12 + u.speed * 0.6), wallParams)
+	if wall and wall.Normal.Y < 0.4 and wall.Instance.Name ~= "RailWall" then
+		want = math.min(want, math.max(0, (wall.Distance - 13) * 1.5))
+	end
 	local to = Util.flat(look - pos)
 	if to.Magnitude > 1.5 then
 		-- steers like a car: it only turns while it rolls, and not sharply at speed
@@ -517,7 +528,21 @@ local function copStep(u, dt)
 		end
 		follow(u, pos)
 		local boost = dist > 260 and 1.15 or 1
-		drive(u, ahead(u, pos, 14 + u.speed * 0.24), bendSpeed(u, pos, top * boost), dt, 36)
+		-- cannot see them but is close: comes in slowly instead of charging at whatever they hide behind
+		local want = bendSpeed(u, pos, top * boost)
+		if dist < 190 then
+			want = math.min(want, math.max(18, (dist - 36) * 1.1))
+		end
+		if dist < 40 and math.abs(goal.Y - pos.Y) < 14 then
+			want = 0
+		end
+		drive(u, ahead(u, pos, 14 + u.speed * 0.24), want, dt, 36)
+	end
+	-- wedged somewhere: another car takes over
+	u.stuck = (u.speed < 4 and dist > 70) and u.stuck + dt or 0
+	if u.stuck > 5 then
+		Npc.remove(u)
+		return
 	end
 	-- hopelessly far behind: come back somewhere closer
 	if dist > 720 then
@@ -542,9 +567,8 @@ local function runnerStep(u, dt)
 		extend(u)
 	end
 	local top = (u.top or 100) * MPH * (0.45 + 0.55 * u.hp / 100)
-	if nd > 340 then
-		top *= 0.55 -- nobody close: cruise
-	end
+	-- flat out only while somebody is right behind. Further away it eases off, so a chase can always be caught up
+	top *= Util.lerp(1, 0.52, math.clamp((nd - 110) / 230, 0, 1))
 	drive(u, ahead(u, pos, 13 + u.speed * 0.24), u.hp <= 0 and 0 or bendSpeed(u, pos, top), dt, 46)
 end
 

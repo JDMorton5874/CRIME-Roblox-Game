@@ -1,5 +1,6 @@
 --[[
-	Guns: aiming, firing and the effects of it, on foot and from a car. Also the fire hose.
+	Guns: everything you hold. Aiming, firing and the effects of it, on foot and from a car. Shields, spike strips and
+	other things you put down, and the fire hose.
 	This side only suggests a hit. The server decides whether it counts.
 ]]
 local CollectionService = game:GetService("CollectionService")
@@ -103,7 +104,7 @@ local function impact(at: Vector3)
 	Debris:AddItem(a, 0.6)
 end
 
-local pitch = { Pistol = 1, SMG = 1.25, Shotgun = 0.62, Rifle = 0.9 }
+local pitch = { Pistol = 1, SMG = 1.25, Shotgun = 0.62, Rifle = 0.9, Marksman = 0.52 }
 local function bang(id: string, at: Vector3, mine: boolean)
 	if id == "Taser" then
 		Audio.at("zap", at, 1, 1)
@@ -279,6 +280,39 @@ local function fire()
 	end
 end
 
+-- ---------------------------------------------- shields and kit items
+
+local function useItem()
+	if not tool or not info or Ui.isOpen() or os.clock() < nextShot then
+		return
+	end
+	if info.kind == "shield" then
+		nextShot = os.clock() + 1.25
+		Net.send("Bash")
+		Audio.play("whoosh", 0.9, 0.7)
+		-- a short step forward
+		local root = me.Character and me.Character.PrimaryPart
+		if root and not State.driving then
+			root.AssemblyLinearVelocity += root.CFrame.LookVector * V3(1, 0, 1) * 22
+		end
+	elseif info.kind == "drop" then
+		local left = (tool:GetAttribute("ReadyAt") or 0) - workspace:GetServerTimeNow()
+		if left > 0 then
+			Hud.toast("Ready in " .. math.ceil(left) .. "s.")
+			nextShot = os.clock() + 1
+			return
+		end
+		if State.driving and not info.car then
+			Hud.toast("Get out first.")
+			nextShot = os.clock() + 1
+			return
+		end
+		nextShot = os.clock() + 0.6
+		Net.send("Use", tool:GetAttribute("Gear"))
+		Audio.play("thud", 0.7, 1.4)
+	end
+end
+
 -- --------------------------------------------------------- fire hose
 
 local water: ParticleEmitter? = nil
@@ -314,6 +348,7 @@ end
 
 -- -------------------------------------------------------------- hands
 
+local told = {} -- hints that were already shown
 local function equip(t: Tool)
 	local id = t:GetAttribute("Gear")
 	if not id then
@@ -322,7 +357,8 @@ local function equip(t: Tool)
 	tool, info = t, Gear.list[id]
 	held, reloading = false, false
 	E.hud.Visible = info.kind == "gun"
-	E.fire.Visible = Ui.isTouch() and info.kind ~= "medkit"
+	E.fire.Visible = Ui.isTouch() and info.kind ~= "medkit" and info.kind ~= "tools"
+	E.fire.Text = info.kind == "shield" and "PUSH" or info.kind == "drop" and "USE" or info.kind == "hose" and "SPRAY" or "FIRE"
 	E.name.Text = info.name
 	Drive.aim = info.kind == "gun" and info.car == true and not Ui.isTouch()
 	if info.kind == "hose" then
@@ -333,6 +369,15 @@ local function equip(t: Tool)
 		Hud.toast("Hold to spray. The fire engine nearby makes it much stronger.")
 	elseif info.kind == "medkit" then
 		Hud.toast("Walk up to the patient and hold Treat.")
+	elseif info.kind == "tools" then
+		Hud.toast("Walk up to what is broken and hold Fix it.")
+	elseif not told[id] then
+		told[id] = true
+		if info.kind == "shield" then
+			Hud.toast("Bullets stop at the front. Click to push.")
+		elseif info.kind == "drop" then
+			Hud.toast(info.text .. ".")
+		end
 	end
 end
 
@@ -341,7 +386,10 @@ local function unequip(t: Instance)
 		tool, info, held = nil, nil, false
 		Drive.aim = false
 		E.hud.Visible, E.fire.Visible, E.cross.Visible = false, false, false
-		water = nil
+		if water then
+			water:Destroy()
+			water = nil
+		end
 		if not State.driving then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
@@ -374,7 +422,7 @@ local function build()
 	end
 	E.hit = Ui.label("X", 30, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 34), Parent = E.cross })
 	function E.mark(kind: string)
-		local d = ({ hit = { "X", C.red }, car = { "X", C.text }, wreck = { "STOPPED", C.good }, stun = { "ZAP", C.blue }, peace = { "PEACEFUL", C.good } })[kind]
+		local d = ({ hit = { "X", C.red }, car = { "X", C.text }, wreck = { "STOPPED", C.good }, stun = { "ZAP", C.blue }, shield = { "BLOCKED", C.amber }, peace = { "PEACEFUL", C.good } })[kind]
 		if d then
 			E.hit.Text, E.hit.TextColor3, E.hit.TextTransparency = d[1], d[2], 0
 			Ui.tween(E.hit, { TextTransparency = 1 }, TweenInfo.new(0.35))
@@ -389,6 +437,8 @@ local function build()
 			held = true
 			if info and info.kind == "gun" and not info.auto then
 				fire()
+			elseif info then
+				useItem()
 			end
 			local conn
 			conn = i:GetPropertyChangedSignal("UserInputState"):Connect(function()
@@ -415,6 +465,8 @@ function Guns.start()
 			held = true
 			if info.kind == "gun" and not info.auto then
 				fire()
+			else
+				useItem()
 			end
 		elseif i.KeyCode == Enum.KeyCode.R and info.kind == "gun" then
 			task.spawn(reload)

@@ -1,6 +1,7 @@
 --[[
-	CarFx: what every car looks and sounds like while it moves. Wheels, headlights, brake and reverse lights,
-	indicators, sirens, engines, tyre smoke, skid marks and damage smoke. All of it is local to this device.
+	CarFx: what every car looks and sounds like while it moves. Wheels, running lights, headlights, high beam, brake and
+	reverse lights, indicators, sirens, engines, tyre smoke, dust, skid marks, damage smoke and the arm of the bucket
+	truck. The lamps are parts of the car's own body. All of it is local to this device.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -8,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Gears = require(ReplicatedStorage.Shared.Gears)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
 local State = require(script.Parent.State)
@@ -17,9 +19,9 @@ local rgb = Color3.fromRGB
 local CarFx = {}
 local cars: { [Model]: any } = {}
 
-local WHITE, WARM, DIM = rgb(236, 244, 255), rgb(214, 220, 228), rgb(150, 156, 164)
+local WHITE, DIM = rgb(236, 244, 255), rgb(206, 212, 220)
 local RED, DARKRED = rgb(255, 34, 28), rgb(116, 16, 14)
-local AMBER, DARKAMBER = rgb(255, 160, 30), rgb(140, 84, 20)
+local AMBER, DARKAMBER = rgb(255, 160, 30), rgb(150, 92, 20)
 local NEON, PLAIN = Enum.Material.Neon, Enum.Material.SmoothPlastic
 
 local ray = RaycastParams.new()
@@ -39,22 +41,6 @@ end
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
-local function smallLamp(root, name, cf, color)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = V3(0.62, 0.24, 0.12)
-	p.Color = color
-	p.Material = NEON
-	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = false, false, false, false, true
-	p.Transparency = 1
-	p.CFrame = root.CFrame * cf
-	local w = Instance.new("WeldConstraint")
-	w.Part0, w.Part1 = root, p
-	w.Parent = p
-	p.Parent = root
-	return p
-end
-
 local function register(model: Model)
 	if cars[model] then
 		return
@@ -67,7 +53,9 @@ local function register(model: Model)
 	local c = {
 		model = model, root = root, welds = {}, spin = 0, role = model:GetAttribute("Role"), r = model:GetAttribute("WheelR") or 1.6,
 		base = model:GetAttribute("WheelBase") or 11, lastV = 0, brake = 0, steer = 0, rpm = 0,
-		front = visual:FindFirstChild("LightF"), rear = visual:FindFirstChild("LightR"), side = visual:FindFirstChild("LightA"),
+		front = visual:FindFirstChild("LightF"), day = visual:FindFirstChild("LightD"), rear = visual:FindFirstChild("LightR"), side = visual:FindFirstChild("LightA"),
+		white = visual:FindFirstChild("LightW"), blinkL = visual:FindFirstChild("BlinkL"), blinkR = visual:FindFirstChild("BlinkR"),
+		boom = root:FindFirstChild("BoomJoint"), boom2 = root:FindFirstChild("Boom2Joint"), bucket = root:FindFirstChild("BucketJoint"), lift = 0,
 		engine = model:GetAttribute("Engine") or "four",
 	}
 	for _, n in { "FL", "FR", "RL", "RR" } do
@@ -78,14 +66,21 @@ local function register(model: Model)
 		end
 	end
 	for _, s in { "L", "R" } do
-		local head, tail, smoke = root:FindFirstChild("Head" .. s), root:FindFirstChild("Tail" .. s), root:FindFirstChild("Smoke" .. s)
+		local head, smoke = root:FindFirstChild("Head" .. s), root:FindFirstChild("Smoke" .. s)
 		c["head" .. s] = head and head:FindFirstChild("Beam")
+		c.power = c.power or c["head" .. s] and c["head" .. s].Brightness
 		if smoke then
 			c["smoke" .. s] = emitter(smoke, {
 				Texture = SMOKE, Rate = 34, Lifetime = NumberRange.new(0.7, 1.3), Speed = NumberRange.new(2, 6), SpreadAngle = Vector2.new(35, 35),
 				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 6.5) }),
 				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.62), NumberSequenceKeypoint.new(1, 1) }),
 				Color = ColorSequence.new(rgb(226, 228, 232)), RotSpeed = NumberRange.new(-60, 60), Rotation = NumberRange.new(0, 360), LightInfluence = 0.9, Acceleration = V3(0, 3, 0),
+			})
+			c["dust" .. s] = emitter(smoke, {
+				Texture = SMOKE, Rate = 26, Lifetime = NumberRange.new(0.9, 1.7), Speed = NumberRange.new(3, 8), SpreadAngle = Vector2.new(40, 40),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4), NumberSequenceKeypoint.new(1, 9) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) }),
+				Color = ColorSequence.new(rgb(222, 196, 152)), RotSpeed = NumberRange.new(-40, 40), Rotation = NumberRange.new(0, 360), LightInfluence = 0.9, Acceleration = V3(0, 2, 0),
 			})
 			local x = smoke.Position
 			local a, b = Instance.new("Attachment"), Instance.new("Attachment")
@@ -101,14 +96,6 @@ local function register(model: Model)
 			t.Enabled = false
 			t.Parent = root
 			c["skid" .. s] = t
-		end
-		-- reverse and indicator lamps, one per side
-		if tail and head then
-			local sign = s == "L" and -1 or 1
-			local tp, hp = tail.Position, head.Position
-			c["rev" .. s] = smallLamp(root, "Reverse" .. s, CFrame.new(tp.X - sign * 0.7, tp.Y - 0.42, tp.Z + 0.06), rgb(255, 255, 250))
-			c["blinkR" .. s] = smallLamp(root, "BlinkR" .. s, CFrame.new(tp.X + sign * 0.35, tp.Y - 0.42, tp.Z + 0.02), AMBER)
-			c["blinkF" .. s] = smallLamp(root, "BlinkF" .. s, CFrame.new(hp.X + sign * 0.5, hp.Y - 0.45, hp.Z - 0.35), AMBER)
 		end
 	end
 	local mid = root:FindFirstChild("TailMid")
@@ -149,13 +136,51 @@ local function lamp(part: BasePart?, on: boolean, bright: Color3, dark: Color3)
 		part.Color = on and bright or dark
 	end
 end
-local function show(part: BasePart?, on: boolean)
-	if part then
-		local t = on and 0 or 1
-		if part.Transparency ~= t then
-			part.Transparency = t
-		end
+-- Which side blinks. The player's own switch counts; the county's own drivers do it by themselves
+local function signalOf(model: Model, c: any, v: number): string?
+	if model:GetAttribute("Wrecked") or (model:GetAttribute("Alarm") or 0) > workspace:GetServerTimeNow() then
+		return "both"
 	end
+	local set = model:GetAttribute("Signal")
+	if set then
+		return set
+	end
+	if c.role and c.role ~= "runner" and math.abs(v) < 62 and math.abs(c.steer) > 0.2 then
+		return c.steer < 0 and "L" or "R"
+	end
+	return nil
+end
+
+-- The arm of the bucket truck: turns, lifts and slides out until the bucket is next to what needs fixing
+local function arm(c: any, dt: number)
+	local goal = c.model:GetAttribute("Reach")
+	local want = goal and 1 or 0
+	if want == 0 and c.lift == 0 then
+		return
+	end
+	c.lift = math.clamp(c.lift + math.sign(want - c.lift) * dt * 0.42, 0, 1)
+	if math.abs(want - c.lift) < 0.005 then
+		c.lift = want
+	end
+	if goal then
+		c.reach = goal
+	end
+	if not c.reach then
+		return
+	end
+	local pivot = c.model:GetAttribute("Boom")
+	local to = c.root.CFrame:PointToObjectSpace(c.reach) - pivot
+	local wide = math.sqrt(to.X * to.X + to.Z * to.Z)
+	local t = c.lift * c.lift * (3 - 2 * c.lift)
+	-- first up, then around, then out
+	local pitch = math.clamp(math.atan2(to.Y + 0.8, wide), 0.12, 1.25) * math.min(1, t * 1.9)
+	local yaw = math.atan2(to.X, to.Z) * math.clamp(t * 2.2 - 0.6, 0, 1)
+	local out = math.clamp(to.Magnitude - 9.4 - 2.4, 0, 8.4) * math.clamp(t * 2.4 - 1.4, 0, 1)
+	local turn = CFrame.new(pivot) * CFrame.Angles(0, yaw, 0)
+	local rod = turn * CFrame.Angles(-pitch, 0, 0)
+	c.boom.C0 = rod
+	c.boom2.C0 = rod * CFrame.new(0, 0, out)
+	c.bucket.C0 = CFrame.new((rod * CFrame.new(0, 0, 9.4 + out)).Position) * turn.Rotation * CFrame.new(0, 0, -9.4)
 end
 
 local function update(dt: number)
@@ -179,7 +204,7 @@ local function update(dt: number)
 		if d > 520 then
 			if not c.asleep then
 				c.asleep = true
-				for _, k in { "smokeL", "smokeR", "skidL", "skidR", "flame", "damage" } do
+				for _, k in { "smokeL", "smokeR", "dustL", "dustR", "skidL", "skidR", "flame", "damage" } do
 					if c[k] then
 						c[k].Enabled = false
 					end
@@ -187,8 +212,8 @@ local function update(dt: number)
 				if c.headL then
 					c.headL.Enabled, c.headR.Enabled = false, false
 				end
-				if c.sound then
-					c.sound.Volume = 0
+				if c.voice then
+					Audio.hush(c.voice)
 				end
 			end
 			continue
@@ -213,6 +238,8 @@ local function update(dt: number)
 			end
 			c.steer += (steer - c.steer) * math.min(1, dt * 12)
 			local springs = not own and not c.role and d < 130 and not parked
+			local flat = (model:GetAttribute("Flat") or 0) > workspace:GetServerTimeNow() and 0.42 or 0
+			c.soil = false
 			for n, w in c.welds do
 				local comp = 0
 				if own then
@@ -222,9 +249,10 @@ local function update(dt: number)
 					local p = w.hub.WorldPosition
 					local hit = workspace:Raycast(p + up * 1.5, -up * (c.r + 2.4), ray)
 					comp = hit and math.clamp(c.r + 1.5 - hit.Distance, -0.5, 0.9) or -0.45
+					c.soil = c.soil or hit ~= nil and hit.Instance == workspace.Terrain
 				end
 				w.comp += (math.clamp(comp, -0.45, 0.75) - w.comp) * math.min(1, dt * 22)
-				w.weld.C0 = CFrame.new(w.pos + V3(0, w.comp, 0)) * CFrame.Angles(0, w.front and -c.steer or 0, 0) * CFrame.Angles(-c.spin, 0, 0) * w.turn
+				w.weld.C0 = CFrame.new(w.pos + V3(0, w.comp - flat, 0)) * CFrame.Angles(0, w.front and -c.steer or 0, 0) * CFrame.Angles(-c.spin, 0, 0) * w.turn
 			end
 		end
 
@@ -237,13 +265,19 @@ local function update(dt: number)
 		local on = model:GetAttribute("Lights") == true or c.role ~= nil and dark
 		local used = own or c.role ~= nil or model:GetAttribute("Driver") ~= nil
 		on = on and used
-		lamp(c.front, on or own and used, WHITE, DIM)
+		local high = on and model:GetAttribute("High") == true
+		lamp(c.day, used and not parked, WHITE, DIM)
+		lamp(c.front, on, WHITE, DIM)
 		if c.headL then
 			local beam = on and (own or d < 240)
 			c.headL.Enabled = beam
 			c.headR.Enabled = beam and (own or d < 110)
-			if own and beam then
-				c.headL.Range, c.headR.Range = 60, 60
+			if beam and c.high ~= high then
+				c.high = high
+				for _, l in { c.headL, c.headR } do
+					l.Brightness = c.power * (high and 2.1 or 1)
+					l.Range = (own or high) and 60 or 48
+				end
 			end
 		end
 		local bright = braking
@@ -256,16 +290,16 @@ local function update(dt: number)
 			c.glow.Brightness = reversing and 1.4 or bright and 2.2 or 0.7
 			c.glow.Color = reversing and not bright and WHITE or RED
 		end
-		show(c.revL, reversing and used)
-		show(c.revR, reversing and used)
-		local signal = used and math.abs(v) < 62 and math.abs(c.steer) > 0.2 and (c.steer < 0 and "L" or "R") or nil
-		if model:GetAttribute("Wrecked") or (model:GetAttribute("Alarm") or 0) > workspace:GetServerTimeNow() then
-			signal = "both"
+		lamp(c.white, reversing and used, rgb(255, 255, 250), rgb(198, 200, 204))
+		local signal = used and signalOf(model, c, v) or nil
+		lamp(c.blinkL, flash and (signal == "L" or signal == "both"), AMBER, DARKAMBER)
+		lamp(c.blinkR, flash and (signal == "R" or signal == "both"), AMBER, DARKAMBER)
+		if own and signal and c.tick ~= flash then
+			c.tick = flash
+			Audio.play("click", 0.35, flash and 0.75 or 0.62)
 		end
-		for _, s in { "L", "R" } do
-			local b = flash and (signal == s or signal == "both") or false
-			show(c["blinkF" .. s], b)
-			show(c["blinkR" .. s], b)
+		if c.boom then
+			arm(c, dt)
 		end
 		lamp(c.side, on, AMBER, DARKAMBER)
 
@@ -289,12 +323,17 @@ local function update(dt: number)
 		-- smoke and skids
 		local sliding
 		if own then
-			sliding = Drive.sliding and not Drive.offroad
+			sliding = (Drive.sliding or Drive.spin) and not Drive.offroad
 		else
 			sliding = not parked and not c.role and math.abs(vel:Dot(cf.RightVector)) > 17
 		end
+		local dusty = own and Drive.offroad and Drive.mph > 14 or not own and c.soil and math.abs(v) > 26
 		for _, s in { "L", "R" } do
 			if c["smoke" .. s] then
+				c["dust" .. s].Enabled = dusty == true and d < 260
+				if dusty then
+					c["dust" .. s].Color = ColorSequence.new(root.Position.X > 1010 and root.Position.Z > -120 and rgb(222, 196, 152) or rgb(150, 138, 112))
+				end
 				c["smoke" .. s].Enabled = sliding == true and d < 260
 				c["skid" .. s].Enabled = sliding == true and d < 200
 			end
@@ -318,8 +357,8 @@ local function update(dt: number)
 
 		if used and (own or d < 190) then
 			table.insert(heard, c)
-		elseif c.sound then
-			c.sound.Volume = 0
+		elseif c.voice then
+			Audio.hush(c.voice)
 		end
 		local horn = model:GetAttribute("Horn")
 		if horn and not c.horn then
@@ -339,26 +378,26 @@ local function update(dt: number)
 	for i, c in heard do
 		local own = State.driving == c.model
 		if i <= 7 or own then
-			local e = Audio.engines[c.engine] or Audio.engines.four
-			if not c.sound then
-				c.sound = Audio.loop(e.id, c.root, 210)
+			if not c.voice then
+				c.voice = Audio.voice(c.engine, c.root, 210)
 			end
-			local rpm
+			local load
 			if own then
-				rpm = Drive.rpm
+				c.rpm = Drive.rpm
+				load = Drive.gas or 0
 			else
-				local top = (c.model:GetAttribute("Top") or 120) * Config.MPH
-				local r = math.clamp(c.root.AssemblyLinearVelocity.Magnitude / top, 0, 1)
-				local g = math.clamp(math.ceil(r ^ 0.78 * 6), 1, 6)
-				local lo, hi = ((g - 1) / 6) ^ (1 / 0.78), (g / 6) ^ (1 / 0.78)
-				rpm = (g == 1 and 0 or 0.36) + math.clamp((r - lo) / (hi - lo), 0, 1) * (g == 1 and 1 or 0.64)
+				-- the same gearbox for everybody else, read from how fast the car moves
+				local v = c.root.AssemblyLinearVelocity.Magnitude
+				c.pace = (c.pace or v) + (v - (c.pace or v)) * math.min(1, dt * 6)
+				c.box = c.box or Gears.new()
+				Gears.step(c.box, math.clamp(c.pace / ((c.model:GetAttribute("Top") or 120) * Config.MPH), 0, 1), 0, false, dt)
+				c.rpm = c.box.rpm
+				load = v > c.pace + 0.4 and 0.85 or 0.5
 			end
-			c.rpm += (rpm - c.rpm) * math.min(1, dt * 9)
-			c.sound.PlaybackSpeed = e.low + (e.high - e.low) * c.rpm
-			local loud = own and 0.55 + 0.45 * (Drive.gas or 0) or 0.75
-			c.sound.Volume = e.volume * loud * (0.55 + 0.45 * c.rpm)
-		elseif c.sound then
-			c.sound.Volume = 0
+			c.load = (c.load or load) + (load - (c.load or load)) * math.min(1, dt * 4)
+			Audio.rev(c.voice, c.rpm, c.load)
+		elseif c.voice then
+			Audio.hush(c.voice)
 		end
 	end
 	table.sort(sirens, function(a, b)
@@ -384,9 +423,71 @@ local function update(dt: number)
 			mine.squeal.PlaybackRegionsEnabled = true
 			mine.squeal.LoopRegion = NumberRange.new(1.2, 3.4)
 		end
-		local want = Drive.sliding and not Drive.offroad and math.clamp(Drive.mph / 90, 0.15, 0.55) or 0
+		local want = (Drive.sliding or Drive.spin) and not Drive.offroad and math.clamp(Drive.mph / 90, 0.15, 0.55) or 0
 		mine.squeal.Volume += (want - mine.squeal.Volume) * math.min(1, dt * 9)
+
+		-- the road under the wheels: louder and higher with speed, so slowing down can be heard
+		if not mine.road then
+			mine.road = Audio.loop(Audio.road, mine.root, 160)
+			local tone = Instance.new("EqualizerSoundEffect")
+			tone.LowGain, tone.MidGain, tone.HighGain = 2, -3, -14
+			tone.Parent = mine.road
+			-- a soft scrub when the brakes work hard. The same rubber as a skid, with the shriek taken out
+			mine.scrub = Audio.loop(Audio.tyres, mine.root, 120)
+			mine.scrub.PlaybackRegionsEnabled = true
+			mine.scrub.LoopRegion = NumberRange.new(1.2, 3.4)
+			mine.scrub.PlaybackSpeed = 0.55
+			local dull = Instance.new("EqualizerSoundEffect")
+			dull.LowGain, dull.MidGain, dull.HighGain = 0, -16, -40
+			dull.Parent = mine.scrub
+		end
+		local pace = math.clamp(Drive.mph / 130, 0, 1)
+		mine.road.Volume += ((pace ^ 1.3 * (Drive.offroad and 0.62 or 0.42)) - mine.road.Volume) * math.min(1, dt * 6)
+		mine.road.PlaybackSpeed = 0.7 + pace * 0.75
+		local hard = Drive.braking and not Drive.offroad and math.clamp((-Drive.push - 35) / 90, 0, 1) * math.clamp(Drive.mph / 45, 0, 1) or 0
+		mine.scrub.Volume += (hard * 0.3 - mine.scrub.Volume) * math.min(1, dt * (hard > 0 and 7 or 4))
+		mine.scrub.PlaybackSpeed = 0.42 + pace * 0.22
 	end
+	-- somebody who got out hears nothing of it any more
+	for _, c in cars do
+		if c.road and c ~= mine and c.road.Volume > 0 then
+			c.road.Volume, c.scrub.Volume = 0, 0
+			if c.squeal then
+				c.squeal.Volume = 0
+			end
+		end
+	end
+end
+
+-- the back wheels of a car on somebody's hook
+local trailers = {}
+local function trailing(dt: number)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for model, t in trailers do
+		local root = t.root
+		if not root.Parent then
+			trailers[model] = nil
+		elseif not root.Anchored and (root.Position - eye).Magnitude < 260 then
+			t.spin = (t.spin + root.AssemblyLinearVelocity:Dot(root.CFrame.LookVector) / t.r * dt) % (math.pi * 2)
+			for _, w in t.wheels do
+				w.weld.C0 = CFrame.new(w.pos) * CFrame.Angles(-t.spin, 0, 0) * w.turn
+			end
+		end
+	end
+end
+local function trailer(model: Model)
+	local root = model.PrimaryPart or model:WaitForChild("Root", 8) :: any
+	if not root then
+		return
+	end
+	local t = { root = root, spin = 0, r = model:GetAttribute("WheelR") or 1.5, wheels = {} }
+	for _, n in { "RL", "RR" } do
+		local w = root:FindFirstChild("Wheel" .. n)
+		if w and w:IsA("Weld") then
+			table.insert(t.wheels, { weld = w, pos = w.C0.Position, turn = w.C0.Rotation })
+		end
+	end
+	trailers[model] = t
 end
 
 function CarFx.get(model: Model)
@@ -399,7 +500,12 @@ function CarFx.start()
 	end
 	CollectionService:GetInstanceAddedSignal("Car"):Connect(register)
 	CollectionService:GetInstanceRemovedSignal("Car"):Connect(forget)
+	for _, m in CollectionService:GetTagged("Trailer") do
+		task.spawn(trailer, m)
+	end
+	CollectionService:GetInstanceAddedSignal("Trailer"):Connect(trailer)
 	RunService.PreRender:Connect(update)
+	RunService.PreRender:Connect(trailing)
 end
 
 return CarFx

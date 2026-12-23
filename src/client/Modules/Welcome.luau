@@ -36,8 +36,8 @@ local function showTitle()
 	-- the name on a licence plate, like every car in the county wears
 	local plate = new("Frame", { BackgroundColor3 = C.plate, Size = UDim2.fromOffset(560, 250), Position = UDim2.fromScale(0.5, 0.46), AnchorPoint = Vector2.new(0.5, 0.5), Parent = back }, { Ui.corner(26), Ui.stroke(C.navy, 7) })
 	new("Frame", { BackgroundColor3 = C.sign, Size = UDim2.new(1, -36, 0, 44), Position = UDim2.fromOffset(18, 18), Parent = plate }, { Ui.corner(10) })
-	Ui.label("EIGHTEEN COUNTY", 26, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(18, 18), Size = UDim2.new(1, -36, 0, 44), Parent = plate }))
-	Ui.label(string.upper(Config.GameName), 150, mid({ FontFace = Ui.head, TextColor3 = C.navy, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 150), Parent = plate }))
+	Ui.label("ROUTE 18", 26, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(18, 18), Size = UDim2.new(1, -36, 0, 44), Parent = plate }))
+	Ui.label(string.upper(Config.GameName), 128, mid({ FontFace = Ui.head, TextColor3 = C.navy, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 150), Parent = plate }))
 	Ui.label("SINCE 2018", 20, mid({ FontFace = Ui.head, TextColor3 = rgb(110, 118, 140), Position = UDim2.new(0, 0, 1, -40), Size = UDim2.new(1, 0, 0, 26), Parent = plate }))
 	for _, p in { { 14, 0.5 }, { -14, 0.5 } } do
 		new("Frame", { BackgroundColor3 = rgb(150, 156, 166), Size = UDim2.fromOffset(16, 16), Position = UDim2.new(p[1] > 0 and 0 or 1, p[1] > 0 and 30 or -46, 0, 32), Parent = plate }, { Ui.corner(8) })
@@ -81,24 +81,9 @@ local words = {
 	Regent = "Big, heavy, loves to drift",
 	Grit = "Goes anywhere, even off road",
 }
-local function chooseCar()
-	-- the camera drifts over the city while the player picks
-	task.spawn(function()
-		local t = 0
-		while next(State.data.cars) == nil do
-			t += RunService.PreRender:Wait()
-			local cam = workspace.CurrentCamera
-			cam.CameraType = Enum.CameraType.Scriptable
-			local a = 2.5 + t * 0.03
-			cam.CFrame = CFrame.lookAt(V3(-500 + math.cos(a) * 620, 150, 60 + math.sin(a) * 620), V3(-500, 60, 60))
-			cam.Focus = CFrame.new(-500, 40, 60)
-		end
-		if not State.driving then
-			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-		end
-	end)
+local picked = false
+local function picker()
 	local body = Ui.panel("starter", "PICK YOUR FIRST CAR. IT'S FREE.", 980, 470, { stay = true, shade = 0.75 })
-	local picked = false
 	for i, id in Cars.starters do
 		local info = Cars.get(id)
 		local f = Ui.card(body, { Size = UDim2.fromOffset(306, 384), Position = UDim2.fromOffset((i - 1) * 321, 0) })
@@ -127,6 +112,28 @@ local function chooseCar()
 	end
 end
 
+local function chooseCar()
+	picker()
+	-- the camera drifts over the city while the player picks
+	task.spawn(function()
+		local t = 0
+		while next(State.data.cars) == nil do
+			t += RunService.PreRender:Wait()
+			local cam = workspace.CurrentCamera
+			cam.CameraType = Enum.CameraType.Scriptable
+			local a = 2.5 + t * 0.03
+			cam.CFrame = CFrame.lookAt(V3(-500 + math.cos(a) * 620, 150, 60 + math.sin(a) * 620), V3(-500, 60, 60))
+			cam.Focus = CFrame.new(-500, 40, 60)
+			if not picked and not Ui.isOpen() then
+				picker() -- another menu was opened over it: without a car there is no way on, so ask again
+			end
+		end
+		if not State.driving then
+			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		end
+	end)
+end
+
 -- -------------------------------------------------------------- tips
 
 local queue, busy = {}, false
@@ -152,7 +159,6 @@ local function tip(text: string, keys: { string }?, time: number?)
 			Ui.label(q[1], 21, { FontFace = Ui.bodyBold, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 20, Parent = f })
 			local s = new("UIScale", { Scale = 0.6, Parent = f })
 			Ui.tween(s, { Scale = 1 }, Ui.pop)
-			Audio.play("open", 0.8)
 			task.wait(q[3])
 			Ui.tween(s, { Scale = 0 })
 			task.wait(0.2)
@@ -186,9 +192,9 @@ local function onStep(step: number)
 	elseif step == 3 then
 		once("garage", "You have your own garage. Cars on show earn rent every minute.", nil, 7)
 	elseif step == 4 then
-		once("list", touch and "HOT LIST has more cars to boost. Every one is a payday." or "The Hot List has more cars to boost", not touch and { "T" } or nil, 7)
+		once("list", touch and "The Hot List on your phone has more cars. Every one is a payday." or "The Hot List has more cars to boost", not touch and { "T" } or nil, 7)
 	elseif step == 5 then
-		once("teams", touch and "Tap TEAM to be a cop, a medic, a firefighter or a tow driver" or "Be a cop, medic, firefighter or tow driver any time", not touch and { "K" } or nil, 8)
+		once("teams", touch and "Teams on your phone: be a cop, a medic, a firefighter or a tow driver" or "Be a cop, medic, firefighter or tow driver any time", not touch and { "K" } or nil, 8)
 	end
 end
 

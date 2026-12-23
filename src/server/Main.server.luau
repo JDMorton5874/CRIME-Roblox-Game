@@ -3,7 +3,7 @@
 ]]
 local Services = script.Parent.Services
 
-local order = { "Store", "Economy", "Vehicles", "Garages", "Npc", "Heat", "HotList", "Crews", "Combat", "Calls", "Extras", "World", "Data" }
+local order = { "Store", "Economy", "Vehicles", "Garages", "Npc", "Heat", "HotList", "Crews", "Kits", "Combat", "Calls", "FieldWork", "Extras", "World", "Data" }
 for _, name in order do
 	local ok, err = pcall(function()
 		require(Services[name]).start()

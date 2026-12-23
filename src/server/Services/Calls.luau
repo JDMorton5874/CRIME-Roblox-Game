@@ -1,6 +1,7 @@
 --[[
 	Calls: the work for people on duty.
-	Police chase runners, Rescue puts out fires and treats people, Tow hauls wrecks to the yard.
+	Police chase runners, Rescue puts out fires and treats people, Works hauls wrecks to the yard.
+	FieldWork adds more kinds of calls through Calls.maker and Calls.step.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -26,8 +27,7 @@ local nextId = 1
 local dirty = {}
 local rng = Random.new()
 local patient: Model? = nil
-local hospital = Spots.hospital[1]
-local HOSPITAL = V3(hospital[1], hospital[2], hospital[3])
+local carries = { Medic = true, Dune = true, Nomad = true, Warden = true } -- vehicles a patient fits into
 
 local folder = workspace:FindFirstChild("Scenes") or Instance.new("Folder")
 folder.Name = "Scenes"
@@ -43,11 +43,11 @@ local function onDuty(team: string): { Player }
 	return t
 end
 
-local function public(team: string)
+local function public(team: string, player: Player)
 	local out = {}
 	for _, c in calls do
-		if c.team == team then
-			table.insert(out, { id = c.id, kind = c.kind, title = c.title, detail = c.detail, pay = c.pay, x = c.pos.X, y = c.pos.Y, z = c.pos.Z, by = c.by and c.by.UserId or nil, state = c.state })
+		if c.team == team and c.who ~= player then -- nobody is sent to their own call for backup
+			table.insert(out, { id = c.id, radius = c.radius, kind = c.kind, title = c.title, detail = c.detail, pay = c.pay, x = c.pos.X, y = c.pos.Y, z = c.pos.Z, by = c.by and c.by.UserId or nil, state = c.state })
 		end
 	end
 	return out
@@ -63,6 +63,9 @@ local function finish(c)
 	end
 	if c.model and c.model.Parent then
 		c.model:Destroy()
+	end
+	if c.signal then
+		c.signal:SetAttribute("Broken", nil) -- nobody came: the stoplight goes back to work by itself
 	end
 	dirty[c.team] = true
 end
@@ -110,7 +113,7 @@ local function anyCar(max: number): string
 	return Cars.sorted[rng:NextInteger(1, max)].id
 end
 
-local function prompt(part: BasePart, action: string, object: string, hold: number)
+local function prompt(part: BasePart, action: string, object: string, hold: number, team: string)
 	local p = Instance.new("ProximityPrompt")
 	p.Name = "CallPrompt"
 	p.ActionText = action
@@ -118,6 +121,8 @@ local function prompt(part: BasePart, action: string, object: string, hold: numb
 	p.HoldDuration = hold
 	p.MaxActivationDistance = 14
 	p.RequiresLineOfSight = false
+	p:SetAttribute("Team", team)
+	CollectionService:AddTag(p, "TeamPrompt") -- each device hides the ones that are not for its player
 	p.Parent = part
 	return p
 end
@@ -260,8 +265,23 @@ end
 
 local ouch = { "Slipped on a donut", "Lost a fight with a scooter", "Tried to skate off the roof", "Stood behind a Widowmaker", "Ate gas station sushi", "Hugged a cactus" }
 
-local function medicalCall(near: Vector3, level: number)
-	local s = pickSpot(near)
+-- The closest place that takes patients
+local function nearestHospital(pos: Vector3): (Vector3, string)
+	local best, bd, name = nil, math.huge, ""
+	for _, h in Spots.hospital do
+		local at = V3(h[1], h[2], h[3])
+		local d = Util.dist2(at, pos)
+		if d < bd then
+			best, bd, name = at, d, h[6]
+		end
+	end
+	return best, name
+end
+
+-- o = { spot, title, detail, pay, xp, lost } for special cases such as lost hikers
+local function medicalCall(near: Vector3, level: number, o: any?)
+	local opt = o or {}
+	local s = opt.spot or pickSpot(near)
 	if not s or not patient then
 		return
 	end
@@ -282,9 +302,18 @@ local function medicalCall(near: Vector3, level: number)
 	end
 	model:PivotTo(CFrame.new(s[1], s[2] + 0.6, s[3]) * CFrame.Angles(0, rng:NextNumber(0, 6), 0) * CFrame.Angles(math.rad(90), 0, 0))
 	model.Parent = folder
-	CollectionService:AddTag(model, "Patient")
-	local c = register({ team = "Rescue", kind = "medical", title = "Medical call", detail = ouch[rng:NextInteger(1, #ouch)], pay = 3000 + level * 100, xp = 100, pos = V3(s[1], s[2], s[3]), model = model })
-	local p = prompt(root, "Treat", "Patient", 2.6)
+	if not opt.lost then
+		CollectionService:AddTag(model, "Patient")
+	end
+	local place = V3(s[1], s[2], s[3])
+	local c = register({ team = "Rescue", kind = "medical", title = opt.title or "Medical call", detail = opt.detail or ouch[rng:NextInteger(1, #ouch)], pay = opt.pay or 3000 + level * 100, xp = opt.xp or 100, pos = opt.lost and place + opt.lost or place, radius = opt.radius, model = model })
+	if opt.lost then
+		c.hidden = place -- only shown once somebody gets close
+	end
+	local p = prompt(root, "Treat", "Patient", 2.6, "Rescue")
+	p.PromptButtonHoldBegan:Connect(function(player)
+		p.HoldDuration = Economy.level(player, "Rescue") >= 9 and 1.3 or 2.6
+	end)
 	p.Triggered:Connect(function(player)
 		if player:GetAttribute("Team") ~= "Rescue" or c.state ~= "open" then
 			return
@@ -293,17 +322,18 @@ local function medicalCall(near: Vector3, level: number)
 		p:Destroy()
 		reward(c, { player }, c.pay, c.xp, "Patient treated")
 		local m = Vehicles.out(player)
-		if m and m:GetAttribute("CarId") == "Medic" and m.PrimaryPart and Util.dist2(m.PrimaryPart.Position, c.pos) < 90 then
+		if m and carries[m:GetAttribute("CarId")] and m.PrimaryPart and Util.dist2(m.PrimaryPart.Position, place) < 90 then
+			local HOSPITAL, name = nearestHospital(place)
 			model:Destroy()
 			c.model = nil
 			c.state = "transport"
 			c.by = player
 			c.van = m
-			local d = Roads.length(Roads.route(c.pos, HOSPITAL))
+			local d = Roads.length(Roads.route(place, HOSPITAL))
 			c.pay2 = math.floor(1800 + d * 2.6)
 			c.pos = HOSPITAL
 			c.limit = os.clock() + 35 + d / 95
-			Net.send(player, "Job", { kind = "medic", title = "Get the patient to Mercy Hospital", place = "Mercy Hospital", x = HOSPITAL.X, y = HOSPITAL.Y, z = HOSPITAL.Z, time = 35 + d / 95, pay = c.pay2 })
+			Net.send(player, "Job", { kind = "medic", title = "Get the patient to " .. name, place = name, x = HOSPITAL.X, y = HOSPITAL.Y, z = HOSPITAL.Z, time = 35 + d / 95, pay = c.pay2 })
 			dirty.Rescue = true
 		else
 			Net.send(player, "CallDone", "Patient treated", c.pay, c.xp)
@@ -313,6 +343,18 @@ local function medicalCall(near: Vector3, level: number)
 end
 
 local function medicStep(c)
+	if c.hidden then
+		for _, p in onDuty("Rescue") do
+			local at = Vehicles.position(p)
+			if at and Util.dist2(at, c.hidden) < 75 then
+				c.pos, c.radius, c.hidden = c.hidden, nil, nil
+				CollectionService:AddTag(c.model, "Patient")
+				dirty.Rescue = true
+				Net.send(p, "Toast", "You can hear them. They're close!", "good")
+				break
+			end
+		end
+	end
 	if c.state ~= "transport" then
 		return
 	end
@@ -325,7 +367,7 @@ local function medicStep(c)
 		return
 	end
 	local root = c.van.PrimaryPart
-	if root and Util.dist2(root.Position, HOSPITAL) < 30 and Vehicles.speed(player) < 16 then
+	if root and Util.dist2(root.Position, c.pos) < 30 and Vehicles.speed(player) < 16 then
 		local late = os.clock() > c.limit
 		local pay = math.floor(c.pay2 * (late and 0.6 or 1) * (Economy.level(player, "Rescue") >= 13 and 1.15 or 1))
 		Economy.give(player, pay, late and "Late, but safe" or "Safe and on time")
@@ -368,7 +410,10 @@ local function towCall(near: Vector3)
 	local at = V3(s[1], s[2], s[3])
 	local d = Roads.length(Roads.route(at, drop.Position))
 	local c = register({ team = "Tow", kind = "tow", title = "Broken down " .. Cars.get(id).name, detail = s[6], pay = math.floor(1600 + d * 3.1), xp = 80 + math.floor(d / 14), pos = at, model = model })
-	local p = prompt(root, "Hook up", Cars.get(id).full, 1.6)
+	local p = prompt(root, "Hook up", Cars.get(id).full, 1.6, "Tow")
+	p.PromptButtonHoldBegan:Connect(function(player)
+		p.HoldDuration = Economy.level(player, "Tow") >= 3 and 0.8 or 1.6
+	end)
 	p.Triggered:Connect(function(player)
 		if player:GetAttribute("Team") ~= "Tow" or c.state ~= "open" then
 			return
@@ -382,25 +427,17 @@ local function towCall(near: Vector3)
 			Net.send(player, "Toast", "You already have one on the hook.", "warn")
 			return
 		end
-		c.state = "hooked"
+		c.state = "winching" -- nothing is paid while the wreck is still being pulled in
 		c.by, c.van = player, truck
 		p:Destroy()
 		CollectionService:RemoveTag(model, "Smoking")
-		for _, b in model:GetDescendants() do
-			if b:IsA("BasePart") then
-				b.Massless = true
-				b.CanCollide = false
-			end
+		if not Vehicles.hitch(truck, model) then
+			finish(c)
+			return
 		end
-		local gap = truck:GetAttribute("Length") / 2 + model:GetAttribute("Length") / 2 + 0.8
-		local w = Instance.new("Weld")
-		w.Part0, w.Part1 = truck.PrimaryPart, root
-		w.C0 = CFrame.new(0, model:GetAttribute("RootY") - truck:GetAttribute("RootY") + 0.9, gap) * CFrame.Angles(math.rad(5), 0, 0)
-		w.Parent = root
-		root.Anchored = false
-		model.Name = "Towed"
-		model.Parent = truck
+		Net.send(player, "Toast", "It's a trailer now. Take corners wide and brake early.", "good")
 		c.pos = drop.Position
+		c.state = "hooked"
 		dirty.Tow = true
 		Net.send(player, "Job", { kind = "tow", title = "Haul it to the yard", place = "Rustport Towing", x = drop.Position.X, y = drop.Position.Y, z = drop.Position.Z, pay = c.pay })
 	end)
@@ -446,14 +483,44 @@ local makers = {
 	end,
 }
 local steps = { runner = runnerStep, medical = medicStep, tow = towStep }
+
+-- For FieldWork: more kinds of calls. chance is how often a new call is of this kind
+local extra: { [string]: { any } } = {}
+function Calls.maker(team: string, chance: number, fn: (Vector3, number) -> any)
+	extra[team] = extra[team] or {}
+	table.insert(extra[team], { chance, fn })
+end
+function Calls.step(kind: string, fn: (any, number) -> ())
+	steps[kind] = fn
+end
+Calls.register, Calls.finish, Calls.reward, Calls.prompt, Calls.onDuty, Calls.medical, Calls.used = register, finish, reward, prompt, onDuty, medicalCall, used
+function Calls.list(): { any }
+	return calls
+end
+function Calls.changed(team: string)
+	dirty[team] = true
+end
+local function make(team: string, pos: Vector3, level: number)
+	local roll = rng:NextNumber()
+	for _, m in extra[team] or {} do
+		if roll < m[1] then
+			if m[2](pos, level) then
+				return
+			end
+			break
+		end
+		roll -= m[1]
+	end
+	makers[team](pos, level)
+end
 local nextTry = {}
 
 local function fill()
-	for team, make in makers do
+	for team in makers do
 		local people = onDuty(team)
 		local count = 0
 		for _, c in calls do
-			if c.team == team and c.state == "open" then
+			if c.team == team and c.state == "open" and not c.extra then
 				count += 1
 			end
 		end
@@ -463,7 +530,7 @@ local function fill()
 			local p = people[rng:NextInteger(1, #people)]
 			local pos = Vehicles.position(p)
 			if pos then
-				make(pos, Economy.level(p, team))
+				make(team, pos, Economy.level(p, team))
 			end
 		end
 		if goal == 0 then
@@ -476,16 +543,22 @@ local function fill()
 	end
 	for _, c in table.clone(calls) do
 		if c.state == "open" and os.clock() - c.born > 420 then
-			finish(c)
+			-- never under the hands of somebody who is on it
+			local near = false
+			for _, p in onDuty(c.team) do
+				near = near or Util.dist2(Vehicles.position(p), c.pos) < 260
+			end
+			if not near then
+				finish(c)
+			end
 		end
 	end
 end
 
 local function send(team: string)
-	local list = public(team)
 	for _, p in Players:GetPlayers() do
 		if p:GetAttribute("Team") == team then
-			Net.send(p, "Calls", list)
+			Net.send(p, "Calls", public(team, p))
 		end
 	end
 end
@@ -517,7 +590,7 @@ function Calls.start()
 	Net.on("AskCalls", {}, 1, function(player)
 		local team = player:GetAttribute("Team")
 		if makers[team] then
-			Net.send(player, "Calls", public(team))
+			Net.send(player, "Calls", public(team, player))
 		end
 	end)
 	task.spawn(function()

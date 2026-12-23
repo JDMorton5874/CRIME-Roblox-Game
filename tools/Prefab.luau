@@ -131,8 +131,9 @@ function Prefab.car(id, mass)
 	root.Transparency = 1
 	root.CanTouch = true
 	root.RootPriority = 100
+	root.CanCollide = false
 	local vol = root.Size.X * root.Size.Y * root.Size.Z
-	root.CustomPhysicalProperties = PhysicalProperties.new(math.clamp(mass / vol, 0.05, 90), 0.25, 0.12, 2, 1)
+	root.CustomPhysicalProperties = PhysicalProperties.new(math.clamp((mass or Specs.mass[id]) / vol, 0.05, 90), 0.25, 0.12, 2, 1)
 	root.Parent = model
 	model.PrimaryPart = root
 	local inv = root.CFrame:Inverse()
@@ -148,9 +149,22 @@ function Prefab.car(id, mass)
 	cabinBox.Parent = model
 	weld(root, cabinBox)
 
+	-- what really bumps into things. It sits a little higher than the body, so kerbs do not catch it
+	local bodyBox = Instance.new("Part")
+	bodyBox.Name = "BodyBox"
+	bodyBox.Size = V3(root.Size.X, root.Size.Y - 0.75, root.Size.Z)
+	bodyBox.CFrame = root.CFrame * CFrame.new(0, 0.375, 0)
+	bodyBox.Transparency = 1
+	bodyBox.Massless = true
+	bodyBox.CanTouch, bodyBox.CanQuery = false, false
+	bodyBox.CustomPhysicalProperties = PhysicalProperties.new(0.1, 0.12, 0.1, 100, 1)
+	bodyBox.Parent = model
+	weld(root, bodyBox)
+
 	local visual = Instance.new("Folder")
 	visual.Name = "Visual"
 	visual.Parent = model
+	CK.sides(car)
 	local tris = 0
 	for name, m in car.layers do
 		if #m.t > 0 then
@@ -166,7 +180,18 @@ function Prefab.car(id, mass)
 				p.Transparency = 1
 			end
 			p.Parent = visual
-			weld(root, p)
+			local boom = spec.boom
+			if boom and (name == "Boom" or name == "Boom2" or name == "Bucket") then
+				-- a joint the game can turn: C0 is the pivot, C1 where the piece sits on it
+				local j = Instance.new("Weld")
+				j.Name = name .. "Joint"
+				j.Part0, j.Part1 = root, p
+				j.C0 = inv * CFrame.new(boom.pivot)
+				j.C1 = p.CFrame:Inverse() * CFrame.new(boom.pivot)
+				j.Parent = root
+			else
+				weld(root, p)
+			end
 		end
 	end
 
@@ -305,8 +330,12 @@ function Prefab.car(id, mass)
 	model:SetAttribute("WheelR", wh.r)
 	model:SetAttribute("HubY", car.yc)
 	model:SetAttribute("WheelBase", wh.zr - wh.zf)
-	if Specs.patrol[id] then
-		model:SetAttribute("LightBar", inv * Specs.patrol[id].bar)
+	local bar = spec.bar or Specs.patrol[id] and Specs.patrol[id].bar
+	if bar then
+		model:SetAttribute("LightBar", inv * bar)
+	end
+	if spec.boom then
+		model:SetAttribute("Boom", inv * spec.boom.pivot)
 	end
 
 	local assets = ReplicatedStorage:FindFirstChild("Assets") or Instance.new("Folder")

@@ -5,7 +5,7 @@
 ]]
 local MapData = {}
 
-MapData.Bounds = { x0 = -1560, x1 = 1640, z0 = -1560, z1 = 1480 }
+MapData.Bounds = { x0 = -1560, x1 = 3040, z0 = -1560, z1 = 1480 }
 
 -- width is the drivable width in studs, limit is in mph
 MapData.RoadTypes = {
@@ -93,8 +93,20 @@ for id, p in {
 	E3 = { 1230, 820, 6 },
 	E4 = { 1100, 930, 4 },
 	E5 = { 1420, 300, 5 },
+	E6 = { 1290, 440, 5 },
 	A1 = { 1440, 640, 6 },
 	A2 = { 1440, 1360, 6 },
+	-- the deep desert
+	B1 = { 1700, 470, 8 },
+	B2 = { 1980, 300, 14 },
+	B3 = { 2330, 160, 26 },
+	B4 = { 2680, 280, 30 },
+	B5 = { 2860, 620, 22 },
+	B6 = { 2760, 980, 14 },
+	B7 = { 2420, 1200, 8 },
+	B8 = { 2040, 1190, 6 },
+	B9 = { 1780, 900, 6 },
+	BC = { 2250, 690, 5 },
 } do
 	N[id] = p
 end
@@ -170,12 +182,19 @@ road("M10", "R11", "mountain", "Switchback Pass", { { 1040, -240, 12 } })
 -- desert
 road("R13", "E1", "desert", "Dustbowl Rd")
 road("E1", "E5", "desert", "Fort Rd")
-road("E1", "E2", "desert", "Dustbowl Rd", { { 1290, 430, 5 } })
+road("E1", "E6", "desert", "Dustbowl Rd")
 road("E2", "E3", "desert", "Dustbowl Rd", { { 1310, 700, 6 } })
 road("E3", "E4", "desert", "Dustbowl Rd")
 road("E4", "R15", "desert", "Dustbowl Rd", { { 960, 940, 2 } })
 road("E2", "A1", "desert", "Airstrip Rd")
 road("A1", "A2", "runway", "Dustbowl Airstrip")
+road("E6", "B1", "desert", "Salt Rd", { { 1420, 452, 5 }, { 1560, 480, 7 } })
+for _, p in { { "B1", "B2" }, { "B2", "B3" }, { "B3", "B4" }, { "B4", "B5" }, { "B5", "B6" }, { "B6", "B7" }, { "B7", "B8" }, { "B8", "B9" }, { "B9", "B1" } } do
+	road(p[1], p[2], "desert", "Rattlesnake Loop")
+end
+road("B9", "BC", "desert", "Canyon Cut", { { 2010, 770, 5 } })
+road("BC", "B4", "desert", "Canyon Cut", { { 2470, 540, 15 } })
+road("E6", "E2", "desert", "Dustbowl Rd")
 MapData.Edges = E
 
 -- ------------------------------------------------------------ geometry
@@ -337,6 +356,11 @@ MapData.Places = {
 	Tower = { x = 1262, z = -1192, name = "Lookout Tower", icon = "eye" },
 	Fort = { x = 1500, z = 230, name = "Fort 18", icon = "shield" },
 	Airstrip = { x = 1440, z = 1000, name = "Dustbowl Airstrip", icon = "flag" },
+	Clinic = { x = 1826, z = 284, y = 11, name = "Dustbowl Clinic", icon = "cross" },
+	DryCreek = { x = 1806, z = 1140, y = 6, name = "Dry Creek", icon = "star" },
+	SaltLake = { x = 2290, z = 935, y = 3, name = "Salt Lake", icon = "flag" },
+	OilField = { x = 2500, z = 25, y = 27, name = "Rattlesnake Oil", icon = "wrench" },
+	SolarFarm = { x = 2640, z = 800, y = 18, name = "Ohmic Solar", icon = "wrench" },
 }
 
 -- Drop-offs for hot cars. Never the nearest one is used.
@@ -344,6 +368,7 @@ MapData.DropOffs = {
 	{ id = "Dock", x = -160, z = 920, y = 0, name = "Rustport Chop Dock", yaw = 0 },
 	{ id = "Barn", x = -640, z = -1110, y = 0, name = "Old Orchard Barn", yaw = 180 },
 	{ id = "Hangar", x = 1330, z = 1010, y = 6, name = "Dustbowl Hangar", yaw = 90 },
+	{ id = "Boneyard", x = 2080, z = 1312, y = 6, name = "Plane Boneyard", yaw = 0 },
 }
 
 MapData.Resprays = {
@@ -351,6 +376,7 @@ MapData.Resprays = {
 	{ x = -880, z = 360, y = 0, name = "Quick Dip Harbor", yaw = 0 },
 	{ x = 1120, z = 420, y = 1, name = "Quick Dip Desert", yaw = 90 },
 	{ x = 80, z = 920, y = 0, name = "Quick Dip Docks", yaw = 180 },
+	{ x = 2520, z = 1304, y = 8, name = "Quick Dip Last Stop", yaw = 180 },
 }
 
 MapData.GarageRow = { x0 = 250, spacing = 66, z = 0, depth = 66, width = 60, setback = 40 }

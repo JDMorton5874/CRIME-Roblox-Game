@@ -40,6 +40,19 @@ function Vehicles.ground(pos: Vector3): RaycastResult?
 	return workspace:Raycast(pos + V3(0, 7, 0), V3(0, -70, 0), groundParams)
 end
 
+-- True below the floor of the county, where nobody should ever be: under a pavement or a car park, or far down.
+-- The beach is left out, because people do walk under the pier
+function Vehicles.under(pos: Vector3): boolean
+	if pos.Y < -40 then
+		return true
+	end
+	if pos.Y > -0.8 or pos.X < -1225 then
+		return false
+	end
+	local up = workspace:Raycast(pos, V3(0, 12, 0), groundParams)
+	return up ~= nil and up.Instance ~= workspace.Terrain
+end
+
 function Vehicles.of(player: Player): Model?
 	return driving[player]
 end
@@ -218,8 +231,42 @@ function Vehicles.sit(player: Player, model: Model, seatName: string): boolean
 		hum.Sit = false
 		task.wait(0.1)
 	end
+	-- The player goes to the car. Without this the seat can pull the car to the player, through walls and all
+	local char = player.Character :: Model
+	local root = model.PrimaryPart :: BasePart
+	local before = root.CFrame
+	local far = char.PrimaryPart and (char.PrimaryPart.Position - seat.Position).Magnitude or 0
+	if far > 9 then
+		if far > 200 then
+			pcall(function()
+				player:RequestStreamAroundAsync(seat.Position, 3)
+			end)
+		end
+		player:SetAttribute("Moving", true)
+		char:PivotTo(seat.CFrame * CFrame.new(0, 2, 0))
+		task.wait(0.15)
+		task.delay(0.6, function()
+			player:SetAttribute("Moving", nil)
+		end)
+		if not model.Parent or seat.Occupant or hum.Health <= 0 then
+			return false
+		end
+	end
 	seat:Sit(hum)
+	if far > 9 then
+		task.delay(0.25, function()
+			if model.Parent and (root.Position - before.Position).Magnitude > 14 and Vehicles.driver(model) == player and Vehicles.speed(player) < 40 then
+				Vehicles.place(model, before * CFrame.new(0, -model:GetAttribute("RootY"), 0))
+			end
+		end)
+	end
 	return true
+end
+
+-- What hangs on this car's hook, if anything
+local function onHook(model: Model): BasePart?
+	local t = model:FindFirstChild("Towed")
+	return t and t:IsA("Model") and t:FindFirstChild("Coupling") and t.PrimaryPart or nil
 end
 
 -- Stands a car on the ground, facing the way it was facing
@@ -240,6 +287,12 @@ function Vehicles.park(model: Model)
 		local right = look:Cross(up).Unit
 		model:PivotTo(CFrame.fromMatrix(hit.Position + up * (model:GetAttribute("RootY") + 0.02), right, up))
 	end
+	local load = onHook(model)
+	if load then
+		load.AssemblyLinearVelocity = Vector3.zero
+		load.AssemblyAngularVelocity = Vector3.zero
+		load.Anchored = true
+	end
 	local w = watch[model]
 	if w then
 		w.cf, w.speed, w.vel, w.t = root.CFrame, 0, Vector3.zero, os.clock()
@@ -258,6 +311,11 @@ function Vehicles.place(model: Model, cf: CFrame)
 	if not root.Anchored then
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
+	end
+	local load = onHook(model)
+	if load and not load.Anchored then
+		load.AssemblyLinearVelocity = Vector3.zero
+		load.AssemblyAngularVelocity = Vector3.zero
 	end
 	local driver = Vehicles.driver(model)
 	if driver then
@@ -305,8 +363,15 @@ function Vehicles.wire(model: Model)
 					local w = watch[model]
 					w.cf, w.t, w.grace = root.CFrame, os.clock(), os.clock() + 1.5
 					root.Anchored = false
+					local load = onHook(model)
+					if load then
+						load.Anchored = false
+					end
 					pcall(function()
 						root:SetNetworkOwner(player)
+						if load then
+							load:SetNetworkOwner(player)
+						end
 					end)
 					for _, fn in driveHooks do
 						task.spawn(fn, player, model)
@@ -320,6 +385,8 @@ function Vehicles.wire(model: Model)
 						driving[who] = nil
 					end
 					model:SetAttribute("Driver", nil)
+					model:SetAttribute("Horn", nil)
+					model:SetAttribute("Nitro", nil)
 					if model.Parent then
 						Vehicles.park(model)
 					end
@@ -346,9 +413,111 @@ function Vehicles.wire(model: Model)
 	local ride = model.PassengerSeat:FindFirstChild("RidePrompt")
 	if ride then
 		ride.Triggered:Connect(function(player)
+			-- a cop in the passenger seat would be a bust that nobody can drive away from
+			local driver = Vehicles.driver(model)
+			local a, b = driver and driver:GetAttribute("Team"), player:GetAttribute("Team")
+			if driver and a ~= b and (a == "Police" or b == "Police") then
+				Net.send(player, "Toast", "Not with them.", "warn")
+				return
+			end
 			Vehicles.sit(player, model, "PassengerSeat")
 		end)
 	end
+end
+
+-- Hangs a car on the hook of a truck by its nose. It is a trailer from then on: a ball joint at the hook, its own back
+-- wheels on the road, nothing else holding it. The truck's driver simulates it (see Drive).
+function Vehicles.hitch(truck: Model, load: Model): boolean
+	local truckRoot, root = truck.PrimaryPart, load.PrimaryPart
+	if not truckRoot or not root then
+		return false
+	end
+	local rear = root:FindFirstChild("HubRL") :: Attachment
+	local len, high = load:GetAttribute("Length"), load:GetAttribute("RootY")
+	local hookAt = V3(0, 1.45 - truck:GetAttribute("RootY"), truck:GetAttribute("Length") / 2 + 1.1)
+	local reach = rear.Position.Z + len / 2 + 1.3 -- hook to back axle
+	-- nose up, turning around the point where the back wheels touch the road
+	local tilt = math.asin(1.25 / load:GetAttribute("WheelBase"))
+	local ground = V3(0, -truck:GetAttribute("RootY"), hookAt.Z + reach)
+	local seat = CFrame.new(ground) * CFrame.Angles(tilt, 0, 0) * CFrame.new(0, high, -rear.Position.Z)
+
+	for _, p in load:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CollisionGroup = "Cars"
+			p.CanCollide = p.Name == "BodyBox" or p.Name == "RoofBox"
+			p.Massless = p ~= root
+		end
+	end
+	root.RootPriority = 0
+	for _, a in { "BodyBox", "RoofBox" } do
+		for _, b in { "BodyBox", "RoofBox" } do
+			local n = Instance.new("NoCollisionConstraint")
+			n.Part0, n.Part1 = truck:FindFirstChild(a) :: BasePart, load:FindFirstChild(b) :: BasePart
+			n.Parent = load
+		end
+	end
+
+	-- the lift: a bar from the hook to a cradle under the front wheels
+	local function steel(size: Vector3, at: CFrame)
+		local p = Instance.new("Part")
+		p.Size, p.Color, p.Material = size, Color3.fromRGB(38, 40, 44), Enum.Material.Metal
+		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+		p.CollisionGroup = "Cars"
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.CFrame = root.CFrame * at
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0 = root, p, at
+		w.Parent = p
+		p.Parent = load
+	end
+	local front = root:FindFirstChild("HubFL") :: Attachment
+	local tip = seat:PointToObjectSpace(hookAt)
+	local r = load:GetAttribute("WheelR") or 1.5
+	local under = V3(0, front.Position.Y - r * 0.8, front.Position.Z)
+	steel(V3(0.7, 0.45, (tip - under).Magnitude), CFrame.lookAt((tip + under) / 2, tip))
+	for _, z in { -r * 0.75, r * 0.75 } do
+		steel(V3(math.abs(front.Position.X) * 2 + 1.1, 0.35, 0.45), CFrame.new(under + V3(0, 0, z)))
+	end
+	load.Name = "Towed"
+	load.Parent = truck
+
+	-- winched in, not teleported
+	local from = root.CFrame
+	local t0 = os.clock()
+	while os.clock() - t0 < 1.3 do
+		local a = math.clamp((os.clock() - t0) / 1.3, 0, 1)
+		load:PivotTo(from:Lerp(truckRoot.CFrame * seat, a * a * (3 - 2 * a)))
+		task.wait()
+		if not truck.Parent or not load.Parent then
+			return false
+		end
+	end
+	load:PivotTo(truckRoot.CFrame * seat)
+
+	local back, top = V3(0, 0, 1), V3(0, 1, 0)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Name, a1.Name = "Hook", "Nose"
+	a0.CFrame = CFrame.fromMatrix(hookAt, back, top)
+	a1.CFrame = seat:ToObjectSpace(a0.CFrame)
+	a0.Parent, a1.Parent = truckRoot, root
+	local ball = Instance.new("BallSocketConstraint")
+	ball.Name = "Coupling"
+	ball.Attachment0, ball.Attachment1 = a0, a1
+	ball.LimitsEnabled, ball.UpperAngle, ball.Restitution = true, 62, 0
+	ball.TwistLimitsEnabled, ball.TwistLowerAngle, ball.TwistUpperAngle = true, -9, 9
+	ball.Parent = load
+	load.Destroying:Connect(function()
+		a0:Destroy()
+	end)
+	CollectionService:AddTag(load, "Trailer")
+	local driver = Vehicles.driver(truck)
+	root.Anchored = truckRoot.Anchored
+	if driver and not root.Anchored then
+		pcall(function()
+			root:SetNetworkOwner(driver)
+		end)
+	end
+	return true
 end
 
 function Vehicles.eject(player: Player)
@@ -480,7 +649,22 @@ function Vehicles.hurt(model: Model, amount: number)
 	end
 end
 
+-- Pops the tyres for a while. Returns false when they are flat already
+function Vehicles.flat(model: Model, seconds: number): boolean
+	local now = workspace:GetServerTimeNow()
+	if (model:GetAttribute("Flat") or 0) > now then
+		return false
+	end
+	model:SetAttribute("Flat", now + seconds)
+	local d = Vehicles.driver(model)
+	if d then
+		Net.send(d, "Toast", "Flat tyres! They pump themselves up again in " .. seconds .. "s.", "warn")
+	end
+	return true
+end
+
 function Vehicles.fix(model: Model, to: number?)
+	model:SetAttribute("Flat", nil)
 	model:SetAttribute("Hp", to or 100)
 	model:SetAttribute("Wrecked", nil)
 end
@@ -498,7 +682,15 @@ local function watchCars()
 			local moved = Util.dist2(pos, w.cf.Position)
 			local vel = root.AssemblyLinearVelocity
 			local top = (model:GetAttribute("Top") or 100) * MPH
-			if pos.Y < -13 then
+			w.lost = Vehicles.under(pos) and (w.lost or 0) + dt or 0
+			if w.lost > 0.5 then
+				-- pushed through the floor: straight back to the road, no damage
+				w.lost = 0
+				local cf = Vehicles.roadside(pos)
+				if cf then
+					Vehicles.place(model, cf)
+				end
+			elseif pos.Y < -13 then
 				-- drove into the sea: back to the nearest road
 				local cf = Vehicles.roadside(pos)
 				if cf then
@@ -506,11 +698,22 @@ local function watchCars()
 					Vehicles.hurt(model, 15)
 					Net.send(player, "Toast", "Fished you out of the water.", "warn")
 				end
-			elseif moved > top * 1.6 * dt + 40 and now > (w.grace or 0) then
-				-- further than any car could have gone
-				model:PivotTo(w.cf)
+			elseif moved > top * 1.6 * dt + 40 then
+				-- further than any car could have gone. Just after the server moved a car its old place can still
+				-- come in for a moment: that is skipped as well, never taken over
 				w.t = now
+				if now > (w.grace or 0) then
+					w.jumps = (w.jumps or 0) + 1
+					if w.jumps > 5 then
+						-- somebody keeps doing it: the server takes the car back
+						w.jumps = 0
+						pcall(root.SetNetworkOwner, root, nil)
+						Vehicles.eject(player)
+					end
+					model:PivotTo(w.cf)
+				end
 			else
+				w.jumps = 0
 				local speed = math.min(Util.flat(vel).Magnitude, moved / dt * 1.3 + 4)
 				local drop = w.vel.Magnitude - vel.Magnitude
 				if drop > 46 and dt < 0.4 and now > (w.grace or 0) then
@@ -550,6 +753,37 @@ local function watchCars()
 	end
 end
 
+local feet: { [Player]: any } = {} -- where everybody on foot was a moment ago
+
+-- People on foot: out of the ground again, and back when they were suddenly somewhere else
+local function watchFeet(player: Player)
+	local now, char = os.clock(), player.Character
+	local root = not driving[player] and char and char.PrimaryPart
+	local hum = root and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or hum.SeatPart then
+		feet[player] = nil
+		return
+	end
+	if Vehicles.under(root.Position) then
+		local cf = Vehicles.roadside(root.Position)
+		if cf then
+			char:PivotTo(cf + V3(0, 4, 0))
+		end
+		feet[player] = nil
+		return
+	end
+	local f = feet[player]
+	if not f or f.char ~= char or player:GetAttribute("Moving") then
+		-- the server moved them itself, that takes a moment to settle
+		feet[player] = { char = char, pos = root.Position, t = now, free = now + 1.5 }
+	elseif now > f.free and Util.dist2(root.Position, f.pos) > 60 * (now - f.t) + 30 then
+		f.t = now
+		char:PivotTo(CFrame.new(f.pos))
+	else
+		f.pos, f.t = root.Position, now
+	end
+end
+
 function Vehicles.start()
 	Net.on("Exit", {}, 3, function(player)
 		local model = driving[player]
@@ -563,6 +797,24 @@ function Vehicles.start()
 		local m = driving[player]
 		if m then
 			m:SetAttribute("Lights", on or nil)
+			if not on then
+				m:SetAttribute("High", nil)
+			end
+		end
+	end)
+	Net.on("High", { "boolean" }, 4, function(player, on)
+		local m = driving[player]
+		if m then
+			m:SetAttribute("High", on or nil)
+			if on then
+				m:SetAttribute("Lights", true)
+			end
+		end
+	end)
+	Net.on("Blinker", { "string" }, 5, function(player, side)
+		local m = driving[player]
+		if m then
+			m:SetAttribute("Signal", (side == "L" or side == "R" or side == "both") and side or nil)
 		end
 	end)
 	Net.on("Siren", { "boolean" }, 4, function(player, on)
@@ -585,6 +837,10 @@ function Vehicles.start()
 	end)
 	Net.on("Unstick", {}, 0.2, function(player)
 		local m = driving[player]
+		if m and (player:GetAttribute("Heat") or 0) > 0 and player:GetAttribute("Close") then
+			Net.send(player, "Toast", "Not with a cop right next to you.", "warn")
+			return
+		end
 		if m and Vehicles.speed(player) < 12 then
 			local cf = Vehicles.roadside(m.PrimaryPart.Position)
 			if cf then
@@ -606,7 +862,7 @@ function Vehicles.start()
 		if mine[player] then
 			Vehicles.remove(mine[player])
 		end
-		mine[player], driving[player], roadTime[player], lastCall[player] = nil, nil, nil, nil
+		mine[player], driving[player], roadTime[player], lastCall[player], feet[player] = nil, nil, nil, nil, nil
 	end)
 	task.spawn(function()
 		while true do
@@ -614,6 +870,12 @@ function Vehicles.start()
 			local ok, err = pcall(watchCars)
 			if not ok then
 				warn("[Vehicles]", err)
+			end
+			for _, player in Players:GetPlayers() do
+				ok, err = pcall(watchFeet, player)
+				if not ok then
+					warn("[Vehicles] on foot", err)
+				end
 			end
 		end
 	end)

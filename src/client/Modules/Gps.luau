@@ -2,11 +2,13 @@
 	Gps: decides where the player should go next, paints arrows on the road to it and draws the small map.
 ]]
 local CollectionService = game:GetService("CollectionService")
+local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Spots = require(Shared.MapSpots)
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
@@ -27,14 +29,33 @@ Gps.crate = nil :: any -- { pos, lands }
 Gps.route = {} :: { Vector3 }
 Gps.left = 0 -- distance along the road to the goal
 
-local PICTURE = { id = "rbxassetid://99764273664362", x = -1560, z = -1560, size = 3200, px = 1024 }
+-- the county from above: six pictures, three across and two down
+local PICTURE = { x = -1560, z = -1560, w = 4600, h = 3040, cols = 3, rows = 2, tiles = { 105592251399986, 92220036276549, 101329499281509, 133368888619144, 94551921599522, 108200418028305 } }
 Gps.picture = PICTURE
+-- Fills a frame with the whole county
+function Gps.paint(parent: GuiObject)
+	for i, id in PICTURE.tiles do
+		local c, r = (i - 1) % PICTURE.cols, math.floor((i - 1) / PICTURE.cols)
+		local l = Instance.new("ImageLabel")
+		l.Image = "rbxassetid://" .. id
+		l.BackgroundTransparency = 1
+		l.BorderSizePixel = 0
+		l.ScaleType = Enum.ScaleType.Stretch
+		l.Position = UDim2.fromScale(c / PICTURE.cols, r / PICTURE.rows)
+		l.Size = UDim2.new(1 / PICTURE.cols, 1, 1 / PICTURE.rows, 1) -- one pixel over the edge, so no gap shows
+		l.ZIndex = parent.ZIndex
+		l.Parent = parent
+	end
+end
 
-local kindIcon = { runner = 0x1F694, fire = 0x1F525, medical = 0x1FA79, tow = 0x1FA9D }
+local kindIcon = { runner = 0x1F694, fire = 0x1F525, medical = 0x1FA79, tow = 0x1F69B, repair = 0x1F6A6, supply = 0x1F4E6, alarm = 0x1F6A8, backup = 0x1F198 }
 local function emoji(code: number): string
 	return utf8.char(code)
 end
 Gps.emoji = emoji
+function Gps.icon(kind: string): string
+	return emoji(kindIcon[kind] or 0x2757)
+end
 
 -- ------------------------------------------------------------- goals
 
@@ -76,7 +97,7 @@ function Gps.goal(): any
 			end
 		end
 		if best then
-			return { title = best.title, detail = best.detail, pos = V3(best.x, best.y or 0, best.z), color = C.amber, pay = best.pay, call = best }
+			return { title = best.title, detail = best.detail, pos = V3(best.x, best.y or 0, best.z), color = C.amber, pay = best.pay, call = best, radius = best.radius }
 		end
 		return { title = "On duty", detail = "Waiting for the next call" }
 	end
@@ -106,8 +127,8 @@ end
 -- Everything worth showing on a map: { pos, icon, color, name, edge }
 function Gps.blips(): { any }
 	local out = {}
-	local function add(pos, icon, color, name, edge, size)
-		table.insert(out, { pos = pos, icon = icon, color = color, name = name, edge = edge, size = size })
+	local function add(pos, icon, color, name, edge, size, radius)
+		table.insert(out, { pos = pos, icon = icon, color = color, name = name, edge = edge, size = size, radius = radius })
 	end
 	local team = State.team()
 	local heat = State.heat()
@@ -118,6 +139,9 @@ function Gps.blips(): { any }
 			end
 		end
 		add(V3(14, 0, -40), emoji(0x1F52B), rgb(70, 72, 80), "The Loadout")
+		for _, s in Spots.atm do
+			add(V3(s[1], s[2], s[3]), emoji(0x1F3E7), rgb(36, 84, 60), s[6], false, 16)
+		end
 		if heat > 0 then
 			for _, r in Map.Resprays do
 				add(V3(r.x, r.y, r.z), emoji(0x1F3A8), rgb(255, 72, 120), r.name, true)
@@ -126,7 +150,7 @@ function Gps.blips(): { any }
 	else
 		for _, c in State.calls do
 			if c.state == "open" then
-				add(V3(c.x, c.y, c.z), emoji(kindIcon[c.kind] or 0x2757), C.amber, c.title, true, 24)
+				add(V3(c.x, c.y, c.z), Gps.icon(c.kind), C.amber, c.title, true, 24, c.radius)
 			end
 		end
 	end
@@ -134,12 +158,12 @@ function Gps.blips(): { any }
 	if n then
 		add(Map.garage(n).Position, emoji(0x1F3E0), C.sign, "Your garage", true)
 	end
-	for _, q in { { "AutoMall", 0x1F697 }, { "Gallery", 0x1F697 }, { "Atelier", 0x1F697 }, { "Tuner", 0x1F527 }, { "PoliceHQ", 0x1F46E }, { "Hospital", 0x1F3E5 } } do
+	for _, q in { { "AutoMall", 0x1F697 }, { "Gallery", 0x1F697 }, { "Atelier", 0x1F697 }, { "Tuner", 0x1F527 }, { "PoliceHQ", 0x1F46E }, { "Hospital", 0x1F3E5 }, { "Clinic", 0x1F3E5 } } do
 		local p = Map.Places[q[1]]
 		add(V3(p.x, 0, p.z), emoji(q[2]), rgb(60, 68, 80), p.name)
 	end
 	add(V3(-880, 0, 120), emoji(0x1F692), rgb(60, 68, 80), "Rescue 18")
-	add(V3(-400, 0, 920), emoji(0x1F69B), rgb(60, 68, 80), "Rustport Towing")
+	add(V3(-400, 0, 920), emoji(0x1F69B), rgb(60, 68, 80), "County Works yard")
 	for _, r in Races.list do
 		add(V3(r.x, r.y, r.z), emoji(0x1F3C1), rgb(60, 68, 80), r.name)
 	end
@@ -193,6 +217,147 @@ local function makeArrow()
 	return parts
 end
 
+-- ------------------------------------------- the way out, and the way in
+
+-- Roads know nothing about walls. When something solid stands between a car and the road, the real way around it is
+-- looked up: through the gate, out of the garage door, round the corner of the building.
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Include
+solid.RespectCanCollide = true
+local function blocked(a: Vector3, b: Vector3): boolean
+	solid.FilterDescendantsInstances = { workspace.Map }
+	local from, to = a + V3(0, 2.4, 0), b + V3(0, 2.4, 0)
+	local hit = workspace:Raycast(from, to - from, solid)
+	return hit ~= nil and hit.Normal.Y < 0.5
+end
+Gps.blocked = blocked
+
+local finder = PathfindingService:CreatePath({ AgentRadius = 4.4, AgentHeight = 6, AgentCanJump = false, AgentCanClimb = false, WaypointSpacing = 9 })
+local function walkway(a: Vector3, b: Vector3): ({ Vector3 }?, number)
+	local ok = pcall(finder.ComputeAsync, finder, a, b)
+	if not ok or finder.Status ~= Enum.PathStatus.Success then
+		return nil, math.huge
+	end
+	local pts, len = {}, 0
+	for i, w in finder:GetWaypoints() do
+		pts[i] = w.Position
+		if i > 1 then
+			len += (pts[i] - pts[i - 1]).Magnitude
+		end
+	end
+	return pts, len
+end
+
+-- The closest points of up to four different roads
+local function roadsNear(pos: Vector3, reach: number): { Vector3 }
+	local list = {}
+	for i, e in Roads.edges do
+		if e.data.kind ~= "runway" then
+			local best, bd = nil, reach
+			for _, p in e.pts do
+				local d = Util.dist2(p, pos)
+				if d < bd and math.abs(p.Y - pos.Y) < 30 then
+					best, bd = p, d
+				end
+			end
+			if best then
+				table.insert(list, { best, bd })
+			end
+		end
+	end
+	table.sort(list, function(x, y)
+		return x[2] < y[2]
+	end)
+	local out = {}
+	for i = 1, math.min(4, #list) do
+		out[i] = list[i][1]
+	end
+	return out
+end
+
+-- Links between places and the road that were looked up: { at, road, way from at to road }
+local links: { any } = {}
+local looking = false
+local function linkFor(at: Vector3): any
+	for _, l in links do
+		if (l.at - at).Magnitude < 6 then
+			return l
+		end
+		-- still on the way out: keep to the same line
+		if l.way then
+			for i, p in l.way do
+				if (p - at).Magnitude < 9 then
+					return { at = at, road = l.road, way = table.move(l.way, i, #l.way, 1, {}) }
+				end
+			end
+		end
+	end
+	return nil
+end
+local function lookUp(at: Vector3)
+	if looking then
+		return
+	end
+	looking = true
+	task.spawn(function()
+		local best, bl, road = nil, math.huge, nil
+		for _, r in roadsNear(at, 230) do
+			local w, len = walkway(at, r)
+			if w and len < bl then
+				best, bl, road = w, len, r
+			end
+		end
+		table.insert(links, 1, { at = at, road = road, way = best })
+		if #links > 24 then
+			table.remove(links)
+		end
+		looking = false
+	end)
+end
+
+-- A place's link to the road, or nothing when the straight line is free (or while it is still being looked up)
+local function link(at: Vector3, other: Vector3, first: Vector3): any
+	local l = linkFor(at)
+	if l then
+		return l.way and l or nil
+	end
+	if blocked(at, first) then
+		lookUp(at)
+	end
+	return nil
+end
+
+local function plan(pos: Vector3, goal: Vector3): { Vector3 }
+	local pts = Roads.route(pos, goal)
+	if #pts < 2 then
+		return pts
+	end
+	local out = link(pos, goal, (pts[1] - pos).Magnitude > 2 and pts[1] or pts[2])
+	local into = nil
+	if (goal - pos).Magnitude < 420 then
+		local n = #pts
+		into = link(goal, pos, (pts[n] - goal).Magnitude > 2 and pts[n] or pts[n - 1])
+	end
+	if not out and not into then
+		return pts
+	end
+	local list = {}
+	if out then
+		for _, p in out.way do
+			table.insert(list, p)
+		end
+	end
+	for _, p in Roads.route(out and out.road or pos, into and into.road or goal) do
+		table.insert(list, p)
+	end
+	if into then
+		for i = #into.way, 1, -1 do
+			table.insert(list, into.way[i])
+		end
+	end
+	return list
+end
+
 local goalNow: any = nil
 local routeAt = 0
 local routeFor: Vector3? = nil
@@ -212,7 +377,7 @@ local function rebuild(pos: Vector3)
 			Gps.route = Roads.route(pos, g.pos)
 		end
 	else
-		Gps.route = Roads.route(pos, g.pos)
+		Gps.route = plan(pos, g.pos)
 	end
 	routeFor = g.pos
 	Gps.left = Roads.length(Gps.route)
@@ -278,8 +443,10 @@ local beacon, ring, tag
 local function drawBeacon(pos: Vector3)
 	local g = goalNow
 	local on = g ~= nil and g.pos ~= nil
-	beacon.Transparency = on and 0.72 or 1
-	ring.Transparency = on and 0.55 or 1
+	-- fades away when you are there, so it does not colour everything around you
+	local close = on and not g.race and math.clamp(((g.pos - pos).Magnitude - 16) / 34, 0, 1) or 1
+	beacon.Transparency = on and 1 - 0.28 * close or 1
+	ring.Transparency = on and 1 - 0.45 * math.max(close, 0.25) or 1
 	tag.Enabled = on
 	if on then
 		local d = (g.pos - pos).Magnitude
@@ -287,7 +454,7 @@ local function drawBeacon(pos: Vector3)
 		beacon.Size = V3(500, wide, wide)
 		beacon.CFrame = CFrame.new(g.pos + V3(0, 250, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 		beacon.Color = g.color
-		local r = (g.race and Gps.race.race.radius * 1.1 or 26) * (1 + math.sin(os.clock() * 3) * 0.04)
+		local r = (g.race and Gps.race.race.radius * 1.1 or g.radius and g.radius * 2 or 26) * (1 + math.sin(os.clock() * 3) * 0.04)
 		ring.Size = V3(0.3, r, r)
 		ring.CFrame = CFrame.new(g.pos + V3(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 		ring.Color = g.color

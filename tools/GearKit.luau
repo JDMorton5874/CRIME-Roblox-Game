@@ -140,4 +140,167 @@ function Gear.Clicker(m)
 	Kit.sphere(m, CFrame.new(0.22, 1.05, -1.3), V3(0.1, 0.1, 0.1), 5, 8, 3)
 end
 
+-- Shields: the hand holds a bar behind the plate, and the plate covers the body
+local function plate(m, w, y0, y1, color, curve)
+	m.c = color
+	for side = 1, 2 do
+		local rows = {}
+		for i = 0, 8 do
+			local x = -w / 2 + w * i / 8
+			local z = -0.95 + (x / (w / 2)) ^ 2 * curve + (side == 2 and 0.12 or 0)
+			rows[i + 1] = { V3(x - 0.75, y1, z), V3(x - 0.75, y0, z) }
+		end
+		Kit.grid(m, rows, 10 + side, side == 1)
+	end
+	-- rim
+	local rim = {}
+	for i = 0, 8 do
+		local x = -w / 2 + w * i / 8
+		table.insert(rim, V3(x - 0.75, y1, -0.9 + (x / (w / 2)) ^ 2 * curve))
+	end
+	for i = 8, 0, -1 do
+		local x = -w / 2 + w * i / 8
+		table.insert(rim, V3(x - 0.75, y0, -0.9 + (x / (w / 2)) ^ 2 * curve))
+	end
+	table.insert(rim, rim[1])
+	m.c = black
+	Kit.tube(m, rim, 0.09, 6, 14)
+	Kit.tube(m, { V3(-0.75, 0.7, -0.75), V3(-0.3, 0.4, -0.2), V3(0, 0.3, 0), V3(0, -0.4, 0), V3(-0.3, -0.5, -0.2), V3(-0.75, -0.8, -0.75) }, 0.09, 6, 15)
+end
+local function front(m, x, y, sx, sy, color, off)
+	box(m, x - 0.75, y, -1.0 - (off or 0), sx, sy, 0.06, color)
+end
+function Gear.Shield(m)
+	plate(m, 3.1, -3.0, 2.3, rgb(38, 52, 92), 0.42)
+	front(m, 0, 1.1, 2.1, 0.8, rgb(126, 176, 206))
+	front(m, 0, -0.35, 2.2, 0.5, rgb(240, 242, 246))
+	front(m, 0, -1.0, 2.2, 0.16, rgb(255, 196, 60))
+end
+function Gear.HeavyShield(m)
+	plate(m, 3.7, -3.4, 2.7, rgb(28, 30, 36), 0.5)
+	front(m, 0, 1.5, 1.7, 0.6, rgb(110, 150, 170))
+	front(m, 0, 1.5, 2.0, 0.9, rgb(74, 78, 86), -0.03)
+	front(m, 0, -0.3, 2.6, 0.5, rgb(232, 60, 48))
+	for _, x in { -1.3, 1.3 } do
+		for _, y in { -2.7, -1.2, 2.2 } do
+			front(m, x, y, 0.22, 0.22, steel, 0.02)
+		end
+	end
+end
+-- A car door off some unlucky sedan
+function Gear.Door(m)
+	local red = rgb(176, 44, 38)
+	plate(m, 3.6, -2.6, 0.7, red, 0.16)
+	m.c = black
+	Kit.tube(m, { V3(-2.5, 0.7, -0.8), V3(-1.9, 2.3, -0.75), V3(0.9, 2.3, -0.75), V3(1.05, 0.7, -0.8) }, 0.11, 6, 16)
+	box(m, -0.5, 1.5, -0.8, 2.6, 1.5, 0.05, rgb(70, 92, 108))
+	front(m, 1.1, 0.1, 0.6, 0.16, black, 0.06)
+	front(m, 0, -1.5, 3.4, 0.16, rgb(214, 218, 224), 0.03)
+	front(m, -0.6, -0.6, 0.9, 0.7, rgb(150, 34, 30), 0.0)
+	box(m, -2.7, 0.9, -1.2, 0.5, 0.36, 0.3, red, 0.1)
+end
+function Gear.Spikes(m)
+	box(m, 0, 0, -0.2, 0.9, 0.5, 2.2, rgb(34, 36, 40), 0.06)
+	for k = 0, 5 do
+		m.c = rgb(206, 210, 216)
+		Kit.cylinder(m, CFrame.new(0, 0.42, -1.1 + k * 0.36), 0.08, 0.4, 5, 0, 0.01, 3)
+	end
+	box(m, 0, -0.3, -0.2, 0.96, 0.14, 2.26, rgb(250, 190, 40))
+end
+function Gear.Smoke(m)
+	m.c = rgb(86, 96, 78)
+	Kit.cylinder(m, CFrame.new(0, 0.1, -0.1), 0.32, 1.3, 14, 0.05, nil, 2)
+	m.c = rgb(236, 238, 240)
+	Kit.cylinder(m, CFrame.new(0, 0.1, -0.1), 0.33, 0.24, 14, 0, nil, 3)
+	m.c = steel
+	Kit.cylinder(m, CFrame.new(0, 0.86, -0.1), 0.16, 0.24, 10, 0, nil, 3)
+	box(m, 0, 0.7, 0.2, 0.12, 0.7, 0.05, steel)
+end
+function Gear.Flare(m)
+	m.c = rgb(214, 44, 38)
+	Kit.cylinder(m, CFrame.new(0, 0.3, -0.1), 0.15, 1.7, 10, 0.03, nil, 2)
+	m.c = rgb(255, 214, 120)
+	Kit.cylinder(m, CFrame.new(0, 1.24, -0.1), 0.13, 0.2, 10, 0, 0.06, 3)
+	m.c = rgb(240, 240, 236)
+	Kit.cylinder(m, CFrame.new(0, 0.3, -0.1), 0.156, 0.4, 10, 0, nil, 3)
+end
+function Gear.Toolkit(m)
+	local y = rgb(246, 176, 36)
+	box(m, 0, -0.95, 0, 1.1, 1.1, 2.4, y, 0.1)
+	box(m, 0, -0.45, 0, 1.16, 0.14, 2.46, black)
+	for _, z in { -0.7, 0.7 } do
+		box(m, 0.57, -0.55, z, 0.06, 0.34, 0.26, steel)
+		box(m, -0.57, -0.55, z, 0.06, 0.34, 0.26, steel)
+	end
+	m.c = black
+	Kit.tube(m, { V3(0, -0.4, -0.55), V3(0, 0.05, -0.4), V3(0, 0.05, 0.4), V3(0, -0.4, 0.55) }, 0.08, 6, 3)
+end
+function Gear.Cones(m)
+	for k = 0, 2 do
+		m.c = rgb(255, 106, 30)
+		Kit.cylinder(m, CFrame.new(0, -0.6 + k * 0.32, -0.5), 0.5, 1.3, 12, 0, 0.1, 2)
+	end
+	m.c = rgb(244, 244, 240)
+	Kit.cylinder(m, CFrame.new(0, 0.14, -0.5), 0.34, 0.24, 12, 0, 0.27, 3)
+	box(m, 0, -1.26, -0.5, 1.4, 0.12, 1.4, rgb(255, 106, 30), 0.03)
+end
+function Gear.Marksman(m)
+	box(m, 0, 0.5, -0.5, 0.3, 0.44, 2.2, rgb(52, 58, 48), 0.06)
+	rod(m, 0, 0.56, -1.5, -4.7, 0.1, black, 10)
+	rod(m, 0, 0.56, -4.7, -5.2, 0.17, black, 10)
+	box(m, 0, 0.36, -1.9, 0.34, 0.34, 1.8, rgb(66, 74, 58), 0.08)
+	box(m, 0, -0.16, 0.14, 0.25, 0.84, 0.38, black, 0.07, CFrame.Angles(math.rad(16), 0, 0))
+	box(m, 0, 0.0, -0.9, 0.2, 0.6, 0.6, black, 0.03)
+	m.c = rgb(66, 74, 58)
+	Kit.prism(m, CFrame.Angles(0, math.pi / 2, 0), { V2(-0.5, 0.7), V2(-0.5, 0.3), V2(-2.2, -0.3), V2(-2.4, -0.3), V2(-2.4, 0.66) }, 0.28, 5)
+	rod(m, 0, 1.06, 0.4, -1.5, 0.16, black, 12)
+	rod(m, 0, 1.06, -1.5, -1.8, 0.23, black, 12)
+	rod(m, 0, 1.06, -1.8, -1.82, 0.19, rgb(120, 210, 255), 12)
+	for _, z in { -0.1, -1.1 } do
+		box(m, 0, 0.84, z, 0.14, 0.24, 0.16, steel)
+	end
+	m.c = black
+	for _, x in { -1, 1 } do
+		Kit.tube(m, { V3(0, 0.24, -2.7), V3(x * 0.5, -0.9, -2.9) }, 0.05, 5, 3)
+	end
+	guard(m, 0.24, -0.36, black)
+end
+
+-- where the muzzle of each new thing sits
+Gear.muzzles = { Marksman = V3(0, 0.56, -5.2), Shield = V3(-0.75, 0, -1.2), HeavyShield = V3(-0.75, 0, -1.2), Door = V3(-0.75, 0, -1.2), Spikes = V3(0, 0, -1.4), Smoke = V3(0, 0.9, -0.1), Flare = V3(0, 1.36, -0.1), Toolkit = V3(0, -0.5, -1.2), Cones = V3(0, 0, -1) }
+
+-- Puts one item into Assets.Gear, ready to be handed out as a Tool
+function Gear.export(id: string)
+	local Prefab = require(script.Parent.Prefab)
+	local assets = game:GetService("ReplicatedStorage").Assets.Gear
+	local m = Kit.new(id)
+	Gear[id](m)
+	local shape = Prefab.mesh(m, "Gear " .. id, { smooth = 40, name = "Shape", props = { Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic } })
+	local old = assets:FindFirstChild(id)
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = id
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = V3(0.3, 0.8, 0.4)
+	handle.Transparency = 1
+	handle.CanCollide, handle.CanTouch, handle.CanQuery, handle.Massless = false, false, false, true
+	handle.CFrame = CFrame.identity
+	handle.Parent = model
+	shape.CFrame = CFrame.new(shape:GetAttribute("Offset"))
+	shape.Parent = model
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1 = handle, shape
+	w.Parent = shape
+	local at = Instance.new("Attachment")
+	at.Name = "Muzzle"
+	at.Position = Gear.muzzles[id]
+	at.Parent = handle
+	model.PrimaryPart = handle
+	model.Parent = assets
+	return #m.t
+end
+
 return Gear

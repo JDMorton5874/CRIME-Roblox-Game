@@ -1,7 +1,7 @@
 --[[
-	Audio: every sound id in one place, short sounds, and the music.
+	Audio: every sound id in one place, short sounds, and a shuffled radio.
 	rbxasset sounds ship with Roblox itself. The others are from Roblox's own library, Pro Sound Effects and APM,
-	plus four engine loops that are free on the Creator Store.
+	the engines are made for this game: smooth loops at three rev speeds that fade into each other.
 ]]
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
@@ -10,10 +10,12 @@ local State = require(script.Parent.State)
 local Audio = {}
 
 Audio.ids = {
-	click = { "rbxasset://sounds/clickfast.wav", 0.35, 1.1 },
-	open = { "rbxasset://sounds/swoosh.wav", 0.3, 1.2 },
-	ping = { "rbxasset://sounds/electronicpingshort.wav", 0.4, 1.35 },
-	cash = { "rbxasset://sounds/electronicpingshort.wav", 0.4, 1.9 },
+	-- everything a menu does stays quiet: a small click, never a whoosh or a beep
+	click = { "rbxassetid://87437544236708", 0.35, 1 },
+	message = { "rbxassetid://75568314388208", 0.3, 1 }, -- a phone buzzing in a pocket
+	cash = { "rbxassetid://9121189379", 0.35, 1 }, -- a pouch of coins
+	ping = { "rbxasset://sounds/electronicpingshort.wav", 0.16, 0.85 }, -- only for mini-games and countdowns
+	whoosh = { "rbxasset://sounds/swoosh.wav", 0.2, 1 }, -- things that really fly past
 	win = { "rbxasset://sounds/victory.wav", 0.5, 1 },
 	warn = { "rbxasset://sounds/bass.wav", 0.6, 0.8 },
 	good = { "rbxasset://sounds/button.wav", 0.4, 1.2 },
@@ -30,14 +32,22 @@ Audio.ids = {
 Audio.horn = "rbxassetid://9114402619"
 Audio.siren = "rbxassetid://9112871822"
 Audio.tyres = "rbxassetid://9120399077"
+Audio.road = "rbxassetid://9118747525" -- a low rumble with some wind in it: tyres on tarmac, heard from inside
 Audio.fire = "rbxassetid://87269891224622" -- from DistroKid's own Roblox library
+Audio.idle = "rbxassetid://80317022777602" -- a truck ticking over. Generators and the helicopter use it
+
+-- { loop, the revs it was made at }. Playing one loop much too fast sounds like a sewing machine, so every
+-- engine has three and none of them is ever stretched far.
+local V8 = { { 137785987049567, 900 }, { 108954863935680, 2500 }, { 79040362061637, 5000 } }
+local SIX = { { 94156043661664, 1200 }, { 139075041286617, 3000 }, { 87361902764747, 6000 } }
+local FOUR = { { 90357716827656, 1500 }, { 75191245339944, 2900 }, { 103741228899972, 5600 } }
 Audio.engines = {
-	four = { id = "rbxassetid://88371564154279", low = 0.55, high = 1.75, volume = 0.5 },
-	six = { id = "rbxassetid://93634035970897", low = 0.5, high = 1.6, volume = 0.5 },
-	eight = { id = "rbxassetid://138474360849146", low = 0.75, high = 2.4, volume = 0.75 },
-	ten = { id = "rbxassetid://93634035970897", low = 0.62, high = 2.15, volume = 0.55 },
-	diesel = { id = "rbxassetid://80317022777602", low = 0.5, high = 1.2, volume = 0.6 },
-	volt = { id = "rbxassetid://90128839222187", low = 1.6, high = 4.4, volume = 0.13 },
+	four = { loops = FOUR, idle = 1200, red = 6600, volume = 0.8 },
+	six = { loops = SIX, idle = 950, red = 7000, volume = 0.85 },
+	eight = { loops = V8, idle = 850, red = 6200, volume = 1 },
+	ten = { loops = SIX, idle = 1000, red = 8000, volume = 0.95 },
+	diesel = { loops = V8, idle = 620, red = 2700, volume = 0.9 },
+	volt = { loops = { { 94219607854883, 3000 } }, idle = 900, red = 6600, volume = 0.3 },
 }
 
 local effects = Instance.new("SoundGroup")
@@ -88,7 +98,7 @@ end
 
 -- The helicopter is a diesel engine chopped into beats: no helicopter in Roblox's own library was free to use
 function Audio.rotor(parent: Instance): Sound
-	local s = Audio.loop(Audio.engines.diesel.id, parent, 420)
+	local s = Audio.loop(Audio.idle, parent, 420)
 	s.PlaybackSpeed = 0.62
 	local t = Instance.new("TremoloSoundEffect")
 	t.Depth, t.Duty, t.Frequency = 0.92, 0.45, 9
@@ -114,33 +124,158 @@ function Audio.loop(id: string, parent: Instance, range: number): Sound
 	return s
 end
 
-local cruise, chase
+-- ------------------------------------------------------------ engines
+
+export type Voice = { info: any, layers: { { sound: Sound, revs: number, tone: EqualizerSoundEffect } } }
+
+function Audio.voice(kind: string, parent: Instance, range: number): Voice
+	local info = Audio.engines[kind] or Audio.engines.four
+	local v = { info = info, layers = {} }
+	for i, l in info.loops do
+		local s = Audio.loop("rbxassetid://" .. l[1], parent, range)
+		s.Name = "Engine" .. i
+		local tone = Instance.new("EqualizerSoundEffect")
+		tone.LowGain, tone.MidGain, tone.HighGain = 1, 0, -4
+		tone.Parent = s
+		v.layers[i] = { sound = s, revs = l[2], tone = tone }
+	end
+	return v
+end
+
+-- how much of layer i is heard at these revs: neighbours fade into each other halfway between them
+local function share(v: Voice, i: number, revs: number): number
+	local x, w = math.log(revs), 1
+	local at = math.log(v.layers[i].revs)
+	local below, above = v.layers[i - 1], v.layers[i + 1]
+	if below then
+		local b = math.log(below.revs)
+		w = math.min(w, math.clamp((x - b) / (at - b) * 1.6 - 0.3, 0, 1))
+	end
+	if above then
+		w = math.min(w, 1 - math.clamp((x - at) / (math.log(above.revs) - at) * 1.6 - 0.3, 0, 1))
+	end
+	return math.sin(w * math.pi / 2)
+end
+
+-- rpm 0 to 1, load 0 (coasting) to 1 (flat out)
+function Audio.rev(v: Voice, rpm: number, load: number)
+	local info = v.info
+	local revs = info.idle + (info.red - info.idle) * math.clamp(rpm, 0, 1)
+	local loud = info.volume * (0.35 + 0.65 * load) * (0.6 + 0.4 * rpm)
+	for i, l in v.layers do
+		l.sound.PlaybackSpeed = revs / l.revs
+		l.sound.Volume = loud * share(v, i, revs)
+		-- off the gas the engine turns duller, not only quieter
+		l.tone.HighGain = -4 - 12 * (1 - load)
+		l.tone.MidGain = -4 * (1 - load)
+	end
+end
+
+function Audio.hush(v: Voice)
+	for _, l in v.layers do
+		l.sound.Volume = 0
+	end
+end
+
+-- ------------------------------------------------------------- radio
+-- id, title, how loud the recording is. The last number makes every song play at the same volume.
+local stations = {
+	cruise = {
+		{ 9043873958, "We On Top", 107 }, { 9042104909, "Stop 'Til the Break", 234 }, { 1840007094, "Good Lookin", 217 }, { 1845738513, "Backseat Rock", 195 },
+		{ 1840398535, "Big City", 121 }, { 1845739242, "The Right Groove", 139 }, { 1841266468, "Hot Weather", 229 }, { 9047859694, "Streets of Chicago", 267 },
+		{ 1848346919, "Jump", 155 }, { 9048433849, "Dream Machine", 231 }, { 1846915608, "In the Lead", 277 }, { 1836705964, "Chart Toppers", 359 }, { 1839954239, "Fuzz and Roll", 325 },
+	},
+	chase = { { 1837560230, "Classic Chase", 395 }, { 1846910402, "King's Race", 372 }, { 1838687364, "Contender", 325 } },
+}
+local LEVEL = { cruise = 19, chase = 44 } -- wanted loudness
+local rng = Random.new()
+local channel = {} -- one Sound for each station
+
+-- The next song of a shuffled list. A list is played to the end before any song comes back
+local function nextSong(name: string)
+	local c = channel[name]
+	if #c.queue == 0 then
+		c.queue = table.clone(stations[name])
+		rng:Shuffle(c.queue)
+		if #c.queue > 1 and c.song and c.queue[#c.queue][1] == c.song[1] then
+			c.queue[1], c.queue[#c.queue] = c.queue[#c.queue], c.queue[1] -- never the same one twice in a row
+		end
+	end
+	c.song = table.remove(c.queue)
+	c.since = os.clock()
+	c.full = LEVEL[name] / c.song[3]
+	c.sound:Stop()
+	c.sound.Volume = 0
+	c.sound.SoundId = "rbxassetid://" .. c.song[1]
+	c.sound.TimePosition = 0
+	State.fire("song", c.song[2])
+end
+
+function Audio.song(): string
+	return channel.cruise and channel.cruise.song and channel.cruise.song[2] or ""
+end
+function Audio.skip()
+	nextSong("cruise")
+end
+
+-- A song of your own, playing from the car you sit in
+local function ownRadio(): boolean
+	local car = State.driving
+	if car then
+		for _, r in game:GetService("CollectionService"):GetTagged("Radio") do
+			if r:IsDescendantOf(car) and r.Playing then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 function Audio.start()
-	local function track(id, volume)
-		local s = Instance.new("Sound")
-		s.SoundId = id
-		s.Looped = true
-		s.Volume = 0
-		s.SoundGroup = music
-		s.Parent = SoundService
-		s:SetAttribute("Full", volume)
-		return s
+	for name in stations do
+		local sound = Instance.new("Sound")
+		sound.Name = "Radio " .. name
+		sound.SoundGroup = music
+		sound.Volume = 0
+		sound.Parent = SoundService
+		channel[name] = { sound = sound, queue = {} }
+		nextSong(name)
+		sound.Ended:Connect(function()
+			nextSong(name)
+		end)
 	end
-	cruise = track("rbxassetid://9043873958", 0.16)
-	chase = track("rbxassetid://1837560230", 0.22)
+	-- another car, another song
+	local lastCar = nil
+	State.on("driving", function(car)
+		if car and car ~= lastCar then
+			if lastCar and os.clock() - channel.cruise.since > 20 then
+				nextSong("cruise")
+			end
+			lastCar = car
+		end
+	end)
 	task.spawn(function()
+		local chasing = false
 		while true do
 			local dt = task.wait(0.1)
-			local on = State.ready and State.setting("music", true)
+			local on = State.ready and State.setting("music", true) and not ownRadio()
 			local hot = State.heat() > 0
-			for s, want in { [cruise] = on and not hot, [chase] = on and hot } do
-				local goal = want and s:GetAttribute("Full") or 0
-				s.Volume += (goal - s.Volume) * math.min(1, dt * 1.6)
-				if want and not s.Playing then
-					s:Play()
-				elseif not want and s.Volume < 0.004 and s.Playing then
-					s:Pause()
+			if hot and not chasing then
+				nextSong("chase")
+			end
+			chasing = hot
+			for name, want in { cruise = on and not hot, chase = on and hot } do
+				local c = channel[name]
+				local q = c.sound
+				q.Volume += ((want and c.full or 0) - q.Volume) * math.min(1, dt * 1.6)
+				if want and not q.IsPlaying then
+					if q.TimePosition > 0 then
+						q:Resume()
+					else
+						q:Play()
+					end
+				elseif not want and q.Volume < 0.004 and q.IsPlaying then
+					q:Pause()
 				end
 			end
 			effects.Volume = State.setting("sounds", true) and 1 or 0

@@ -136,9 +136,13 @@ local bulbColor = { rgb(255, 58, 48), rgb(255, 176, 40), rgb(60, 255, 120) }
 local bulbIndex = { red = 1, amber = 2, green = 3 }
 local shown = { NS = 0, EW = 0 }
 
+local broken: { [Instance]: boolean } = {} -- stoplights that need County Works: they only flash red
 local function bulb(p: BasePart)
 	local i = p:GetAttribute("Bulb")
 	local on = shown[p:GetAttribute("Axis") or "NS"] == i
+	if broken[p.Parent :: Instance] then
+		on = i == 1 and os.clock() % 1.1 < 0.55
+	end
 	p.Material = on and NEON or PLAIN
 	p.Color = on and bulbColor[i] or bulbColor[i]:Lerp(rgb(14, 15, 18), 0.8)
 end
@@ -155,6 +159,21 @@ local function signals()
 	if changed then
 		for _, p in CollectionService:GetTagged("SignalBulb") do
 			bulb(p)
+		end
+	end
+end
+
+local function brokenSignals()
+	local f = workspace.Map:FindFirstChild("Signals")
+	for _, m in f and f:GetChildren() or {} do
+		local out = m:GetAttribute("Broken") == true
+		if out or broken[m] then
+			broken[m] = out or nil
+			for _, p in m:GetChildren() do
+				if p:GetAttribute("Bulb") then
+					bulb(p)
+				end
+			end
 		end
 	end
 end
@@ -263,6 +282,13 @@ local function scenery(now: number, eye: Vector3)
 			p.CFrame = hub * CFrame.Angles(0, 0, now * 0.7 + i) * CFrame.new(p:GetAttribute("Offset"))
 		end
 	end
+	-- oil pumps nod
+	for i, p in CollectionService:GetTagged("PumpBeam") do
+		local hub = p:GetAttribute("Hub")
+		if (hub.Position - eye).Magnitude < 900 then
+			p.CFrame = hub * CFrame.Angles(math.sin(now * 1.15 + i * 1.7) * 0.3, 0, 0) * CFrame.new(p:GetAttribute("Offset"))
+		end
+	end
 	for _, p in CollectionService:GetTagged("Lighthouse") do
 		lampBeams[p] = lampBeams[p] or beamAt(p)
 		for _, b in lampBeams[p] do
@@ -308,6 +334,7 @@ function Sky.start()
 					end
 				end
 				signals()
+				brokenSignals()
 				dragLights()
 				local blink = os.clock() % 1.6 < 0.8
 				for _, p in CollectionService:GetTagged("Blink") do

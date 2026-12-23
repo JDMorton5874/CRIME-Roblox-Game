@@ -29,6 +29,7 @@ end
 
 local profiles = {}
 local onLoaded, onLeaving = {}, {}
+local closing: { [number]: boolean } = {} -- user ids whose last save is still on its way
 
 -- What a brand new player starts with
 local function fresh()
@@ -118,7 +119,7 @@ local function write(player, profile, release)
 		store:UpdateAsync(key(player), function(old)
 			local rec = old or {}
 			mine = not (rec.lock and rec.lock.id ~= session)
-			if not mine then
+			if not mine or profile.gone and not release then
 				return nil
 			end
 			rec.data = copy
@@ -138,9 +139,27 @@ local function join(player)
 	end
 	local profile = { loaded = false, dirty = {}, joined = os.clock() }
 	profiles[player] = profile
+	-- somebody who comes straight back to this server waits for their own last save
+	while closing[player.UserId] do
+		task.wait(0.2)
+	end
 	local ok, saved = open(player)
 	if not player.Parent then
 		profiles[player] = nil
+		if ok and store then
+			-- left while it was loading: give the lock back, or the next server keeps them out for four minutes
+			closing[player.UserId] = true
+			pcall(function()
+				store:UpdateAsync(key(player), function(old)
+					if not old or not old.lock or old.lock.id ~= session then
+						return nil
+					end
+					old.lock = nil
+					return old, { player.UserId }
+				end)
+			end)
+			closing[player.UserId] = nil
+		end
 		return
 	end
 	if not ok then
@@ -173,7 +192,15 @@ local function leave(player)
 	end
 	profiles[player] = nil
 	if profile.loaded then
-		write(player, profile, true)
+		profile.gone = true
+		closing[player.UserId] = true
+		for try = 1, 4 do
+			if write(player, profile, true) then
+				break
+			end
+			task.wait(try)
+		end
+		closing[player.UserId] = nil
 	end
 end
 
@@ -244,16 +271,12 @@ function Data.start()
 		end
 	end)
 	game:BindToClose(function()
-		local left = 0
 		for player in profiles do
-			left += 1
-			task.spawn(function()
-				leave(player)
-				left -= 1
-			end)
+			task.spawn(leave, player)
 		end
+		-- also waits for whoever left just before the server closed
 		local t = os.clock()
-		while left > 0 and os.clock() - t < 25 do
+		while next(closing) and os.clock() - t < 25 do
 			task.wait(0.1)
 		end
 	end)

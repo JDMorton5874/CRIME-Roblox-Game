@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Roads = require(Shared.Roads)
 local Teams = require(Shared.Teams)
@@ -92,12 +93,14 @@ function Hud.banner(title: string, lines: { string }, color: Color3?, sound: str
 	end)
 end
 
+local lastCash = 0
 local function cashPop(amount: number, why: string)
 	local plus = amount >= 0
 	local l = Ui.label((plus and "+" or "-") .. Util.short(math.abs(amount)) .. (why ~= "" and "  " .. why or ""), 20, { FontFace = Ui.head, TextColor3 = plus and C.good or C.red, TextStrokeTransparency = 0.55, Size = UDim2.new(1, 60, 0, 24), Parent = E.pops })
 	l.LayoutOrder = -math.floor(os.clock() * 10)
-	if plus then
-		Audio.play("cash", amount > 5000 and 1.2 or 0.55, amount > 5000 and 0.9 or 1)
+	if plus and amount >= 1000 and os.clock() - lastCash > 1.5 then
+		lastCash = os.clock()
+		Audio.play("cash", amount > 5000 and 1.1 or 0.7)
 	end
 	task.delay(2.4, function()
 		Ui.tween(l, { TextTransparency = 1, TextStrokeTransparency = 1 })
@@ -116,7 +119,9 @@ local function buildCorner()
 	local _, set = Ui.bar(E.level, { Size = UDim2.new(1, -16, 0, 3), Position = UDim2.new(0, 8, 1, -6) })
 	E.setXp = set
 	E.map = new("Frame", { BackgroundColor3 = C.ink, Size = UDim2.fromOffset(200, 200), Parent = E.corner }, { Ui.corner(16), Ui.stroke(rgb(255, 255, 255), 3, 0.1) })
-	E.picture = new("ImageLabel", { Image = Gps.picture.id, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, Parent = E.map }, { Ui.corner(16) })
+	local round = new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = E.map }, { Ui.corner(16) }) -- cuts the picture to round corners
+	E.picture = new("Frame", { BackgroundTransparency = 1, Parent = round })
+	Gps.paint(E.picture)
 	E.dots = new("Frame", { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = E.map })
 	E.blips = new("Frame", { Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = E.map })
 	E.arrow = Ui.label(utf8.char(0x25B2), 22, center({ Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), TextColor3 = rgb(255, 255, 255), TextStrokeTransparency = 0.2, ZIndex = 5, Parent = E.map }))
@@ -169,42 +174,46 @@ local function buildDash()
 	E.setNitro = n
 	local _, h = Ui.bar(f, { Size = UDim2.fromOffset(198, 5), Position = UDim2.fromOffset(16, 110), Color = C.good })
 	E.setHp = h
-	E.lamp = Ui.label(utf8.char(0x1F4A1), 18, center({ Position = UDim2.fromOffset(196, 12), Size = UDim2.fromOffset(28, 28), TextTransparency = 0.7, Parent = f }))
-	E.keys = Ui.label("SHIFT nitro   SPACE drift   F get out   L lights   H horn", 14, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim, TextStrokeTransparency = 0.7, Size = UDim2.fromOffset(460, 18), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 0, -6), Parent = E.dash })
+	-- the switches: every one can be clicked, tapped or pressed on the keyboard
+	E.switches = new("Frame", { Name = "Switches", Size = UDim2.fromOffset(230, 34), Position = UDim2.fromOffset(0, -40), Parent = E.dash }, { Ui.list(5, true) })
+	E.switch = {}
+	for i, w in {
+		{ "L", utf8.char(0x25C0), "Z", function() Drive.signal("L") end },
+		{ "both", utf8.char(0x26A0), "X", function() Drive.signal("both") end },
+		{ "R", utf8.char(0x25B6), "C", function() Drive.signal("R") end },
+		{ "low", "LIGHT", "L", Drive.lights },
+		{ "high", "HIGH", "U", Drive.high },
+	} do
+		local b = Ui.button(w[2], { Name = w[1], Size = UDim2.fromOffset(i > 3 and 55 or 34, 34), Color = C.ink, TextSize = i > 3 and 14 or 17, LayoutOrder = i, Corner = 8, Parent = E.switches }, w[4])
+		b.BackgroundTransparency = 0.18
+		local key = Ui.label(w[3], 11, center({ Name = "Key", FontFace = Ui.head, TextColor3 = C.dim, Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(2, 0), Parent = b }))
+		key.ZIndex = 3
+		E.switch[w[1]] = b
+	end
+	E.keys = Ui.label("SHIFT nitro   SPACE drift   F get out   H horn", 14, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim, TextStrokeTransparency = 0.7, Size = UDim2.fromOffset(460, 18), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 0, -46), Parent = E.dash })
 
 	E.combo = new("Frame", { Size = UDim2.fromOffset(360, 74), Position = UDim2.fromScale(0.5, 0.2), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = gui })
 	E.comboName = Ui.label("", 22, center({ FontFace = Ui.head, TextColor3 = C.amber, TextStrokeTransparency = 0.4, Size = UDim2.new(1, 0, 0, 26), Parent = E.combo }))
 	E.comboScore = Ui.label("", 40, center({ FontFace = Ui.head, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 46), Parent = E.combo }))
 end
 
-local menuItems = {
-	{ "cars", 0x1F697, "CARS", "G" }, { "hot", 0x1F525, "HOT LIST", "T" }, { "map", 0x1F5FA, "MAP", "M" }, { "team", 0x1F46E, "TEAM", "K" }, { "shop", 0x1F48E, "SHOP", "B" }, { "more", 0x2699, "MORE", "N" },
-}
+-- The phone holds every menu. On a touch screen it is one round button in the corner
 local function buildMenu()
-	E.menu = new("Frame", { Name = "Menu", Size = UDim2.fromOffset(6 * 78, 64), Parent = gui }, { Ui.list(8, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
-	E.menuButtons = {}
-	for i, m in menuItems do
-		local b = Ui.button("", { Name = m[1], Size = UDim2.fromOffset(70, 62), Color = C.ink, LayoutOrder = i, Parent = E.menu, Corner = 12 }, function()
-			if Hud.open[m[1]] then
-				Hud.open[m[1]]()
-			end
-		end)
-		b.BackgroundTransparency = 0.12
-		Ui.stroke(C.amber, 2, 0.35).Parent = b
-		Ui.label(utf8.char(m[2]), 25, center({ Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 30), Parent = b }))
-		Ui.label(m[3], 13, center({ FontFace = Ui.head, Position = UDim2.new(0, 0, 1, -24), Size = UDim2.new(1, 0, 0, 18), Parent = b }))
-		local key = Ui.label(m[4], 12, center({ Name = "Key", FontFace = Ui.head, TextColor3 = C.ink, BackgroundColor3 = C.amber, Position = UDim2.fromOffset(-4, -4), Size = UDim2.fromOffset(18, 18), Parent = b }))
-		Ui.corner(5).Parent = key
-		local dot = new("Frame", { Name = "Dot", BackgroundColor3 = C.red, Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -8, 0, -5), Visible = false, Parent = b }, { Ui.corner(7) })
-		dot.ZIndex = 4
-		E.menuButtons[m[1]] = b
-	end
+	E.phone = Ui.button(utf8.char(0x1F4F1), { Name = "phone", Size = UDim2.fromOffset(66, 66), Position = UDim2.new(1, -12, 0, 58), AnchorPoint = Vector2.new(1, 0), Color = C.ink, TextSize = 32, Corner = 14, Visible = false, Parent = gui }, function()
+		Hud.open.phone()
+	end)
+	Ui.stroke(C.amber, 2, 0.2).Parent = E.phone
+	new("Frame", { Name = "Dot", BackgroundColor3 = C.red, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -9, 0, -6), Visible = false, ZIndex = 4, Parent = E.phone }, { Ui.corner(8) })
 end
+
+-- red dots: something new in this part of the phone
+Hud.dots = {} :: { [string]: boolean }
 function Hud.dot(name: string, on: boolean)
-	local b = E.menuButtons and E.menuButtons[name]
-	if b then
-		b.Dot.Visible = on
+	Hud.dots[name] = on or nil
+	if E.phone then
+		E.phone.Dot.Visible = next(Hud.dots) ~= nil
 	end
+	State.fire("dots")
 end
 
 -- ------------------------------------------------------------ phones
@@ -242,8 +251,7 @@ local function buildPedals()
 		return Ui.button(text, { Size = UDim2.fromOffset(60, 46), Position = UDim2.new(1, x, 1, y), AnchorPoint = Vector2.new(0.5, 0.5), Color = C.ink, TextSize = 22, Parent = E.pedals }, fn)
 	end
 	tool(utf8.char(0x1F6AA), -290, -40, Drive.exit)
-	tool(utf8.char(0x1F4A1), -290, -92, Drive.lights)
-	E.sirenButton = tool(utf8.char(0x1F6A8), -290, -144, Drive.siren)
+	E.sirenButton = tool(utf8.char(0x1F6A8), -290, -92, Drive.siren)
 	local horn = tool(utf8.char(0x1F4EF), -356, -40)
 	horn.InputBegan:Connect(function()
 		Drive.horn(true)
@@ -286,7 +294,6 @@ local function layout()
 		E.pops.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(12, 62 + map + 8), Vector2.zero
 		E.goal.Size = UDim2.fromOffset(270, 88)
-		E.menu.Position, E.menu.AnchorPoint = UDim2.new(1, -10, 0, 60), Vector2.new(1, 0)
 		E.dash.Position, E.dash.AnchorPoint = UDim2.new(0.5, -20, 1, -8), Vector2.new(0.5, 1)
 	else
 		E.corner.Position, E.corner.AnchorPoint = UDim2.new(0, 18, 1, -18), Vector2.new(0, 1)
@@ -295,13 +302,13 @@ local function layout()
 		E.level.Position, E.level.Size = UDim2.fromOffset(0, 88), UDim2.fromOffset(200, 26)
 		E.pops.Position, E.pops.AnchorPoint = UDim2.new(0, 20, 1, -304), Vector2.new(0, 1)
 		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(18, 66), Vector2.zero
-		E.menu.Position, E.menu.AnchorPoint = UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1)
 		E.dash.Position, E.dash.AnchorPoint = UDim2.new(1, -20, 1, -20), Vector2.new(1, 1)
 	end
 	E.heat.Position = UDim2.new(0.5, 0, 0, small and 58 or 14)
 	E.toasts.Position = UDim2.new(0.5, 0, 0, small and 146 or 104)
 	E.keys.Visible = not touch and UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad
-	for _, b in E.menuButtons do
+	E.phone.Visible = touch
+	for _, b in E.switch do
 		b.Key.Visible = not touch
 	end
 	E.pedals.Visible = touch and State.driving ~= nil
@@ -324,13 +331,11 @@ end
 
 local function drawMap(pos: Vector3, yaw: number)
 	local P = Gps.picture
-	local k = P.px / P.size
 	local half = VIEW / 2
-	local w = VIEW * k
-	local cx = math.clamp(pos.X, P.x + half, P.x + P.size - half)
-	local cz = math.clamp(pos.Z, P.z + half, P.z + P.size - half)
-	E.picture.ImageRectOffset = Vector2.new((cx - half - P.x) * k, (cz - half - P.z) * k)
-	E.picture.ImageRectSize = Vector2.new(w, w)
+	local cx = math.clamp(pos.X, P.x + half, P.x + P.w - half)
+	local cz = math.clamp(pos.Z, P.z + half, P.z + P.h - half)
+	E.picture.Size = UDim2.fromScale(P.w / VIEW, P.h / VIEW)
+	E.picture.Position = UDim2.fromScale((P.x - cx) / VIEW + 0.5, (P.z - cz) / VIEW + 0.5)
 	local function to(p: Vector3): (number, number)
 		return (p.X - cx) / VIEW + 0.5, (p.Z - cz) / VIEW + 0.5
 	end
@@ -375,6 +380,12 @@ local function drawMap(pos: Vector3, yaw: number)
 			f.Text = q.icon
 			f.BackgroundColor3 = q.color
 			local s = (q.size or 20) * (inside and 1 or 0.8)
+			if q.radius and inside then
+				-- somewhere inside this circle
+				s = q.radius * 2 / VIEW * E.map.Size.X.Offset
+				f.Text = ""
+			end
+			f.BackgroundTransparency = q.radius and inside and 0.6 or 0
 			f.Size = UDim2.fromOffset(s, s)
 			f.TextSize = math.floor(s * 0.66)
 			f.UICorner.CornerRadius = UDim.new(0, s / 2)
@@ -409,7 +420,19 @@ local function update(dt: number)
 		end
 		E.setNitro(Drive.nitro / 100)
 		E.setHp((car:GetAttribute("Hp") or 100) / 100)
-		E.lamp.TextTransparency = car:GetAttribute("Lights") and 0 or 0.7
+		local signal = car:GetAttribute("Signal")
+		local flash = os.clock() * 2.6 % 1 < 0.5
+		for name, b in E.switch do
+			local lit = nil
+			if name == "low" then
+				lit = car:GetAttribute("Lights") and C.good
+			elseif name == "high" then
+				lit = car:GetAttribute("High") and C.blue
+			else
+				lit = flash and (signal == name or signal == "both") and C.good
+			end
+			b.TextColor3 = lit or C.dim
+		end
 	end
 	local combo = Drive.combo
 	local on = combo.score > 60 and combo.left > 0
@@ -537,6 +560,7 @@ function Hud.start()
 		Hud.toast(text, "warn")
 	end)
 	Net.on("CallDone", function(title, pay, xp)
+		pay = math.floor(pay * (me:GetAttribute("PassVip") and Config.VipBonus or 1)) -- what really arrived
 		Hud.banner(string.upper(title), { Util.short(pay) .. "    +" .. xp .. " XP" }, C.sign, "win")
 	end)
 	Net.on("Busted", function(fine, by, stars)

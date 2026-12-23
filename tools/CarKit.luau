@@ -344,7 +344,9 @@ end
 function CarKit.views(car)
 	local cast = Kit.caster(car.layers.Body)
 	local HL, W = car.HL, car.W
+	local axes = {}
 	local function make(origin, u, v, dir, side)
+		table.insert(axes, { origin = origin, u = u, v = v, dir = dir })
 		return function(p: Vector2, off: number): Vector3?
 			local o = origin + u * p.X + v * p.Y
 			local hit = cast(o, dir * 40)
@@ -371,14 +373,14 @@ function CarKit.views(car)
 		local centre = V3(0, 0, front and -HL or HL)
 		return make(centre - dir * 14, u, Y, dir, front and -1 or 1)
 	end
-	car.view = {
-		front = make(V3(0, 0, -HL - 6), X, Y, Z, -1),
-		rear = make(V3(0, 0, HL + 6), X, Y, -Z, 1),
-		side = make(V3(W + 6, 0, 0), Z, Y, -X),
-		top = make(V3(0, 12, 0), X, Z, -Y),
-		frontCorner = yaw(38, true),
-		rearCorner = yaw(38, false),
-	}
+	local front = make(V3(0, 0, -HL - 6), X, Y, Z, -1)
+	local rear = make(V3(0, 0, HL + 6), X, Y, -Z, 1)
+	local side = make(V3(W + 6, 0, 0), Z, Y, -X)
+	local top = make(V3(0, 12, 0), X, Z, -Y)
+	local frontCorner = yaw(38, true)
+	local rearCorner = yaw(38, false)
+	car.view = { front = front, rear = rear, side = side, top = top, frontCorner = frontCorner, rearCorner = rearCorner }
+	car.axes = { front = axes[1], rear = axes[2], side = axes[3], top = axes[4], frontCorner = axes[5], rearCorner = axes[6] }
 	-- which way round the triangles go in each view
 	car.flip = { front = true, rear = false, side = true, top = false, frontCorner = true, rearCorner = false }
 	return car
@@ -409,7 +411,13 @@ function CarKit.panel(car, layer, view, upper, lower, off, rows, g, skirt)
 	for i = 1, #upper do
 		grid[i] = {}
 		for r = 0, n do
-			local p = f(upper[i]:Lerp(lower[i], r / n), (off or 0.03) + 0.018)
+			local q = upper[i]:Lerp(lower[i], r / n)
+			-- the exact middle of the half model has no surface to land on, so look right next to it
+			local middle = q.X < 0.004 and view ~= "side"
+			local p = f(middle and V2(0.004, q.Y) or q, (off or 0.03) + 0.018)
+			if middle and p then
+				p = V3(0, p.Y, p.Z)
+			end
 			if not p then
 				warn("panel misses the body", car.spec.id, layer, view, upper[i], lower[i])
 				return false
@@ -519,15 +527,37 @@ CarKit.look = {
 	LightF = { Color = Color3.fromRGB(236, 244, 255), Material = Enum.Material.Neon },
 	LightR = { Color = Color3.fromRGB(255, 34, 28), Material = Enum.Material.Neon },
 	LightA = { Color = Color3.fromRGB(255, 160, 30), Material = Enum.Material.Neon },
+	LightD = { Color = Color3.fromRGB(236, 244, 255), Material = Enum.Material.Neon },
+	LightW = { Color = Color3.fromRGB(206, 210, 214), Material = Enum.Material.SmoothPlastic },
+	Blink = { Color = Color3.fromRGB(176, 104, 30), Material = Enum.Material.SmoothPlastic },
+	Lens = { Color = Color3.fromRGB(222, 236, 248), Material = Enum.Material.SmoothPlastic, Transparency = 0.8, Reflectance = 0.12, CastShadow = false },
+	Boom = { Color = Color3.fromRGB(240, 240, 238), Material = Enum.Material.SmoothPlastic, MaterialVariant = "PaintSatin" },
+	Boom2 = { Color = Color3.fromRGB(150, 156, 164), Material = Enum.Material.Metal },
+	Bucket = { Color = Color3.fromRGB(246, 190, 40), Material = Enum.Material.SmoothPlastic, MaterialVariant = "PaintSatin" },
+	LensR = { Color = Color3.fromRGB(150, 10, 12), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, Reflectance = 0.08, CastShadow = false },
 	Tyre = { Color = Color3.fromRGB(20, 20, 22), Material = Enum.Material.SmoothPlastic },
 	Rim = { Color = Color3.fromRGB(104, 108, 116), Material = Enum.Material.SmoothPlastic, MaterialVariant = "PaintMetallic" },
 	Brake = { Color = Color3.fromRGB(92, 94, 98), Material = Enum.Material.Metal },
 }
 
+-- Blinkers are two separate parts, so each side can flash on its own
+function CarKit.sides(car)
+	local m = car.layers.Blink
+	if m then
+		car.layers.Blink = nil
+		m.name, m.whole = "BlinkR", true
+		local left = Kit.append(Kit.new("BlinkL"), m, nil, V3(-1, 1, 1))
+		left.whole = true
+		car.layers.BlinkR, car.layers.BlinkL = m, left
+		CarKit.look.BlinkR, CarKit.look.BlinkL = CarKit.look.Blink, CarKit.look.Blink
+	end
+end
+
 -- Builds the car as a Model. publish = true makes permanent mesh assets.
 function CarKit.assemble(car, cf, publish)
 	local model = Instance.new("Model")
 	model.Name = car.spec.id
+	CarKit.sides(car)
 	local tris = 0
 	for name, m in car.layers do
 		if #m.t > 0 then

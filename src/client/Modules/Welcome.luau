@@ -128,6 +128,9 @@ local function chooseCar()
 				picker() -- another menu was opened over it: without a car there is no way on, so ask again
 			end
 		end
+		if Ui.isOpen("starter") then
+			Ui.close()
+		end
 		if not State.driving then
 			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 		end

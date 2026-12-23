@@ -661,7 +661,7 @@ function open.more()
 	end
 	local st = State.data.stats
 	card(right, "YOUR RECORD", st.boosted .. " cars delivered, " .. st.busts .. " busts made, busted " .. st.busted .. " times, " .. st.calls .. " calls, " .. st.towed .. " tows")
-	card(right, "CONTROLS", "WASD drive, SPACE drift, SHIFT nitro, F get out, H horn, J siren, R back on the road. L lights, U high beam, Z and C indicators, X hazards. P phone", 128)
+	card(right, "CONTROLS", "WASD drive, SPACE drift, SHIFT nitro, F get out, H horn, J siren, V look back, R back on the road. In the air hold SPACE with A D W S for rolls and flips. L lights, U high beam, Z and C indicators, X hazards. P phone", 168)
 end
 
 -- --------------------------------------------------------------- pads

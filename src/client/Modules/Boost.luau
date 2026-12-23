@@ -251,7 +251,7 @@ local function raceStarts()
 			end
 			local ok, at = Net.ask("RaceStart", r.id)
 			if ok then
-				Drive.frozen = true
+				Drive.frozen, Drive.counting = true, true
 				Gps.race = { race = r, i = 1, at = at }
 				if r.id == "QuarterMile" then
 					Sky.dragStart = at
@@ -280,7 +280,7 @@ local function raceStarts()
 	end)
 	Net.on("RaceOver", function(text)
 		Gps.race = nil
-		Drive.frozen = false
+		Drive.frozen, Drive.counting = false, false
 		State.fire("race")
 		Hud.toast(text, "warn")
 	end)

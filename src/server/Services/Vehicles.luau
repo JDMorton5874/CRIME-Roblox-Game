@@ -715,7 +715,7 @@ local function watchCars()
 			else
 				w.jumps = 0
 				local speed = math.min(Util.flat(vel).Magnitude, moved / dt * 1.3 + 4)
-				local drop = w.vel.Magnitude - vel.Magnitude
+				local drop = Util.flat(w.vel).Magnitude - Util.flat(vel).Magnitude -- a hard landing is free, a wall is not
 				if drop > 46 and dt < 0.4 and now > (w.grace or 0) then
 					Vehicles.hurt(model, math.min((drop - 40) * 0.28, 45))
 				end

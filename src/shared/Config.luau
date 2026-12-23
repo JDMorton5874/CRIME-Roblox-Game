@@ -54,6 +54,21 @@ Config.TuneCost = { 0.1, 0.2, 0.35 } -- share of the car's price per stage
 Config.TuneGain = { engine = 0.05, grip = 0.06, brakes = 0.1 } -- per stage
 Config.SummonWait = 12
 Config.ExitSpeed = 22 -- mph
+-- The county drives like the big open-world crime games of 2008 and 2013, not like a simulator: cars bite, turn in at
+-- once, stop hard, fly far and forgive. Every number here works on top of what each car brings along itself.
+Config.Feel = {
+	Grip = 1.2, -- tyre grip
+	Pull = 1.2, -- engine
+	Brakes = 1.35,
+	Carry = 78, -- how much speed a slide keeps while you stay on the gas
+	Bend = 60, -- how much a slide pulls itself around the corner
+	Press = 0.0007, -- how hard the air presses the car onto the road, times speed squared
+	PressMax = 58,
+	AirGravity = 0.42, -- gravity while flying, 1 is the normal pull
+	Roll = 6.6, Flip = 5, Spin = 4.6, -- tricks in the air, radians per second
+	Draft = { range = 90, build = 0.9, fade = 1.6, pull = 0.5, top = 0.12 }, -- slipstream: seconds to build up and to fade
+	Launch = { window = 0.32, time = 1.4, pull = 1.7 }, -- gas right on GO
+}
 
 -- ------------------------------------------------------------- combat
 Config.HostileTime = 30

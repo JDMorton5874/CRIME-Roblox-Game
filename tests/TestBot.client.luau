@@ -44,7 +44,10 @@ RunService.PreSimulation:Connect(function(dt)
 	if goalDist < 40 then p1 = g.pos end
 	local rel = root.CFrame:PointToObjectSpace(Vector3.new(p1.X, pos.Y, p1.Z))
 	local ang = math.atan2(rel.X, -rel.Z)
-	t.left, t.right = ang < -0.05, ang > 0.05
+	-- taps like a person on a keyboard: a small correction is a short tap
+	local press = os.clock() % 0.13 / 0.13 < math.clamp(math.abs(ang) * 3.2, 0, 1) and math.abs(ang) > 0.02
+	t.left, t.right = press and ang < 0, press and ang > 0
+	bot.draft = math.max(bot.draft or 0, Drive.draft)
 	local bend, prev = 0, nil
 	for k = 0, 4 do
 		local u, w = ahead(pos, 6 + k * (6 + speed * 0.28)), ahead(pos, 14 + (k + 1) * (6 + speed * 0.28))
@@ -82,9 +85,9 @@ local function status()
 	local car = State.driving
 	local pos = State.position()
 	local g = Gps.current()
-	return string.format("cash=%d tut=%s heat=%d seen=%s car=%s mph=%d hp=%s pos=%s goal=%s dist=%s left=%d crashes=%d stuck=%d top=%d", State.data.cash or -1, tostring(State.data.tut), State.heat(), tostring(me:GetAttribute("Seen")),
+	return string.format("cash=%d tut=%s heat=%d seen=%s car=%s mph=%d hp=%s pos=%s goal=%s dist=%s left=%d crashes=%d stuck=%d top=%d draft=%.1f", State.data.cash or -1, tostring(State.data.tut), State.heat(), tostring(me:GetAttribute("Seen")),
 		car and car:GetAttribute("CarId") or "none", Drive.mph, tostring(car and car:GetAttribute("Hp")), pos and string.format("%d,%d,%d", pos.X, pos.Y, pos.Z) or "?", g and g.title or "none",
-		g and g.pos and pos and tostring(math.floor((g.pos - pos).Magnitude)) or "-", Gps.left, bot.crashes, bot.stuck, bot.top)
+		g and g.pos and pos and tostring(math.floor((g.pos - pos).Magnitude)) or "-", Gps.left, bot.crashes, bot.stuck, bot.top, bot.draft or 0)
 end
 -- acceleration, braking, cornering and how much the body moves, on a flat straight
 local function bench()
@@ -186,6 +189,53 @@ local function run(code)
 		task.wait(args[1])
 		for n in k do k[n] = false end
 		return string.format("%.0f,%.1f,%.0f mph %d", r.Position.X, r.Position.Y, r.Position.Z, Drive.mph)
+	end
+	-- keys <seconds> a b c: holds several pedals together
+	if word == "keys" then
+		for i = 2, #args do Drive.touch[args[i]] = true end
+		task.wait(args[1])
+		for i = 2, #args do Drive.touch[args[i]] = false end
+		return "ok"
+	end
+	-- hop <up> <forward> <seconds> keys...: throws the car into the air, holds the keys, reports the flight
+	if word == "hop" then
+		local r, k = State.driving.PrimaryPart, Drive.touch
+		for n in k do k[n] = false end
+		local names, conn = {}, nil
+		if not bot.heard then bot.heard = {} State.on("trick", function(a, b, c) table.insert(bot.heard, a .. " rolls " .. b .. " flips " .. c .. " half spins") end) State.on("crash", function(h) table.insert(bot.heard, "crash " .. math.floor(h)) end) end
+		table.clear(bot.heard)
+		local y0, peak = r.Position.Y, 0
+		r.AssemblyLinearVelocity = r.CFrame.LookVector * args[2] + Vector3.new(0, args[1], 0)
+		local t0, landed, low = os.clock(), nil, 1
+		while os.clock() - t0 < 7 do
+			RunService.PostSimulation:Wait()
+			local t = os.clock() - t0
+			for i = 4, #args do k[args[i]] = t > 0.12 and t < args[3] + 0.12 end
+			peak = math.max(peak, r.Position.Y - y0)
+			low = math.min(low, r.CFrame.UpVector.Y)
+			if t > 0.3 and not landed and Drive.air == 0 then landed = t end
+			if landed and t > landed + 1.2 then break end
+		end
+		for n in k do k[n] = false end
+		return string.format("air %.2fs peak %.0f lowest up %.2f, now up %.2f speed %d hp %s combo %d %s | %s", landed or -1, peak, low, r.CFrame.UpVector.Y, Drive.mph, tostring(State.driving:GetAttribute("Hp")), Drive.combo.score, Drive.combo.label, table.concat(bot.heard, ", "))
+	end
+	-- weave <mph> <seconds> <hold>: flicks the wheel left and right at speed, reports how much the car slips
+	if word == "weave" then
+		local r, k = State.driving.PrimaryPart, Drive.touch
+		for n in k do k[n] = false end
+		r.AssemblyLinearVelocity = r.CFrame.LookVector * args[1] * 1.2
+		local t0, slip, turn, p0 = os.clock(), 0, 0, r.CFrame
+		while os.clock() - t0 < args[2] do
+			RunService.PostSimulation:Wait()
+			local phase = math.floor((os.clock() - t0) / args[3]) % 2 == 0
+			k.left, k.right, k.gas = phase, not phase, true
+			slip = math.max(slip, math.abs(math.deg(Drive.slip)))
+			turn = math.max(turn, math.abs(r.AssemblyAngularVelocity.Y))
+		end
+		for n in k do k[n] = false end
+		local t1 = os.clock()
+		while os.clock() - t1 < 1.5 do RunService.PostSimulation:Wait() if math.abs(Drive.slip) < 0.03 and math.abs(r.AssemblyAngularVelocity.Y) < 0.1 then break end end
+		return string.format("weave at %d mph: slip %.1f deg, turn rate %.2f rad/s, straight after %.2fs, sideways %.0f", args[1], slip, turn, os.clock() - t1, p0:PointToObjectSpace(r.Position).X)
 	end
 	if word == "rec" then
 		local root, out, last, ups, jump, prev, t0 = State.driving.PrimaryPart, {}, Drive.gear, 0, 0, Drive.rpm, os.clock()

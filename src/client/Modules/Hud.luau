@@ -23,6 +23,9 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local new, C = Ui.new, Ui.color
+local GROUND_KEYS = "SHIFT nitro   SPACE drift   F get out   H horn"
+local AIR_KEYS = "SPACE + A D barrel roll   SPACE + W S flip"
+local shownAir, toldAir = false, false
 local rgb = Color3.fromRGB
 local me = Players.LocalPlayer
 local Hud = {}
@@ -190,7 +193,7 @@ local function buildDash()
 		key.ZIndex = 3
 		E.switch[w[1]] = b
 	end
-	E.keys = Ui.label("SHIFT nitro   SPACE drift   F get out   H horn", 14, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim, TextStrokeTransparency = 0.7, Size = UDim2.fromOffset(460, 18), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 0, -46), Parent = E.dash })
+	E.keys = Ui.label(GROUND_KEYS, 14, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim, TextStrokeTransparency = 0.7, Size = UDim2.fromOffset(460, 18), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 0, -46), Parent = E.dash })
 
 	E.combo = new("Frame", { Size = UDim2.fromOffset(360, 74), Position = UDim2.fromScale(0.5, 0.2), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = gui })
 	E.comboName = Ui.label("", 22, center({ FontFace = Ui.head, TextColor3 = C.amber, TextStrokeTransparency = 0.4, Size = UDim2.new(1, 0, 0, 26), Parent = E.combo }))
@@ -419,6 +422,16 @@ local function update(dt: number)
 			t.BackgroundColor3 = i > lit and C.soft or i > 15 and C.red or i > 11 and C.amber or C.text
 		end
 		E.setNitro(Drive.nitro / 100)
+		local flying = Drive.air > 0.25
+		if flying ~= shownAir then
+			shownAir = flying
+			E.keys.Text = flying and AIR_KEYS or GROUND_KEYS
+			E.keys.TextColor3 = flying and C.amber or C.dim
+			if flying and Ui.isTouch() and not toldAir then
+				toldAir = true
+				Hud.toast("Hold DRIFT and steer in the air for tricks")
+			end
+		end
 		E.setHp((car:GetAttribute("Hp") or 100) / 100)
 		local signal = car:GetAttribute("Signal")
 		local flash = os.clock() * 2.6 % 1 < 0.5
@@ -592,6 +605,9 @@ function Hud.start()
 	end)
 	Net.on("NewCar", function(id)
 		Hud.banner("IT'S YOURS", { Cars.get(id).full }, C.sign, "win")
+	end)
+	State.on("start", function(perfect)
+		Hud.toast(perfect and "PERFECT START" or "Wheelspin! Hit the gas right on GO.", perfect and "good" or "warn")
 	end)
 	State.on("styleBank", function(score)
 		Hud.toast("Style " .. Util.commas(score) .. " banked", "good")

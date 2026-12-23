@@ -1,0 +1,14 @@
+--[[
+	Main: starts every service in order. Data comes last so nobody's save loads before the game is ready for it.
+]]
+local Services = script.Parent.Services
+
+local order = { "Store", "Economy", "Vehicles", "Garages", "Npc", "Heat", "HotList", "Crews", "Combat", "Calls", "Extras", "World", "Data" }
+for _, name in order do
+	local ok, err = pcall(function()
+		require(Services[name]).start()
+	end)
+	if not ok then
+		warn("[Main] " .. name .. " did not start:", err)
+	end
+end

@@ -1,0 +1,128 @@
+> Early plan. The game has changed since: see the README and `src/shared/Config.luau` for what is real.
+
+# CRIME: design contract
+
+Working title only. The name lives in one place (`Config.GameName`) so it can change late.
+
+**Pitch:** Boost rare cars off the street, or out of other players' garages, outrun the cops, and build the wildest garage in the county. Or take the badge and bring them back.
+
+## What the research said (22 Dec 2026)
+
+| Finding | What we do with it |
+|---|---|
+| ER:LC doubled its map this year, runs 60-player servers and just added GPS arrows on the road | Match the GPS arrows. Do not compete on roleplay depth or server size |
+| ER:LC's own notes say its dispatch calls were repetitive | Calls are cars that run, so every call is a chase with a different route |
+| The original Vehicle Simulator was deleted from Roblox on 3 July 2026. Fans are playing copies of the 2018 version | Bring back its best ideas: pick 1 of 3 starters, parachute crates, class-based pay, quarter-mile drags |
+| Vehicle Simulator faded because of thin content and slow updates | Content is data (one table row plus one mesh per car), so updates are cheap |
+| Patrol Sim launched in September 2026 and holds 30k+ players with 12-player servers | NPC suspects and NPC cops, so a server with one player is still fun |
+| "Steal a ..." games are the biggest loop on Roblox in 2026 | Garages can be robbed, but the getaway is a real drive |
+| Driving Empire holds the real car licences | Six original brands. No real names, badges or copied bodies |
+| Roblox bans realistic crime instructions. New games open to 16+ first, then all ages after review | Cartoon gadgets, no guns, no blood, no gambling. Aim for the Mild label |
+
+## Pillars
+
+1. The car is the star.
+2. It works alone. One player on a server gets cops, runners, garages to rob and races.
+3. You never lose a car you own.
+4. Every chase is a real drive. No teleport escapes, no dice rolls.
+
+## First five minutes
+
+| Time | Player sees | Player does | Player wins |
+|---|---|---|---|
+| 0:00 | Three starter cars on turntables | Picks one | A car |
+| 0:15 | Garage Row, road arrows to the first pickup | Drives. Cash ticks up | First dollars |
+| 0:45 | A glowing hot car in the Old Town lot | Boosts it (3 easy taps) | A faster car |
+| 1:00 | Alarm, one star, one cop behind | Runs, breaks line of sight | "Heat lost" |
+| 1:50 | The Chop Dock | Delivers | $25,000 and blueprint 1 of 3 |
+| 2:20 | Own garage with empty bays | Parks a car on display | Rent starts, also offline |
+| 3:00 | The Hot List, the dealer, a crate falling | Free roam | |
+| 5:00 | Enough cash for car two | Buys it | Second car |
+
+## Core loops
+
+**Driver:** drive for cash, boost Hot List cars, deliver, collect blueprints, build cars, display them, earn rent, buy and upgrade, boost harder cars.
+
+**Police:** clock in, take a call or spot heat on radar, chase, bust, earn rank and faster cruisers.
+
+### Hot List
+- 5 wanted cars on the server at all times, tiers 1 to 5. Each has a search circle, a payout, and a timer.
+- Boosting is a needle game with a cartoon "Clicker" gadget. Three hits. Harder tiers move faster.
+- Boosted cars go to one of three drop-offs, never the nearest one. The drop-off will not open while a cop is within 120 studs.
+- Payout is cash and one blueprint. 3 to 5 blueprints build that car for good.
+- Some carry a rare finish (Chrome, Gold, Neon, Holo), which raises rent.
+
+### Garage
+- 12 garages on Garage Row, one per player. Unclaimed ones are run by NPC owners with random cars, so there is always something to rob.
+- 8 bays, 4 open at the start. Cars on display earn rent every minute. Offline rent is 50% and stops at 8 hours.
+- **Robbing a garage:** hold to boost a displayed car, 3 stars, drive it to a drop-off.
+- **What the owner loses:** nothing permanent. The car comes back after 2 minutes with a small insurance payout. Stopping the thief pays a bonus.
+- Lock: 90 seconds shut, 4 minute cooldown. New players (first 30 minutes) and starter cars cannot be robbed.
+
+### Heat (0 to 5 stars)
+| Stars | NPC response |
+|---|---|
+| 1 | 1 cruiser |
+| 2 | 2 cruisers |
+| 3 | 3 cruisers, one tries to get ahead |
+| 4 | 3 cruisers and a helicopter spotlight |
+| 5 | 4 heavy units and the helicopter |
+
+Lose it by staying out of sight, or drive into a respray shop (closed while a cop can see you). Busted means: the hot car is gone, a fine capped at 5% of cash, back at the station in 5 seconds.
+
+### Everything else
+- **Style combo:** drift, near miss, air, top speed. Banks to cash when it ends cleanly, lost on a crash.
+- **Airdrop crates:** parachute, smoke, first one there gets it.
+- **Four time trials:** Route 18, Switchback, Quarter Mile, Downtown Dash. Bronze, silver, gold.
+- **Courier job:** a legal way to earn, five stops against a clock.
+- **Daily reward and codes.**
+
+## Cars
+
+Six invented brands. Each takes a broad idea from the car world (heritage muscle, tuner culture, precision, wedge exotics, EV light graphics, work trucks) and has its own light signature, so you can tell the brand at night.
+
+| Brand | Idea | Light signature |
+|---|---|---|
+| Harlan | American muscle | Full-width segmented bar |
+| Hoshi | Japanese tuner | Star-point corner lamps |
+| Kessler | German precision | Stacked twin blades |
+| Serafino | Italian exotic | Swept arrowheads |
+| Ohmic | EV tech | Dot grid |
+| Oxley | Trucks and off-road | Tall brackets with amber markers |
+
+Launch list (class): Hoshi Pocket D, Harlan Regent '18 D, Oxley Grit D, Hoshi Kitsune C, Kessler K5 C, Oxley Warden C, Harlan Vandal B, Ohmic Slab B, Hoshi Raiju B, Kessler Spektra A, Ohmic Zero A, Serafino Falce A, Serafino Eclisse S, Harlan Widowmaker S, and the Fort 18 Rhino, which only exists on the Hot List.
+
+The Regent '18 is the nod to the 2018 map. Police versions reuse five bodies with a livery, light bar and push bar.
+
+## Map: the county
+
+About 3,000 x 2,900 studs, one ring highway (Route 18, for 2018).
+
+- **Downtown:** 5 x 4 blocks. Bank, police HQ, hospital, towers, car meet plaza with a DJ stage.
+- **Old Town:** the 2018 map's lot, club and coffee shop, rebuilt.
+- **Garage Row:** 12 player garages on one street.
+- **Palm Strip:** beach road, motels, exotic showroom.
+- **Maple Heights:** suburbs, driveways with cars.
+- **Rustport:** docks, cranes, containers. Reached by a suspension bridge.
+- **Switchback:** mountain road to a lookout tower (the tower is also from 2018).
+- **Dustbowl:** desert, airstrip, Fort 18 army base (from 2018).
+
+Day and night cycle, 20 minutes. Nights are the showpiece.
+
+## Look
+
+Road signs and licence plates. Highway green for directions, amber for actions, white plates for cars and cash. Red and blue only ever mean police.
+
+## Technical contract
+
+- Client drives its own car (raycast suspension, one physics assembly). The server checks distance, speed and position before paying anything.
+- Remotes carry intent, never amounts. Every remote is type checked and rate limited.
+- NPC cars are server-side guided bodies on the road graph. Budget: 14 traffic, 8 police.
+- Saves: one key per user ID, `UpdateAsync`, session lock, no save after a failed load. Studio tests run with `DisableSaving`.
+- Nothing is sold for Robux until the owner approves names and prices.
+- Budgets: under 18k parts, streaming on, under 200 instances per car.
+- 12 players per server.
+
+## Not in the first version
+
+Guns, jail roleplay, houses, fire and EMS teams, boats, trading, mafia groups.

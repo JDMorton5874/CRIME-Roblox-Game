@@ -1,0 +1,18 @@
+--[[
+	Client: starts every part of the game on the player's device, in order.
+]]
+local Modules = script:WaitForChild("Modules")
+
+local order = { "State", "Audio", "Ui", "Sky", "CarFx", "Drive", "Gps", "Hud", "Menus", "Boost", "Guns", "Scenes", "Welcome" }
+for _, name in order do
+	local m = Modules:WaitForChild(name)
+	local ok, err = pcall(function()
+		local mod = require(m)
+		if mod.start then
+			mod.start()
+		end
+	end)
+	if not ok then
+		warn("[Client] " .. name .. " did not start:", err)
+	end
+end

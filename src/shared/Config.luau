@@ -1,0 +1,86 @@
+--[[
+	Config: every number a designer might want to change, in one place.
+]]
+local Config = {}
+
+Config.GameName = "CRIME"
+Config.MPH = 1.2 -- studs per second in one mph
+Config.MaxPlayers = 12
+
+-- ------------------------------------------------------------- money
+Config.StartCash = 2500
+Config.FirstPayout = 25000 -- the very first delivery
+Config.PrintDiscount = 0.4 -- off the price once every blueprint of a car is found
+
+Config.Classes = {
+	D = { order = 1, price = 28000, rent = 50, payout = 10000, prints = 3, drive = 2000, color = Color3.fromRGB(150, 160, 170) },
+	C = { order = 2, price = 75000, rent = 100, payout = 18000, prints = 3, drive = 2400, color = Color3.fromRGB(80, 200, 120) },
+	B = { order = 3, price = 250000, rent = 200, payout = 35000, prints = 4, drive = 3000, color = Color3.fromRGB(60, 160, 255) },
+	A = { order = 4, price = 2000000, rent = 400, payout = 70000, prints = 5, drive = 3600, color = Color3.fromRGB(190, 100, 255) },
+	S = { order = 5, price = 17000000, rent = 800, payout = 140000, prints = 5, drive = 4400, color = Color3.fromRGB(255, 176, 32) },
+}
+Config.ClassOrder = { "D", "C", "B", "A", "S" }
+
+-- ----------------------------------------------------------- hot list
+Config.HotCount = 5
+Config.HotTime = { 240, 270, 300, 330, 360 } -- seconds to deliver, by tier
+Config.HotRefresh = 420 -- an untouched hot car is swapped after this long
+Config.DropRadius = 24
+Config.DropBlockRange = 120
+Config.DropBlockMax = 15
+Config.RareChance = 0.09
+
+-- --------------------------------------------------------------- heat
+Config.MaxHeat = 5
+Config.HeatLose = { 6, 8, 9, 11, 13 } -- seconds out of sight to lose one star, by star
+Config.SightRange = 190
+Config.BustRange = 24
+Config.BustSpeed = 9 -- mph
+Config.BustTime = 4.5 -- seconds with a cop inside your circle
+Config.WatchTime = 40 -- seconds in plain sight until they have you anyway
+Config.FinePercent = 0.03
+Config.BustShare = 0.5
+Config.ResprayCost = 500
+
+-- ------------------------------------------------------------ garages
+Config.Bays = 8
+Config.StartBays = 4
+Config.BayPrices = { [5] = 40000, [6] = 120000, [7] = 400000, [8] = 1500000 }
+Config.OfflineShare = 0.5
+Config.OfflineHours = 8
+
+-- ------------------------------------------------------------ driving
+Config.TuneCost = { 0.1, 0.2, 0.35 } -- share of the car's price per stage
+Config.TuneGain = { engine = 0.05, grip = 0.06, brakes = 0.1 } -- per stage
+Config.SummonWait = 12
+Config.ExitSpeed = 22 -- mph
+
+-- ------------------------------------------------------------- combat
+Config.HostileTime = 30
+Config.NewPlayerShield = 300
+Config.SafeLevel = 5 -- police players cannot shoot, tase or catch street players up to this level
+Config.KnockoutFine = 0.02
+
+-- -------------------------------------------------------------- store
+-- An id of 0 means: not for sale yet. Prices here are only shown until Roblox reports the real one.
+Config.Passes = {
+	Vip = { id = 0, order = 1, price = 199, name = "VIP", text = "25% more cash from every job, and a gold sign on your garage" },
+	Rent = { id = 0, order = 2, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
+	Radio = { id = 0, order = 3, price = 99, name = "Car Radio", text = "Play your own song from your car" },
+}
+Config.Products = {
+	{ id = 0, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
+	{ id = 0, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
+	{ id = 0, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
+}
+Config.Badges = { Welcome = 0, FirstBoost = 0, FiveStar = 0, OnDuty = 0, ClassS = 0 }
+Config.VipBonus = 1.25
+Config.RadioPass = Config.Passes.Radio.id
+
+Config.Codes = {
+	CRIME2018 = 5000,
+	ROUTE18 = 5000,
+}
+Config.Daily = { 3000, 5000, 8000, 12000, 18000, 25000, 50000 }
+
+return Config

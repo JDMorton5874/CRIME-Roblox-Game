@@ -1,0 +1,728 @@
+--[[
+	Npc: every car without a person in it. Traffic, police cruisers and the runners that police players chase.
+	The server steers them along the road network as real physics bodies, so clients see smooth movement
+	and players can bump into them.
+]]
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local Cars = require(Shared.Cars)
+local Config = require(Shared.Config)
+local Map = require(Shared.MapData)
+local Roads = require(Shared.Roads)
+local Teams = require(Shared.Teams)
+local Util = require(Shared.Util)
+local Vehicles = require(script.Parent.Vehicles)
+
+local V3 = Vector3.new
+local UP = V3(0, 1, 0)
+local MPH = Config.MPH
+local Npc = {}
+
+local folder = workspace:FindFirstChild("Npc") or Instance.new("Folder")
+folder.Name = "Npc"
+folder.Parent = workspace
+
+local units: { any } = {}
+local byModel: { [Model]: any } = {}
+local wantCops: { [Player]: { n: number, stars: number } } = {}
+local rng = Random.new()
+Npc.units = units
+
+local TRAFFIC_MAX = 11
+local COPS_MAX = 6
+local trafficIds = { "Pocket", "Regent", "Grit", "Kitsune", "Takt", "Warden", "Parcel", "Parcel", "Regent", "Slab" }
+local copCars = { "Regent", "Regent", "Takt", "Warden", "Vandal" }
+local copSpeed = { 84, 98, 114, 132, 150 }
+local limitShare = { highway = 0.72, avenue = 0.78, street = 0.8, mountain = 0.7, desert = 0.75, runway = 0.5 }
+
+-- ------------------------------------------------------------- lanes
+
+local function plainNode(id)
+	local list = Map.EdgesAt[id]
+	return #list == 2 and list[1].kind == list[2].kind and list[1].name == list[2].name
+end
+local trim = {}
+for id, list in Map.EdgesAt do
+	local w = 0
+	for _, e in list do
+		w = math.max(w, Map.RoadTypes[e.kind].width / 2)
+	end
+	trim[id] = plainNode(id) and 0 or w + 5
+end
+local function signalAt(id)
+	local i, j = id:match("^C(%d)(%d)$")
+	return i ~= nil and (i == "3" or i == "4" or j == "3")
+end
+
+local laneCache = {}
+-- Points of one lane in driving order: { p = position, stop = signal axis on the last one }
+local function lanePoints(e: number, forward: boolean, lane: number)
+	local key = e * 100 + lane * 10 + (forward and 1 or 0)
+	if laneCache[key] then
+		return laneCache[key]
+	end
+	local edge = Roads.edges[e]
+	local d = edge.data
+	local offset = Roads.lane(d.kind, lane)
+	local out = {}
+	local n = #edge.pts
+	local ta, tb = math.min(trim[d.a], edge.length * 0.4), math.min(trim[d.b], edge.length * 0.4)
+	for i = 1, n do
+		local k = forward and i or n + 1 - i
+		if edge.at[k] >= ta and edge.at[k] <= edge.length - tb then
+			local a, b = edge.pts[math.max(k - 1, 1)], edge.pts[math.min(k + 1, n)]
+			local dir = (b - a).Unit * (forward and 1 or -1)
+			table.insert(out, { p = edge.pts[k] + dir:Cross(UP).Unit * offset })
+		end
+	end
+	local ends = forward and d.b or d.a
+	if #out > 1 and signalAt(ends) then
+		local v = out[#out].p - out[#out - 1].p
+		out[#out].stop = math.abs(v.Z) > math.abs(v.X) and "NS" or "EW"
+	end
+	laneCache[key] = out
+	return out
+end
+
+local function endNode(e, forward)
+	local d = Roads.edges[e].data
+	return forward and d.b or d.a
+end
+
+-- Adds the next road to a unit's plan
+local function extend(u)
+	local node = endNode(u.edge, u.forward)
+	local options, total = {}, 0
+	local here = Roads.edges[u.edge]
+	local n = #here.pts
+	local heading = u.forward and (here.pts[n] - here.pts[n - 1]) or (here.pts[1] - here.pts[2])
+	for _, e in Map.EdgesAt[node] do
+		if e.index ~= u.edge and (e.kind ~= "runway" or u.kind == "runner") then
+			local pts = Roads.edges[e.index].pts
+			local fwd = e.a == node
+			local dir = fwd and (pts[2] - pts[1]) or (pts[#pts - 1] - pts[#pts])
+			local c = heading.Unit:Dot(dir.Unit)
+			local w = c > 0.7 and 3 or c > -0.4 and 1 or 0.05
+			if u.flee then
+				-- run away from whoever is close
+				local far = pts[fwd and #pts or 1]
+				w *= math.clamp((far - u.flee).Magnitude / 200, 0.1, 4) ^ 2
+			end
+			total += w
+			table.insert(options, { e.index, fwd, w })
+		end
+	end
+	if #options == 0 then
+		u.forward = not u.forward
+	else
+		local r = rng:NextNumber() * total
+		for _, o in options do
+			r -= o[3]
+			if r <= 0 then
+				u.edge, u.forward = o[1], o[2]
+				break
+			end
+		end
+	end
+	local kind = Roads.edges[u.edge].data.kind
+	local lanes = Map.RoadTypes[kind].lanes
+	u.lane = math.clamp(u.lane + rng:NextInteger(-1, 1), 1, lanes)
+	for _, q in lanePoints(u.edge, u.forward, u.lane) do
+		table.insert(u.queue, q)
+	end
+end
+
+-- ------------------------------------------------------------ bodies
+
+local function build(id: string, cf: CFrame, o: any)
+	local model = ReplicatedStorage.Assets.Cars[id]:Clone()
+	local root = model.PrimaryPart :: BasePart
+	model.DriverSeat:Destroy()
+	model.PassengerSeat:Destroy()
+	Cars.paint(model, id, o.look)
+	if o.livery and model.Visual:FindFirstChild("Livery") then
+		model.Visual.Livery.Transparency = 0
+	end
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CollisionGroup = "Npc"
+		end
+	end
+	root.CanQuery = true
+	local pp = root.CustomPhysicalProperties
+	if pp then
+		-- light bodies: when you bump into one, it moves and you do not
+		root.CustomPhysicalProperties = PhysicalProperties.new(pp.Density * 0.3, pp.Friction, pp.Elasticity, pp.FrictionWeight, pp.ElasticityWeight)
+	end
+	model:SetAttribute("CarId", id)
+	model:SetAttribute("Kind", "npc")
+	model:SetAttribute("Role", o.role)
+	model:SetAttribute("Engine", Cars.get(id).engine)
+	model:SetAttribute("Top", 200)
+	model:SetAttribute("Hp", 100)
+	model:PivotTo(cf * CFrame.new(0, model:GetAttribute("RootY"), 0))
+	if o.bar then
+		Vehicles.lightBar(model, o.bar)
+	end
+	local at = root:FindFirstChild("Mass") :: Attachment
+	local mass = root.AssemblyMass
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = at
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	-- sideways force is limited so that players can shove these cars around
+	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+	lv.MaxAxesForce = V3(root.Mass * 130, root.Mass * 900, root.Mass * 130)
+	lv.VectorVelocity = Vector3.zero
+	lv.Parent = root
+	local ao = Instance.new("AlignOrientation")
+	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	ao.Attachment0 = at
+	ao.MaxTorque = root.Mass * 4000
+	ao.MaxAngularVelocity = 7
+	ao.Responsiveness = 15
+	ao.CFrame = cf.Rotation
+	ao.Parent = root
+	CollectionService:AddTag(model, "Car")
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model.Parent = folder
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	local u = {
+		model = model, root = root, lv = lv, ao = ao, rootY = model:GetAttribute("RootY"), kind = o.role, mass = root.Mass, queue = {}, speed = 0, hp = 100, lane = 1, edge = 1, forward = true,
+		born = os.clock(), stuck = 0, dir = cf.LookVector,
+	}
+	table.insert(units, u)
+	byModel[model] = u
+	return u
+end
+
+function Npc.remove(u)
+	local i = table.find(units, u)
+	if i then
+		table.remove(units, i)
+	end
+	byModel[u.model] = nil
+	u.dead = true
+	u.model:Destroy()
+end
+function Npc.unit(model: Model)
+	return byModel[model]
+end
+
+local function playerSpots(): { Vector3 }
+	local t = {}
+	for _, p in Players:GetPlayers() do
+		local pos = Vehicles.position(p)
+		if pos then
+			table.insert(t, pos)
+		end
+	end
+	return t
+end
+
+local function nearestTo(pos, list): number
+	local d = math.huge
+	for _, q in list do
+		d = math.min(d, Util.dist2(pos, q))
+	end
+	return d
+end
+
+-- A road point at roughly this distance from pos: edge index, point index
+local function roadSpot(pos: Vector3, lo: number, hi: number, away: { Vector3 }, minAway: number, toward: Vector3?)
+	for _ = 1, 14 do
+		local a = rng:NextNumber() * math.pi * 2
+		if toward and toward.Magnitude > 8 then
+			a = math.atan2(toward.Z, toward.X) + rng:NextNumber(-1.1, 1.1)
+		end
+		local r = rng:NextNumber(lo, hi)
+		local e, k = Roads.nearest(pos + V3(math.cos(a) * r, 0, math.sin(a) * r), 260)
+		if e and k then
+			local p = Roads.edges[e].pts[k]
+			local d = Util.dist2(p, pos)
+			if d > lo * 0.8 and d < hi * 1.25 and nearestTo(p, away) > minAway then
+				local clear = true
+				for _, u in units do
+					if Util.dist2(u.root.Position, p) < 34 then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					return e, k
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Puts a unit on a lane and gives it the rest of that road as its plan
+local function startOnRoad(id, e, k, forward, o)
+	local kind = Roads.edges[e].data.kind
+	local lane = rng:NextInteger(1, Map.RoadTypes[kind].lanes)
+	local list = lanePoints(e, forward, lane)
+	if #list < 3 then
+		return nil
+	end
+	local at = Roads.edges[e].pts[k]
+	local best, bd = 1, math.huge
+	for i, q in list do
+		local d = Util.dist2(q.p, at)
+		if d < bd then
+			best, bd = i, d
+		end
+	end
+	best = math.min(best, #list - 1)
+	local cf = CFrame.lookAt(list[best].p, list[best + 1].p)
+	local u = build(id, cf, o)
+	u.edge, u.forward, u.lane = e, forward, lane
+	for i = best + 1, #list do
+		table.insert(u.queue, list[i])
+	end
+	return u
+end
+
+-- ---------------------------------------------------------- steering
+
+local function ahead(u, from: Vector3, dist: number): Vector3
+	local left, last = dist, from
+	for _, q in u.queue do
+		local d = Util.dist2(q.p, last)
+		if d >= left then
+			return last:Lerp(q.p, left / math.max(d, 0.01))
+		end
+		left -= d
+		last = q.p
+	end
+	return last
+end
+
+local function follow(u, pos)
+	-- forget points that are behind us
+	local reach = 9 + u.speed * 0.1
+	while #u.queue > 1 do
+		local q = u.queue[1].p
+		local to = Util.flat(q - pos)
+		if to.Magnitude < reach or to:Dot(u.dir) < -2 and to.Magnitude < 60 then
+			table.remove(u.queue, 1)
+		else
+			break
+		end
+	end
+end
+
+local carParams = Vehicles.groundParams
+
+local function drive(u, look: Vector3, want: number, dt: number, accel: number)
+	local pos = u.root.Position
+	local to = Util.flat(look - pos)
+	if to.Magnitude > 1.5 then
+		-- steers like a car: it only turns while it rolls, and not sharply at speed
+		local goal = to.Unit
+		local angle = math.atan2(u.dir:Cross(goal).Y, u.dir:Dot(goal))
+		local most = math.min(u.speed / 15, 78 / math.max(u.speed, 1))
+		local turn = math.clamp(angle * 4.5, -most, most)
+		u.turn = Util.lerp(u.turn or 0, turn, math.min(1, dt * 8))
+		u.dir = (CFrame.fromAxisAngle(UP, u.turn * dt) * u.dir).Unit
+		-- slows down for a sharp turn and keeps rolling, otherwise it would never get round
+		if math.abs(angle) > 0.5 and want > 14 then
+			want = math.max(14, want * math.clamp(1.3 - math.abs(angle) * 0.7, 0.16, 1))
+		end
+	end
+	u.speed = Util.approach(u.speed, want, (want < u.speed and 78 or accel) * dt)
+	local here = workspace:Raycast(pos + V3(0, 6, 0), V3(0, -46, 0), carParams)
+	local nose = workspace:Raycast(pos + u.dir * 14 + V3(0, 9, 0), V3(0, -46, 0), carParams)
+	local vy, normal = -20, UP
+	if here then
+		local slope = nose and math.clamp((nose.Position.Y - here.Position.Y) / 14, -0.7, 0.7) or 0
+		vy = math.clamp((here.Position.Y + u.rootY - pos.Y) * 9, -70, 70) + slope * u.speed
+		normal = here.Normal.Y > 0.7 and here.Normal or UP
+	end
+	u.lv.VectorVelocity = u.dir * u.speed + V3(0, vy, 0)
+	local push = u.mass * (want < 6 and u.speed < 8 and 14 or 120)
+	if u.push ~= push then
+		u.push = push
+		u.lv.MaxAxesForce = V3(push, u.mass * 900, push)
+	end
+	local right = u.dir:Cross(normal)
+	if right.Magnitude > 0.1 then
+		-- leans out of corners and dips when braking
+		local pitch = math.clamp((u.speed - (u.was or u.speed)) / math.max(dt, 0.01) * 0.0009, -0.05, 0.03)
+		u.was = u.speed
+		u.lean = Util.lerp(u.lean or 0, math.clamp((u.turn or 0) * u.speed * 0.0009, -0.06, 0.06), 0.25)
+		u.ao.CFrame = CFrame.fromMatrix(Vector3.zero, right.Unit, normal) * CFrame.Angles(pitch, 0, -u.lean)
+	end
+end
+
+-- How fast the road ahead allows, given how much it bends
+local function bendSpeed(u, pos, top)
+	local a = ahead(u, pos, 20 + u.speed * 0.35)
+	local b = ahead(u, pos, 44 + u.speed * 0.8)
+	local v1, v2 = Util.flat(a - pos), Util.flat(b - a)
+	if v1.Magnitude < 1 or v2.Magnitude < 1 then
+		return top
+	end
+	local c = math.clamp(v1.Unit:Dot(v2.Unit), -1, 1)
+	local bend = math.acos(c)
+	return math.min(top, math.max(24, 330 / (1 + bend * 7)))
+end
+
+local function trafficStep(u, dt, now)
+	local pos = u.root.Position
+	follow(u, pos)
+	if #u.queue < 9 then
+		extend(u)
+	end
+	local kind = Roads.edges[u.edge].data.kind
+	local top = Map.RoadTypes[kind].limit * MPH * limitShare[kind] * (u.pace or 1)
+	local want = bendSpeed(u, pos, top)
+	-- red lights
+	local walked, last = 0, pos
+	for i, q in u.queue do
+		walked += Util.dist2(q.p, last)
+		last = q.p
+		if q.stop then
+			if walked < 14 + u.speed * u.speed / 110 and walked > 5 and Util.signal(q.stop, now) ~= "green" then
+				want = math.min(want, math.max(0, (walked - 9) * 1.4))
+				u.waiting = true
+			end
+			break
+		end
+		if i > 9 then
+			break
+		end
+	end
+	-- cars in front
+	do
+		local range = 18 + u.speed * 0.75
+		local function check(p: Vector3)
+			local rel = p - pos
+			local f = rel:Dot(u.dir)
+			if f > 1 and f < range and (rel - u.dir * f).Magnitude < 7 then
+				want = math.min(want, math.max(0, (f - 24) * 1.3))
+			end
+		end
+		-- a person's car gets much more room: where it is now, and where it will be in a moment
+		local function giveWay(m)
+			local v = Util.flat(m.PrimaryPart.AssemblyLinearVelocity)
+			for _, t in { 0, 0.5, 1 } do
+				local rel = m.PrimaryPart.Position + v * t - (pos + u.dir * u.speed * t)
+				local f = rel:Dot(u.dir)
+				if f > -4 and f < range + 14 and (rel - u.dir * f).Magnitude < 11 and math.abs(rel.Y) < 12 then
+					want = math.min(want, math.max(0, (f - 27) * 1.1))
+				end
+			end
+		end
+		for _, o in units do
+			if o ~= u then
+				check(o.root.Position)
+			end
+		end
+		for _, m in Vehicles.folder:GetChildren() do
+			if m:IsA("Model") and m.PrimaryPart then
+				if m:GetAttribute("Driver") then
+					giveWay(m)
+				else
+					check(m.PrimaryPart.Position)
+				end
+			end
+		end
+	end
+	if u.speed < 3 and not u.waiting then
+		u.stuck += dt
+		if u.stuck > 7 then
+			-- never pushes through: it turns off and somebody else drives by later
+			u.stuck = 0
+			u.gone = os.clock()
+		end
+	else
+		u.stuck = 0
+	end
+	u.waiting = false
+	drive(u, ahead(u, pos, 13 + u.speed * 0.26), want, dt, 20)
+end
+
+-- ------------------------------------------------------------ police
+
+local function clearView(a: Vector3, b: Vector3): boolean
+	return workspace:Raycast(a, b - a, carParams) == nil
+end
+Npc.clearView = clearView
+
+local function copStep(u, dt)
+	local target = u.target
+	local goal = target and target.Parent and Vehicles.position(target)
+	local pos = u.root.Position
+	if not goal then
+		drive(u, pos + u.dir * 20, 30, dt, 40)
+		return
+	end
+	local model = Vehicles.of(target)
+	local vel = model and model.PrimaryPart and Util.flat(model.PrimaryPart.AssemblyLinearVelocity) or Vector3.zero
+	local dist = Util.dist2(pos, goal)
+	local top = copSpeed[math.clamp(u.stars or 1, 1, 5)] * MPH
+	local now = os.clock()
+	if now > (u.nextLook or 0) then
+		u.nextLook = now + 0.25
+		u.sees = dist < Config.SightRange and clearView(pos + V3(0, 3, 0), goal + V3(0, 2.5, 0))
+		u.direct = u.sees and dist < 170 and math.abs(goal.Y - pos.Y) < 26
+	end
+	if u.direct then
+		local pace = vel.Magnitude
+		local slot = u.slot or 0
+		local side = pace > 20 and vel.Unit:Cross(UP) or Vector3.zero
+		local lead, want
+		if pace < Config.BustSpeed * MPH then
+			-- pull up next to it and leave some room
+			lead = goal
+			want = math.clamp((dist - ((u.slot or 0) == 0 and 20 or 42)) * 2, 0, top)
+		elseif u.stars <= 2 then
+			-- one or two stars: stay on the tail, no ramming
+			local gap = u.stars == 1 and 36 or 24
+			lead = goal + side * (slot - 1) * 9
+			want = math.clamp(pace + (dist - gap) * 1.1, 0, top)
+		else
+			-- three and up: they box you in from behind and from the sides, but nobody rams
+			lead = goal + vel * 0.25 + side * (slot - 1) * 17
+			want = math.clamp(pace + (dist - (slot == 1 and 22 or 30)) * 1.2, 0, top)
+		end
+		-- about to touch: brake, whatever the plan was
+		local closing = (u.dir * u.speed - vel):Dot(Util.flat(goal - pos).Magnitude > 0.1 and Util.flat(goal - pos).Unit or u.dir)
+		if dist < 17 + math.max(0, closing) * 0.35 then
+			want = math.min(want, math.max(0, vel:Dot(u.dir) - 8))
+		end
+		u.queue = {}
+		u.nextRoute = 0
+		drive(u, lead, want, dt, 38)
+	else
+		if now > (u.nextRoute or 0) or #u.queue == 0 then
+			u.nextRoute = now + 1.4
+			u.queue = {}
+			local pts = Roads.route(pos, goal)
+			for i, p in pts do
+				local n = pts[i + 1]
+				local off = Vector3.zero
+				if n and (n - p).Magnitude > 0.1 then
+					off = Util.flat(n - p).Unit:Cross(UP) * 6
+				end
+				table.insert(u.queue, { p = p + (off.X == off.X and off or Vector3.zero) })
+			end
+		end
+		follow(u, pos)
+		local boost = dist > 260 and 1.15 or 1
+		drive(u, ahead(u, pos, 14 + u.speed * 0.24), bendSpeed(u, pos, top * boost), dt, 36)
+	end
+	-- hopelessly far behind: come back somewhere closer
+	if dist > 720 then
+		Npc.remove(u)
+	end
+end
+
+local function runnerStep(u, dt)
+	local pos = u.root.Position
+	local near, nd = nil, math.huge
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("Team") == "Police" then
+			local q = Vehicles.position(p)
+			if q and Util.dist2(q, pos) < nd then
+				near, nd = q, Util.dist2(q, pos)
+			end
+		end
+	end
+	u.flee = nd < 260 and near or nil
+	follow(u, pos)
+	if #u.queue < 9 then
+		extend(u)
+	end
+	local top = (u.top or 100) * MPH * (0.45 + 0.55 * u.hp / 100)
+	if nd > 340 then
+		top *= 0.55 -- nobody close: cruise
+	end
+	drive(u, ahead(u, pos, 13 + u.speed * 0.24), u.hp <= 0 and 0 or bendSpeed(u, pos, top), dt, 46)
+end
+
+-- ----------------------------------------------------------- outside
+
+function Npc.cops(player: Player, n: number, stars: number)
+	if n <= 0 then
+		wantCops[player] = nil
+	else
+		wantCops[player] = { n = n, stars = stars }
+	end
+end
+
+function Npc.copsNear(pos: Vector3, range: number): (number, any?)
+	local n, first = 0, nil
+	for _, u in units do
+		if u.kind == "cop" and u.hp > 0 and Util.dist2(u.root.Position, pos) < range then
+			n += 1
+			first = first or u
+		end
+	end
+	return n, first
+end
+
+function Npc.sees(player: Player): boolean
+	for _, u in units do
+		if u.kind == "cop" and u.hp > 0 and u.sees and u.target == player then
+			return true
+		end
+	end
+	return false
+end
+
+function Npc.hurt(model: Model, amount: number): any?
+	local u = byModel[model]
+	if not u or u.hp <= 0 then
+		return nil
+	end
+	u.hp = math.max(0, u.hp - amount * (1 - (Cars.get(model:GetAttribute("CarId")).armor or 0)))
+	model:SetAttribute("Hp", u.hp)
+	if u.hp <= 0 then
+		model:SetAttribute("Wrecked", true)
+		model:SetAttribute("Siren", nil)
+		if u.kind ~= "runner" then
+			u.lv.VectorVelocity = Vector3.zero
+			u.gone = os.clock() + 9
+		end
+	end
+	return u
+end
+
+function Npc.runner(id: string, near: Vector3, top: number, look: any?)
+	local e, k = roadSpot(near, 260, 620, {}, 0)
+	if not e then
+		return nil
+	end
+	local u = startOnRoad(id, e, k, rng:NextNumber() < 0.5, { role = "runner", look = look })
+	if u then
+		u.top = top
+		u.model:SetAttribute("Lights", true)
+	end
+	return u
+end
+
+local function manage()
+	local spots = playerSpots()
+	local traffic, cops = 0, 0
+	local perTarget = {}
+	for i = #units, 1, -1 do
+		local u = units[i]
+		local d = nearestTo(u.root.Position, spots)
+		if u.gone and os.clock() > u.gone then
+			Npc.remove(u)
+		elseif u.root.Position.Y < -30 then
+			Npc.remove(u)
+		elseif u.kind == "traffic" then
+			if d > 860 then
+				Npc.remove(u)
+			else
+				traffic += 1
+			end
+		elseif u.kind == "cop" then
+			local want = u.target and wantCops[u.target]
+			if not want then
+				if not u.leaving then
+					u.leaving = os.clock()
+					u.target = nil
+					u.model:SetAttribute("Siren", nil)
+				end
+				if os.clock() - u.leaving > 12 or d > 260 then
+					Npc.remove(u)
+				end
+			else
+				u.stars = want.stars
+				perTarget[u.target] = (perTarget[u.target] or 0) + (u.hp > 0 and 1 or 0)
+				cops += 1
+			end
+		end
+	end
+	if #spots == 0 then
+		return
+	end
+	local goal = math.min(TRAFFIC_MAX, 6 + #spots * 3)
+	if traffic < goal then
+		local pos = spots[rng:NextInteger(1, #spots)]
+		local e, k = roadSpot(pos, 230, 560, spots, 190)
+		if e then
+			local id = trafficIds[rng:NextInteger(1, #trafficIds)]
+			local u = startOnRoad(id, e, k, rng:NextNumber() < 0.5, { role = "traffic", look = { paint = Cars.palette[rng:NextInteger(1, #Cars.palette)] } })
+			if u then
+				u.pace = rng:NextNumber(0.85, 1.1)
+			end
+		end
+	end
+	for player, want in wantCops do
+		local pos = player.Parent and Vehicles.position(player)
+		if not pos then
+			if not player.Parent then
+				wantCops[player] = nil
+			end
+		elseif (perTarget[player] or 0) < want.n and cops < COPS_MAX then
+			local m = Vehicles.of(player)
+			local vel = m and m.PrimaryPart and m.PrimaryPart.AssemblyLinearVelocity or Vector3.zero
+			-- most come from behind, the third one tries to get in front
+			local toward = (perTarget[player] or 0) >= 2 and vel or -vel
+			local e, k = roadSpot(pos, 210, 360, spots, 150, toward)
+			if e then
+				local id = copCars[math.clamp(want.stars + rng:NextInteger(-1, 0), 1, #copCars)]
+				if want.stars >= 5 and rng:NextNumber() < 0.5 then
+					id = "Warden"
+				end
+				local pts = Roads.edges[e].pts
+				local near = pts[math.min(k + 1, #pts)]
+				local forward = Util.dist2(near, pos) < Util.dist2(pts[k], pos)
+				local look = Teams.list.Police.look
+				local u = startOnRoad(id, e, k, forward, { role = "cop", look = { paint = look.paint, plate = "COUNTY" }, livery = true, bar = "police" })
+				if u then
+					u.target = player
+					u.stars = want.stars
+					u.slot = (perTarget[player] or 0) % 3
+					u.speed = 60
+					u.model:SetAttribute("Siren", true)
+					u.model:SetAttribute("Lights", true)
+				end
+			end
+		end
+	end
+end
+
+function Npc.start()
+	task.spawn(function()
+		while true do
+			task.wait(0.8)
+			local ok, err = pcall(manage)
+			if not ok then
+				warn("[Npc]", err)
+			end
+		end
+	end)
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 1 / 24 then
+			return
+		end
+		local step = math.min(acc, 0.15)
+		acc = 0
+		local now = workspace:GetServerTimeNow()
+		for _, u in table.clone(units) do
+			if not u.dead and u.root.Parent and not (u.gone and u.hp <= 0) then
+				local ok, err = pcall(u.kind == "cop" and copStep or u.kind == "runner" and runnerStep or trafficStep, u, step, now)
+				if not ok then
+					warn("[Npc step]", u.kind, err)
+					Npc.remove(u)
+				end
+			end
+		end
+	end)
+end
+
+return Npc

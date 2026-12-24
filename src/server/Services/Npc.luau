@@ -785,6 +785,13 @@ function Npc.sees(player: Player): boolean
 	return false
 end
 
+Npc.onWreck = nil :: ((any, number) -> ())? -- given by Burn
+
+-- one of the county's cars?
+function Npc.ours(model: Model): boolean
+	return byModel[model] ~= nil
+end
+
 function Npc.hurt(model: Model, amount: number): any?
 	local u = byModel[model]
 	if not u or u.hp <= 0 then
@@ -797,6 +804,9 @@ function Npc.hurt(model: Model, amount: number): any?
 		model:SetAttribute("Siren", nil)
 		if u.kind ~= "runner" then
 			u.gone = os.clock() + (u.kind == "traffic" and 24 or 12)
+		end
+		if Npc.onWreck then
+			Npc.onWreck(u, amount)
 		end
 	end
 	return u
@@ -959,6 +969,26 @@ local function bump(u, change: Vector3): string?
 	local size = u.root.Size
 	local reach = math.min(size.X / 2 / math.max(math.abs(into.X), 0.01), size.Z / 2 / math.max(math.abs(into.Z), 0.01))
 	return string.format("%.1f,%.1f,%.1f,%.2f,0,%.2f,%.2f,1", -into.X * reach + rng:NextNumber(-1.4, 1.4), rng:NextNumber(0, 0.8), -into.Z * reach, into.X, into.Z, depth)
+end
+
+-- thrown by an explosion
+function Npc.blast(at: Vector3, reach: number, power: number)
+	for _, u in table.clone(units) do
+		local to = u.root.Position - at
+		local k = 1 - to.Magnitude / reach
+		if k > 0 and to.Magnitude > 1 and not u.dead then
+			-- back from the player's device first, or the push gets lost
+			u.owner, u.said, u.handAt = nil, nil, os.clock() + 1.5
+			u.model:SetAttribute("Sim", nil)
+			pcall(u.root.SetNetworkOwner, u.root, nil)
+			local out = Util.flat(to)
+			local push = (out.Magnitude > 0.1 and out.Unit or V3(1, 0, 0)) * power * k
+			u.root.AssemblyLinearVelocity += push + V3(0, power * 0.3 * k, 0)
+			u.root.AssemblyAngularVelocity += V3(rng:NextNumber(-2, 2), rng:NextNumber(-3, 3), rng:NextNumber(-2, 2)) * k
+			clash(u, push, bump(u, push), nil)
+			Npc.hurt(u.model, 80 * k * k)
+		end
+	end
 end
 
 local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }

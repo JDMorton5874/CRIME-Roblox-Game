@@ -335,13 +335,25 @@ local function hoseStep()
 			end
 		end
 	end
+	-- a car that burns out on the road counts as well
+	for _, m in CollectionService:GetTagged("Car") do
+		local r = m:GetAttribute("Burn") and m.PrimaryPart
+		local to = r and r.Position - pos
+		if to and to.Magnitude < math.min(bd, 44) and look:Dot(to.Unit) > 0.4 then
+			best, bd = m, to.Magnitude
+		end
+	end
 	local char = me.Character
 	if best and char and char.PrimaryPart then
 		local to = best.PrimaryPart.Position - char.PrimaryPart.Position
 		char.PrimaryPart.CFrame = CFrame.lookAt(char.PrimaryPart.Position, char.PrimaryPart.Position + V3(to.X, 0, to.Z))
 		if os.clock() > nextShot then
 			nextShot = os.clock() + 0.15
-			Net.quick("Hose", best:GetAttribute("CallId"))
+			if best:GetAttribute("Burn") then
+				Net.quick("Douse")
+			else
+				Net.quick("Hose", best:GetAttribute("CallId"))
+			end
 		end
 	end
 end

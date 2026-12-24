@@ -1115,12 +1115,14 @@ local function step(dt: number)
 		shock = Util.flat(shock)
 	end
 	local hitBy = shock.Magnitude
-	if hitBy > 34 and c.lastVel.Magnitude > 24 and os.clock() > (c.quiet or 0) then
+	if hitBy > 15 and c.lastVel.Magnitude > 13 and os.clock() > (c.quiet or 0) then
 		local done = smash(c, cf, vel, shock)
 		if done ~= false then
 			c.quiet = os.clock() + 0.35
-			later(State.fire, "crash", hitBy)
-			Drive.shake = math.min(hitBy / 60, 1.4)
+			if hitBy > 34 then
+				later(State.fire, "crash", hitBy)
+			end
+			Drive.shake = math.max(Drive.shake, math.min(hitBy / 60, 1.4))
 			if hitBy > 55 then
 				Drive.dropCombo()
 			end

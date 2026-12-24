@@ -14,11 +14,24 @@ function Lab.server(): string
 	t.Parent = game:GetService("ServerScriptService")
 	t.Enabled = true
 	local b = T.TestBot:Clone()
-	b.Parent = game.Players:GetPlayers()[1].PlayerGui
+	-- what lies loose in PlayerGui is gone when a character goes down
+	local keep = Instance.new("ScreenGui")
+	keep.Name, keep.ResetOnSpawn = "Bot", false
+	keep.Parent = game.Players:GetPlayers()[1].PlayerGui
+	b.Parent = keep
 	b.Enabled = true
 	T.Lab:Clone().Parent = RS
 	task.wait(3)
 	return tostring(game.ServerStorage.TestCtl:Invoke("level Street 6"))
+end
+
+-- a wall across the runway to run into, at z
+function Lab.wall(z: number): string
+	local w = Instance.new("Part")
+	w.Name, w.Anchored, w.Size, w.Position = "TestWall", true, Vector3.new(60, 14, 4), Vector3.new(1440, 11, z)
+	w.Material, w.Color = Enum.Material.Concrete, Color3.fromRGB(150, 150, 146)
+	w.Parent = workspace.Map
+	return "wall at " .. z
 end
 
 -- Picks a first car, waits until the opening is over and hands out the car for the test
@@ -90,6 +103,40 @@ function Lab.client(car: string): { [string]: any }
 		local s = L.B("status")
 		L.B("stop")
 		return tostring(r) .. "\n" .. s
+	end
+	-- Drives from x, z in the direction yaw, holds the gas for secs, and says what the crash did. The test wall stands
+	-- at the end of the runway, see wall() in the server part
+	function L.ram(name: string, x: number, z: number, yaw: number, mph: number, secs: number): string
+		L.S("fix")
+		L.S(string.format("tp %d 7 %d %d", x, z, yaw))
+		task.wait(1.2)
+		local m = L.mine()
+		local hp0 = m:GetAttribute("Hp") or 100
+		local top, low, after = 0, 999, nil
+		local t0 = os.clock()
+		local c = RunService.PostSimulation:Connect(function()
+			local v = L.mph(m)
+			if v > top then
+				top, low = v, v
+			elseif v < low then
+				low = v
+			end
+			if low < top - 6 and not after then
+				after = os.clock()
+			end
+		end)
+		L.B(string.format("pad %d %.1f gas", mph, secs))
+		c:Disconnect()
+		local now = L.mph(m)
+		L.B("pad 5 0.6 brake")
+		task.wait(0.4)
+		local d = m:GetAttribute("Dents")
+		local deep = {}
+		for t in (d or ""):gmatch("[^;]+") do
+			local n = t:split(",")
+			table.insert(deep, n[7] .. ({ " car", " pole", " wall" })[tonumber(n[8]) or 1])
+		end
+		return string.format("%s: %.0f mph down to %.0f, %.0f at the end, damage %.1f, dents %s", name, top, low, now, hp0 - (m:GetAttribute("Hp") or 100), #deep == 0 and "none" or table.concat(deep, " | "))
 	end
 	-- what happens every so many seconds while fn runs
 	function L.log(every: number, line: () -> string, fn: () -> ()): string

@@ -660,22 +660,29 @@ end
 
 -- ----------------------------------------------------------- damage
 
+Vehicles.onWreck = nil :: ((Model, number) -> ())? -- given by Burn: what happens when nothing is left of a car
+Vehicles.hardHit = nil :: ((Player, number, number, Vector3) -> ())? -- given by Oof
+
 function Vehicles.hurt(model: Model, amount: number)
 	local hp = model:GetAttribute("Hp") or 100
 	if hp <= 0 then
 		return
 	end
+	-- what it took in the last three seconds
+	local w = watch[model]
+	if w then
+		w.harm = (os.clock() - (w.harmAt or -9) < 3 and w.harm or 0) + amount
+		w.harmAt = os.clock()
+	end
 	hp = math.max(0, hp - amount * (1 - (model:GetAttribute("Armor") or 0)))
 	model:SetAttribute("Hp", math.floor(hp * 10) / 10)
 	if hp <= 0 then
 		model:SetAttribute("Wrecked", true)
-		local w = watch[model]
 		if w then
 			w.wreckAt = os.clock()
 		end
-		local d = Vehicles.driver(model)
-		if d then
-			Net.send(d, "Toast", "Engine's done. Call the mechanic on your phone, or wait for it to cool down.", "warn")
+		if Vehicles.onWreck then
+			Vehicles.onWreck(model, w and w.harm or amount)
 		end
 	end
 end
@@ -736,6 +743,7 @@ function Vehicles.fix(model: Model, to: number?)
 		model:SetAttribute("Dents", nil)
 	end
 	model:SetAttribute("Wrecked", nil)
+	model:SetAttribute("Burn", nil)
 end
 
 -- ---------------------------------------------------------- watching
@@ -823,7 +831,7 @@ local function watchCars()
 		end
 	end
 	for model, w in watch do
-		if model:GetAttribute("Wrecked") and now - w.wreckAt > 30 then
+		if model:GetAttribute("Wrecked") and not model:GetAttribute("Burn") and not model:GetAttribute("Burnt") and now - w.wreckAt > 30 then
 			Vehicles.fix(model, 35)
 		end
 	end
@@ -922,7 +930,12 @@ function Vehicles.start()
 		if text ~= "" then
 			Vehicles.dent(m, text)
 		end
-		Vehicles.crashed(m, hard, tonumber(n[8]) or Impact.WALL, Impact.side(tonumber(n[6]) or 1))
+		local kind, side = tonumber(n[8]) or Impact.WALL, Impact.side(tonumber(n[6]) or 1)
+		Vehicles.crashed(m, hard, kind, side)
+		local w = watch[m]
+		if side == "front" and Vehicles.hardHit and w then
+			Vehicles.hardHit(player, hard, kind, w.vel)
+		end
 		if hard < 14 then
 			return
 		end

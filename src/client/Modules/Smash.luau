@@ -2,8 +2,8 @@
 	Smash: street furniture that gives way. Lamps, cacti, benches, bins and beach umbrellas break off when a car hits
 	them and fly away, a hydrant leaves a fountain. Everything stands again a little later. It only happens on this
 	device: the county itself never changes, so nobody can leave a mess for others.
-	Breaking something costs speed every time, and below the speed it takes the thing just stops the car. Trees and rocks
-	never break.
+	Breaking something costs speed every time. A car that is too slow for it gets stopped, and the thing tips over. Trees
+	and rocks never break.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -178,7 +178,7 @@ local function check(car: Model, own: boolean)
 			if list then
 				for _, p in list do
 					local kind = kinds[p.Name]
-					if not down[p] and vel.Magnitude > kind.need then
+					if not down[p] then
 						local at = foot(p)
 						local rel = cf:PointToObjectSpace(at + V3(0, 1.5, 0))
 						if math.abs(rel.X) < halfW + kind[2] * 0.6 and math.abs(rel.Z) < halfL + kind[2] * 0.6 + vel.Magnitude * 0.016 and math.abs(rel.Y) < 4.5 then

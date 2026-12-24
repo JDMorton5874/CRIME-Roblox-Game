@@ -40,6 +40,14 @@ local function emitter(parent, o)
 end
 
 local PALE = rgb(226, 228, 232)
+-- what comes out of a hurt engine: how much, its color, how thin it is, how big a cloud gets, how long it lasts
+local STAGES = {
+	{ 7, rgb(232, 236, 240), 0.76, 3.4, 1.1 },
+	{ 10, rgb(170, 172, 176), 0.68, 4.6, 1.5 },
+	{ 13, rgb(104, 105, 109), 0.62, 5.6, 1.9 },
+	{ 15, rgb(76, 76, 80), 0.6, 6.6, 2.3 },
+	{ 15, rgb(62, 60, 60), 0.6, 8.5, 2.9 },
+}
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
@@ -376,10 +384,21 @@ local function update(dt: number)
 			end
 		end
 		if c.damage then
+			-- first the radiator steams, then the smoke gets darker and thicker. What comes after that is in Blast
 			local hp = model:GetAttribute("Hp") or 100
-			c.damage.Enabled = hp < 45 and d < 260
-			if hp < 45 then
-				c.damage.Rate = hp <= 0 and 26 or 10
+			local burning = model:GetAttribute("Burn") ~= nil or model:GetAttribute("Burnt") == true
+			local stage = burning and 5 or hp <= 0 and 4 or hp < 18 and 3 or hp < 38 and 2 or hp < 58 and 1 or 0
+			c.damage.Enabled = stage > 0 and d < 420
+			if stage ~= c.stage then
+				c.stage = stage
+				if stage > 0 then
+					local look = STAGES[stage]
+					c.damage.Rate = look[1]
+					c.damage.Color = ColorSequence.new(look[2])
+					c.damage.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, look[3]), NumberSequenceKeypoint.new(1, 1) })
+					c.damage.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, look[4]) })
+					c.damage.Lifetime = NumberRange.new(look[5] * 0.6, look[5])
+				end
 			end
 		end
 

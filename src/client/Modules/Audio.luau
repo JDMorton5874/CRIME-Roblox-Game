@@ -30,6 +30,7 @@ Audio.ids = {
 	splash = { "rbxasset://sounds/impact_water.mp3", 0.5, 1 },
 	nitro = { "rbxasset://sounds/Launching rocket.wav", 0.4, 1.3 },
 	boom = { "rbxasset://sounds/impact_explosion_03.mp3", 0.7, 0.9 },
+	blast = { "rbxasset://sounds/impact_explosion_03.mp3", 1.6, 0.62 }, -- a car blowing up
 }
 Audio.horn = "rbxassetid://9114402619"
 Audio.siren = "rbxassetid://9112871822"

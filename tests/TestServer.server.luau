@@ -62,6 +62,7 @@ function cmd.npcs()
 	return table.concat(t, "\n")
 end
 function cmd.kill(p) p.Character:FindFirstChildOfClass("Humanoid").Health = 0 return "ok" end
+function cmd.fix(p) local m = R.Vehicles.of(p) if m then R.Vehicles.fix(m) return "fixed" end return "no car" end
 function cmd.hurt(p, n) local m = R.Vehicles.of(p) R.Vehicles.hurt(m, tonumber(n)) return tostring(m:GetAttribute("Hp")) end
 function cmd.flat(p) return tostring(R.Vehicles.flat(R.Vehicles.of(p), 14)) end
 function cmd.gun(p, id) R.Data.get(p).guns[id] = true R.Data.touch(p, "guns") R.Crews.equip(p) return "gun" end

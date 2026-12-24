@@ -30,10 +30,10 @@ Story.list = {
 		id = "cold", name = "Cold Start", from = "MARLOW", at = { -612, 0.7, 150, "Old Town Lot" }, pay = 15000, gold = 100,
 		hook = "Real work this time. Old Town, come and see me.",
 		stages = {
-			{ kind = "steal", text = "Steal the Takt from the shop car park", car = "Takt", at = { -675.5, 0.7, -378, 0 }, say = {
+			{ kind = "steal", text = "Steal the Takt from the lot", car = "Takt", at = { -675.5, 0.7, -378, 0 }, say = {
 				{ "MARLOW", "You drive like you mean it. Good." }, { "MARLOW", "There's a blue Takt at the shops. The owner is at lunch." }, { "MARLOW", "Long lunch." } } },
 			{ kind = "escape", text = "Lose the cops", heat = 2, say = { { "MARLOW", "And there goes the alarm. Told you it was a nice car." } } },
-			{ kind = "deliver", text = "Bring the Takt to Rustport in one piece", to = DOCK, time = 60, hp = 55, say = { { "MARLOW", "Clean. Take it to the Chop Dock, the buyer leaves soon." }, { "MARLOW", "And don't scratch it. I already sold it." } } },
+			{ kind = "deliver", text = "Bring the Takt to Rustport", to = DOCK, time = 60, hp = 55, say = { { "MARLOW", "Clean. Take it to the Chop Dock, the buyer leaves soon." }, { "MARLOW", "And don't scratch it. I already sold it." } } },
 		},
 	},
 	{
@@ -50,7 +50,7 @@ Story.list = {
 		id = "fifty", name = "Fifty-Five", from = "MARLOW", at = { -400, 0.6, 183, "Eighteen Plaza" }, pay = 25000, gold = 115,
 		hook = "Easy one. In and out. Meet me at the Plaza.",
 		stages = {
-			{ kind = "steal", text = "Steal the Vandal behind the hospital", car = "Vandal", at = { 80, 0.6, -354, 90 }, say = {
+			{ kind = "steal", text = "Steal the Vandal at Mercy", car = "Vandal", at = { 80, 0.6, -354, 90 }, say = {
 				{ "MARLOW", "Black Vandal, alley behind the hospital. Keys are in it." }, { "MARLOW", "Now that I say it out loud, that is a bit strange." } } },
 			{ kind = "bomb", text = "Stay above 55 mph", mph = 55, time = 55, crew = 2, crewTop = 116, say = {
 				{ "MARLOW", "Okay. Don't panic. Somebody wired that car." }, { "MARLOW", "Under fifty-five it goes off. And whoever wired it is right behind you." },
@@ -59,8 +59,8 @@ Story.list = {
 		},
 	},
 	{
-		id = "repo", name = "Repo", from = "MRS. CALLOWAY", at = { -1077, 0.6, 359, "Beach car park" }, pay = 30000, gold = 130,
-		hook = "A young man has my car. I'd like it back. The beach car park, please.",
+		id = "repo", name = "Repo", from = "MRS. CALLOWAY", at = { -1077, 0.6, 359, "Beach parking lot" }, pay = 30000, gold = 130,
+		hook = "A young man has my car. I'd like it back. The beach parking lot, please.",
 		stages = {
 			{ kind = "chase", text = "Ram him or stay on his tail", car = "Raiju", top = 118, say = {
 				{ "MRS. CALLOWAY", "He borrowed it in spring. It is no longer spring." }, { "MRS. CALLOWAY", "Dents are fine. Losing him is not." } } },
@@ -78,16 +78,16 @@ Story.list = {
 			{ kind = "steal", text = "Steal the Tangent at the tower", car = "Tangent", at = { 1282, 261.8, -1196, 40 }, say = { { "DEX", "There she is. Two hundred miles an hour, parked." } } },
 			{ kind = "points", text = "Down the back side", list = { "M6", "M7", "M8", "M9", "M10", "R11" }, time = 48, heat = 3, say = { { "DEX", "Cops! That's not in the script. Keep rolling!" }, { "DEX", "Down the back side. Brakes are for people with time." } } },
 			{ kind = "escape", text = "Lose the cops", say = { { "DEX", "Shake them. I'll cut around it." } } },
-			{ kind = "deliver", text = "Bring the Tangent to the airstrip", to = HANGAR, hp = 40, crew = 2, crewTop = 128, say = { { "DEX", "Hangar at the airstrip. Uh, who are those guys?" }, { "DEX", "Keep rolling, keep rolling! That's a wrap." } } },
+			{ kind = "deliver", text = "Tangent to the airstrip", to = HANGAR, hp = 40, crew = 2, crewTop = 128, say = { { "DEX", "Hangar at the airstrip. Uh, who are those guys?" }, { "DEX", "Keep rolling, keep rolling! That's a wrap." } } },
 		},
 	},
 	{
 		id = "pier", name = "Pier Pressure", from = "DEX", at = { -1240, 0.8, 176, "Palm Pier" }, pay = 50000, gold = 125,
 		hook = "Beach day! Bring nothing. Palm Pier.",
 		stages = {
-			{ kind = "steal", text = "Take the Falce at the end of the pier", car = "Falce", at = { -1410, 2.9, 120, 90 }, say = {
+			{ kind = "steal", text = "Take the Falce on the pier", car = "Falce", at = { -1410, 2.9, 120, 90 }, say = {
 				{ "DEX", "See the red one by the big wheel? Not ours. Yet." }, { "DEX", "The owner rides the wheel. He can see everything. Everything!" } } },
-			{ kind = "points", text = "Off the pier and through the city", list = { "C13", "C23", "C33", "C43", "C53", "C54" }, time = 42, heat = 2, crew = 2, crewTop = 126, say = {
+			{ kind = "points", text = "Off the pier, into the city", list = { "C13", "C23", "C33", "C43", "C53", "C54" }, time = 42, heat = 2, crew = 2, crewTop = 126, say = {
 				{ "DEX", "He called his friends. AND the cops. Who does that?" }, { "DEX", "They'll come at you from the sides. Brake, let them miss." } } },
 			{ kind = "jump", text = "Shake them over the river", id = "river", time = 70, say = { { "DEX", "The river! They won't follow you over the river!" } } },
 			{ kind = "escape", text = "Lose the cops", heat = 3, say = { { "DEX", "Best beach day ever." } } },

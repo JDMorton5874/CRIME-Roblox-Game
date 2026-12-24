@@ -35,7 +35,7 @@ local kinds = {
 local pay = { 16000, 10000, 6000 } -- gold, silver, bronze
 local place = { 12000, 7000, 4000 } -- on top, when at least two scored
 local lots = {
-	{ -400, 183, "Eighteen Plaza", 46 }, { -1090, 402, "Beach car park", 48 }, { 560, 330, "Redline Park", 70 }, { 1440, 1150, "Dustbowl Airstrip", 60 }, { -400, 930, "Rustport", 60 },
+	{ -400, 183, "Eighteen Plaza", 46 }, { -1090, 402, "Beach parking lot", 48 }, { 560, 330, "Redline Park", 70 }, { 1440, 1150, "Dustbowl Airstrip", 60 }, { -400, 930, "Rustport", 60 },
 	{ -1340, 280, "Palm Beach", 60 }, { 2290, 935, "Salt Lake", 80 }, { -640, -1075, "Old Orchard", 55 },
 }
 

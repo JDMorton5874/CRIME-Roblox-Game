@@ -4,7 +4,7 @@
 ]]
 return {
 	call = {
-		{ -603, 0.6, -346, 0, 1, "Shop car park" },
+		{ -603, 0.6, -346, 0, 1, "Shop parking lot" },
 		{ 110, 0.6, -360, 0, 1, "Downtown" },
 		{ -850, 0.6, -123, 0, 1, "Downtown" },
 		{ 110, 0.6, 123, 0, 1, "Downtown" },
@@ -54,7 +54,7 @@ return {
 		{ 1840, 11.4, 288, 0, 1, "Dustbowl Clinic" },
 	},
 	hot = {
-		{ -675.5, 0.7, -378, 0, 1, "Shop car park" },
+		{ -675.5, 0.7, -378, 0, 1, "Shop parking lot" },
 		{ 80, 0.6, -354, 90, 2, "Downtown alley" },
 		{ -880, 0.6, -117, 90, 2, "Downtown alley" },
 		{ -474, 0.6, -83, 0, 3, "Bank side street" },
@@ -64,7 +64,7 @@ return {
 		{ -1082, 0.9, -314, 90, 2, "Blue Heron Motel" },
 		{ -1120, 0.9, -150, 0, 2, "Fuel 18" },
 		{ -1080, 0.6, 336, 90, 4, "Behind the Atelier" },
-		{ -1077, 0.9, 386, 0, 1, "Beach car park" },
+		{ -1077, 0.9, 386, 0, 1, "Beach parking lot" },
 		{ -1330, 2.8, 132, 90, 3, "Palm Pier" },
 		{ -606, 0.8, -524, -180, 1, "Maple Heights driveway" },
 		{ -606, 0.8, -784, -180, 1, "Maple Heights driveway" },
@@ -72,7 +72,7 @@ return {
 		{ -360, 0.9, -784, -180, 1, "Maple Heights driveway" },
 		{ -122, 0.8, -524, -180, 1, "Maple Heights driveway" },
 		{ -122, 0.9, -784, -180, 1, "Maple Heights driveway" },
-		{ -799, 0.4, -566, 90, 2, "School car park" },
+		{ -799, 0.4, -566, 90, 2, "School parking lot" },
 		{ 112, 0.6, 940, 0, 3, "Rustport warehouses" },
 		{ 330, 0.5, 886, 90, 3, "Tank farm" },
 		{ -618, 0.6, 886, 0, 3, "Container yard" },

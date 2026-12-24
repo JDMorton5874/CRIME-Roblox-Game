@@ -13,6 +13,7 @@ local Map = require(Shared.MapData)
 local Net = require(Shared.Net)
 local Story = require(Shared.Story)
 local Util = require(Shared.Util)
+local Dailies = require(script.Parent.Dailies)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Heat = require(script.Parent.Heat)
@@ -63,6 +64,24 @@ local function tell(player: Player, s, fresh: boolean?)
 end
 
 -- ---------------------------------------------------------------- cars
+
+-- The parking spot, or the next free place beside it when someone else's car stands there
+local beside = { V3(0, 0, 0), V3(0, 0, 16), V3(10, 0, 0), V3(-10, 0, 0), V3(0, 0, -16), V3(10, 0, 16), V3(-10, 0, 16) }
+local function room(cf: CFrame): CFrame
+	HotList.clear(cf.Position)
+	local solid = RaycastParams.new()
+	solid.FilterDescendantsInstances = { workspace.Vehicles }
+	solid.RespectCanCollide = true
+	for _, o in beside do
+		local at = cf * CFrame.new(o)
+		local way = cf:VectorToWorldSpace(o)
+		local wall = o.Magnitude > 0 and workspace:Raycast(cf.Position + V3(0, 2.5, 0), way + way.Unit * 7, solid)
+		if not wall and not Vehicles.near(at.Position, 9) then
+			return at
+		end
+	end
+	return cf
+end
 
 -- A car that belongs to the mission. Only this player can drive it.
 local function missionCar(player: Player, s, id: string, cf: CFrame): Model
@@ -139,6 +158,7 @@ local function quiet(player: Player, s)
 		end
 		s.unit = nil
 	end
+	Npc.callOff(player)
 	player:SetAttribute("Bomb", nil)
 	player:SetAttribute("BombLow", nil)
 end
@@ -178,13 +198,14 @@ local function enter(player: Player, s, i: number)
 	s.i, s.k, s.low, s.lost = i, 1, 0, 0
 	local st = stage(s)
 	s.born = os.clock()
-	s.ends = st.kind == "points" and os.clock() + st.time or nil
+	s.ends = st.time and st.kind ~= "bomb" and os.clock() + st.time or nil
 	s.left, s.armed = st.time, false
+	s.crew = st.crew and { n = st.crew, at = os.clock() + 3 } or nil
 	-- where to start again from
 	local mine = Vehicles.of(player)
 	s.from = { pos = Vehicles.position(player) or s.m.pos, cf = mine and mine.PrimaryPart and mine.PrimaryPart.CFrame or nil, car = s.car ~= nil and mine == s.car }
 	if st.kind == "steal" and not s.car then
-		local cf = s.wreck or CFrame.new(st.at[1], st.at[2], st.at[3]) * CFrame.Angles(0, math.rad(st.at[4]), 0)
+		local cf = s.wreck or room(CFrame.new(st.at[1], st.at[2], st.at[3]) * CFrame.Angles(0, math.rad(st.at[4]), 0))
 		s.car = missionCar(player, s, st.car, cf)
 		s.carId = st.car
 	elseif st.kind == "chase" then
@@ -201,6 +222,7 @@ end
 
 local function pass(player: Player, s)
 	local data = Data.get(player)
+	Dailies.add(player, "mission")
 	local t = os.clock() - s.started
 	local at = s.car and s.car.PrimaryPart and s.car.PrimaryPart.Position or Vehicles.position(player) or s.m.pos
 	quiet(player, s)
@@ -360,6 +382,10 @@ function play.escape(player, s)
 end
 
 function play.deliver(player, s, st, dt, pos)
+	if st.hp and s.car and (s.car:GetAttribute("Hp") or 100) < st.hp then
+		fail(player, s, "The car was worth something. Was.")
+		return
+	end
 	if Util.dist2(pos, V3(st.to[1], 0, st.to[3])) < Config.DropRadius + 2 and Vehicles.speed(player) < 28 then
 		if Heat.get(player) == 0 then
 			done(player, s)
@@ -435,7 +461,7 @@ function play.chase(player, s, st, dt, pos)
 		return
 	end
 	if Util.dist2(at, pos) < 85 then
-		Npc.hurt(u.model, dt * 5) -- somebody on his bumper makes him careless
+		Npc.hurt(u.model, dt * 2.4) -- somebody on his bumper makes him careless
 	end
 	s.lost = Util.dist2(at, pos) > 620 and s.lost + dt or 0
 	if s.lost > 7 then
@@ -487,6 +513,20 @@ local function step(dt: number)
 			if s.out > 0 and (st.kind == "deliver" or st.kind == "points" or st.kind == "bomb") then
 				continue
 			end
+		end
+		-- a rival crew that wants the same car: whoever is put out of action is replaced once
+		if s.crew and os.clock() > s.crew.at then
+			if s.crew.n > 0 then
+				local n = Npc.hunters(player, s.crew.n, st.crewCar or "Grit", st.crewTop or 112)
+				s.crew.n -= n
+				s.crew.at = os.clock() + 2
+			else
+				s.crew = nil
+			end
+		end
+		if s.ends and st.kind ~= "points" and os.clock() > s.ends then
+			fail(player, s, "Out of time")
+			continue
 		end
 		local ok, err = pcall(play[st.kind], player, s, st, dt, pos)
 		if not ok then

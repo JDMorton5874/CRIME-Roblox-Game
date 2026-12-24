@@ -225,5 +225,8 @@ function cmd.want(_, kind)
 	return "none"
 end
 function cmd.story(p, n) R.Data.get(p).story.at = tonumber(n) R.Data.touch(p, "story") return "story " .. n end
+function cmd.event(p, kind) task.spawn(R.Events.run, kind) return "event " .. kind end
+function cmd.crew(p, n, id, top) return tostring(R.Npc.hunters(p, tonumber(n), id or "Grit", tonumber(top or 112))) end
+function cmd.today(p) return game:GetService("HttpService"):JSONEncode(R.Data.get(p).today) end
 function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
 print("TEST server ready")

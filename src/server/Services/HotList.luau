@@ -14,6 +14,7 @@ local Spots = require(Shared.MapSpots)
 local Teams = require(Shared.Teams)
 local Util = require(Shared.Util)
 local Data = require(script.Parent.Data)
+local Dailies = require(script.Parent.Dailies)
 local Economy = require(script.Parent.Economy)
 local Garages = require(script.Parent.Garages)
 local Heat = require(script.Parent.Heat)
@@ -73,6 +74,16 @@ local function drop(e)
 	changed = true
 end
 
+-- A mission needs this parking spot: a target car nobody has taken yet makes room
+function HotList.clear(pos: Vector3)
+	for i = #entries, 1, -1 do
+		local e = entries[i]
+		if e.state == "listed" and not e.only and not e.by and (Vector3.new(e.x, e.y, e.z) - pos).Magnitude < 14 then
+			drop(e)
+		end
+	end
+end
+
 local function chooseCar(tier: number, spotName: string): string
 	if tier == 5 and (spotName == "Inside Fort 18" or rng:NextNumber() < 0.3) then
 		return "Bulwark"
@@ -94,6 +105,9 @@ local function free(s): boolean
 		end
 	end
 	local pos = Vector3.new(s[1], s[2], s[3])
+	if Vehicles.near(pos, 12) then
+		return false
+	end
 	for _, p in Players:GetPlayers() do
 		local at = Vehicles.position(p)
 		if at and Util.dist2(at, pos) < 130 then
@@ -332,6 +346,7 @@ local function deliver(e)
 		end
 	end
 	player:SetAttribute("Moving", nil)
+	Dailies.add(player, "boost")
 	for _, fn in deliverHooks do
 		task.spawn(fn, player, e)
 	end

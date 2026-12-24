@@ -46,11 +46,12 @@ local function fresh()
 		finishes = { Gloss = true, Metallic = true, Satin = true, Matte = true },
 		xp = { Street = 0, Police = 0, Rescue = 0, Tow = 0 },
 		guns = {},
-		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0 },
+		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0, wins = 0 },
 		medals = {},
 		jumps = {}, -- [stunt jump id] = best distance
 		story = { at = 0, medals = {}, times = {} }, -- at is the number of the last mission that was passed
 		daily = { day = 0, streak = 0 },
+		today = { day = 0, n = {}, got = 0 }, -- the three goals of the day
 		codes = {},
 		receipts = {}, -- newest purchase ids, so nothing is ever handed out twice
 		badges = {},

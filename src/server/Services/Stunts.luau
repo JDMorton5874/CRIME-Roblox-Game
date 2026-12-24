@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage.Shared
 local Jumps = require(Shared.StuntJumps)
 local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
+local Dailies = require(script.Parent.Dailies)
 local Economy = require(script.Parent.Economy)
 local Vehicles = require(script.Parent.Vehicles)
 
@@ -49,7 +50,13 @@ local function landed(player: Player, id: string)
 		return
 	end
 	local far = -at.Z
-	if far < Jumps.least or far > 420 or math.abs(at.X) > far * 0.7 + 30 or model.PrimaryPart.CFrame.UpVector.Y < 0.4 then
+	if far < (j.hidden and 30 or Jumps.least) or far > 420 or math.abs(at.X) > far * 0.7 + 30 or model.PrimaryPart.CFrame.UpVector.Y < 0.4 then
+		return
+	end
+	if j.hidden then
+		for _, fn in hooks do
+			task.spawn(fn, player, id)
+		end
 		return
 	end
 	local first = not data.jumps[id]
@@ -70,6 +77,7 @@ local function landed(player: Player, id: string)
 		Net.all("News", player.DisplayName .. " landed every stunt jump in the county", player.UserId)
 	end
 	Net.send(player, "Stunt", { id = id, far = math.floor(far), first = first, n = n, all = all })
+	Dailies.add(player, "jump")
 	for _, fn in hooks do
 		task.spawn(fn, player, id)
 	end

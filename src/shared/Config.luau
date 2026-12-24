@@ -59,7 +59,7 @@ Config.ExitSpeed = 22 -- mph
 Config.Feel = {
 	Grip = 0.92, -- static friction: what the tyres hold before they let go
 	Skid = 0.74, -- kinetic friction: what is left of it once they slide
-	Pull = 1.06, -- engine
+	Pull = 1.22, -- engine
 	Brakes = 1.06,
 	Lean = 1.25, -- how far the body rolls away from a corner
 	Dive = 1.3, -- how far it squats and dives
@@ -106,6 +106,8 @@ Config.Codes = {
 	CRIME2018 = 5000,
 	ROUTE18 = 5000,
 }
+Config.EventFirst = 100 -- seconds after a server opens
+Config.EventGap = { 150, 230 } -- quiet time between two county events
 Config.Daily = { 3000, 5000, 8000, 12000, 18000, 25000, 50000 }
 
 return Config

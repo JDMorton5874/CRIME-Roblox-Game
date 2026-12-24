@@ -17,6 +17,7 @@ local Races = require(Shared.Races)
 local Spots = require(Shared.MapSpots)
 local Story = require(Shared.Story)
 local Teams = require(Shared.Teams)
+local Goals = require(Shared.Goals)
 local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
 local Gps = require(script.Parent.Gps)
@@ -217,7 +218,7 @@ local function apps(): { any }
 	local list
 	if team == "Street" then
 		list = {
-			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F3AC, "Missions", "story" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
+			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F3AC, "Missions", "story" }, { 0x1F4C5, "Today", "today" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
 		}
 	else
 		list = {
@@ -293,6 +294,24 @@ pages.story = {
 				rowButton(s, utf8.char(0x1F512), i .. ". ???", "Finish the one before", nil, nil, i)
 			end
 		end
+	end,
+}
+
+-- three goals, new ones every day
+pages.today = {
+	title = "TODAY",
+	draw = function(f)
+		local s = Ui.scroll(f)
+		Ui.list(8).Parent = s
+		local t = State.data.today or { day = 0, n = {}, got = 0 }
+		local day = Goals.today()
+		for i, g in Goals.of(day) do
+			local n = t.day == day and t.n[g.id] or 0
+			local done = n >= g.n
+			rowButton(s, utf8.char(done and 0x2705 or g.icon), g.text, done and "Done. +" .. Util.short(Goals.pay) or Util.commas(n) .. " of " .. Util.commas(g.n) .. "   +" .. Util.short(Goals.pay), nil, nil, i)
+		end
+		local left = (day + 1) * 86400 - os.time()
+		empty(s, "All three: +" .. Util.short(Goals.allPay) .. " on top.\nNew goals in " .. left // 3600 .. "h " .. left % 3600 // 60 .. "m.")
 	end,
 }
 

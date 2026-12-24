@@ -539,6 +539,17 @@ function Vehicles.eject(player: Player)
 	end
 end
 
+-- Is a car standing within `gap` studs of this place?
+function Vehicles.near(pos: Vector3, gap: number): boolean
+	for _, c in workspace.Vehicles:GetChildren() do
+		local p = c:GetPivot().Position
+		if (p - pos).Magnitude < gap then
+			return true
+		end
+	end
+	return false
+end
+
 function Vehicles.remove(model: Model?)
 	if not model then
 		return

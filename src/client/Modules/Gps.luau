@@ -27,6 +27,7 @@ local C = Ui.color
 local Gps = {}
 
 Gps.race = nil :: any -- { race, i } while a time trial is running
+Gps.event = nil :: any -- the county event, when it happens at places
 Gps.crate = nil :: any -- { pos, lands }
 Gps.route = {} :: { Vector3 }
 Gps.left = 0 -- distance along the road to the goal
@@ -72,6 +73,9 @@ end
 
 -- What the player should do now: { title, detail, pos, color, ends, pay }
 function Gps.goal(): any
+	if State.opening then
+		return State.opening
+	end
 	if Gps.race then
 		local r = Gps.race
 		return { title = r.race.name, detail = "Checkpoint " .. r.i .. " of " .. #r.race.points, pos = r.race.points[r.i], color = C.amber, race = true }
@@ -120,6 +124,20 @@ function Gps.goal(): any
 			return { title = "Buy your second car", detail = "The Kitsune is waiting at County Auto Mall.", pos = V3(-157, 0, 350), color = C.amber }
 		end
 		return { title = "Earn " .. Util.short(cost - (d.cash or 0)) .. " more", detail = "Boost anything on the Hot List for the Kitsune." }
+	end
+	-- nothing else to do: the next ring of the event
+	local e = Gps.event
+	if e and pos then
+		local best, bd = nil, math.huge
+		for _, q in e.points do
+			local far = Util.dist2(q, pos)
+			if far < bd then
+				best, bd = q, far
+			end
+		end
+		if best then
+			return { title = e.name, detail = e.text, pos = best, color = rgb(255, 92, 150) }
+		end
 	end
 	return nil
 end
@@ -178,6 +196,11 @@ function Gps.blips(): { any }
 	if next_ then
 		add(next_.pos, "M", rgb(196, 140, 20), "Mission: " .. next_.name, true, 24)
 	end
+	if Gps.event then
+		for _, q in Gps.event.points do
+			add(q, "", rgb(255, 92, 150), Gps.event.name, true, 18, Gps.event.radius)
+		end
+	end
 	if Gps.crate then
 		add(Gps.crate.pos, emoji(0x1F4E6), rgb(150, 96, 40), "Crate drop", true, 24)
 	end
@@ -203,6 +226,14 @@ function Gps.blips(): { any }
 		for _, m in npc and npc:GetChildren() or {} do
 			if m:GetAttribute("Role") == "cop" and m.PrimaryPart and not m:GetAttribute("Wrecked") then
 				add(m.PrimaryPart.Position, "", blink and C.blue or C.red, "Cruiser", true, 13)
+			end
+		end
+	end
+	if me:GetAttribute("Mission") then
+		local npc = workspace:FindFirstChild("Npc")
+		for _, m in npc and npc:GetChildren() or {} do
+			if m:GetAttribute("Role") == "hunter" and m.PrimaryPart and not m:GetAttribute("Wrecked") then
+				add(m.PrimaryPart.Position, "", rgb(20, 20, 24), "Rival crew", true, 14)
 			end
 		end
 	end

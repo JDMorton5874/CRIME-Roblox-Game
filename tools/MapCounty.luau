@@ -689,7 +689,7 @@ function County.dryCreek()
 				local cf = CFrame.new(x - 54 + (k - 1) * 34, y, z + (s == 1 and -26 or 26)) * face
 				Props.put(f, "WestFront", cf, 1, { Color = tints[(k + s) % 4 + 1], CanCollide = true })
 				B.part(f, cf * CFrame.new(0, 6.5, 11), V3(23, 13, 20), rgb(122, 92, 66), Mat.WoodPlanks)
-				B.part(f, cf * CFrame.new(0, 13.4, 11) * CFrame.Angles(rad(-5), 0, 0), V3(24, 0.6, 22), rgb(92, 70, 54), Mat.WoodPlanks)
+				B.part(f, cf * CFrame.new(0, 13.3, 11), V3(24, 0.6, 22), rgb(92, 70, 54), Mat.WoodPlanks)
 				B.sign(f, cf * CFrame.new(0, 14.4, -0.7), 18, 3.6, name, { color = rgb(255, 226, 170), clear = true, glow = 1.2, far = 500 })
 			end
 		end
@@ -956,6 +956,7 @@ function County.solid()
 	}
 	local seen = { RockA = true, RockRed = true, Bones = true, Tank = true, ContainerRed = true, ContainerBlue = true, ContainerTeal = true, ContainerSand = true, Dumpster = true, Wrecks = true }
 	local trunks, rocks, gone = 0, 0, 0
+	local bare = {}
 	for _, p in workspace.Map:GetDescendants() do
 		if p:IsA("MeshPart") then
 			if wide[p.Name] and p.Anchored then
@@ -963,6 +964,7 @@ function County.solid()
 				local w = wide[p.Name] * s
 				local cf = p.CFrame * CFrame.new(-(p:GetAttribute("Offset") * s)) * CFrame.new(0, 5 * s, 0)
 				if blocks((cf * CFrame.new(0, -5 * s, 0)).Position) then
+					table.insert(bare, cf.Position)
 					p:Destroy() -- it stood on a road or in a driveway
 					gone += 1
 				else
@@ -973,6 +975,17 @@ function County.solid()
 				p.CollisionFidelity = (Enum.CollisionFidelity :: any)[shaped[p.Name]]
 				p.CanCollide, p.CanQuery = true, seen[p.Name] == true
 				rocks += 1
+			end
+		end
+	end
+	-- and the earth around such a tree goes with it
+	for _, d in workspace.Map:GetDescendants() do
+		if d:IsA("BasePart") and d.Material == Mat.Ground and (d.Size - V3(5, 0.12, 5)).Magnitude < 0.05 then
+			for _, at in bare do
+				if math.abs(at.X - d.Position.X) < 5 and math.abs(at.Z - d.Position.Z) < 5 then
+					d:Destroy()
+					break
+				end
 			end
 		end
 	end

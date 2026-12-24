@@ -1228,6 +1228,14 @@ function Drive.calm(seconds: number)
 	end
 end
 
+-- a strong push for a while, and a full tank
+function Drive.shove(seconds: number)
+	if car then
+		car.leap = os.clock() + seconds
+		Drive.nitro = 100
+	end
+end
+
 function Drive.exit()
 	Net.send("Exit")
 end

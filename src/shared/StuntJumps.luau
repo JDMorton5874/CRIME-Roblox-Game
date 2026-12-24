@@ -25,6 +25,11 @@ Jumps.list = {
 	{ id = "water", name = "Long Water", x = 952, y = 2.3, z = 1034, yaw = 230 },
 }
 
+-- the ramp of the very first minute. It stands across Route 18 for one new driver only and is on no list
+Jumps.getaway = { id = "getaway", name = "The Getaway", x = -1211, y = 0.1, z = -440, yaw = 180, width = 40, hidden = true }
+Jumps.getaway.base = CFrame.new(Jumps.getaway.x, Jumps.getaway.y, Jumps.getaway.z) * CFrame.Angles(0, rad(Jumps.getaway.yaw), 0)
+Jumps.getaway.lip = Jumps.getaway.base * CFrame.new(0, Jumps.height, -Jumps.length)
+
 for _, j in Jumps.list do
 	Jumps[j.id] = j
 	j.base = CFrame.new(j.x, j.y, j.z) * CFrame.Angles(0, rad(j.yaw), 0)

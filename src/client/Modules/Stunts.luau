@@ -115,7 +115,7 @@ local function step()
 			Drive.slow = nil
 		end
 		if now.down and os.clock() - now.down > 0.35 then
-			now.short = now.far <= Jumps.least
+			now.short = now.far <= (now.j.hidden and 30 or Jumps.least)
 			finish(not now.short and root.CFrame.UpVector.Y > 0.5)
 		elseif t > 11 then
 			finish(false)
@@ -125,9 +125,10 @@ local function step()
 	if Drive.air < 0.02 or car:FindFirstChild("Towed") then
 		return
 	end
-	for _, j in Jumps.list do
+	for i = State.opening and 0 or 1, #Jumps.list do
+		local j = i == 0 and Jumps.getaway or Jumps.list[i]
 		local p = j.lip:PointToObjectSpace(root.Position)
-		if math.abs(p.X) < 17 and p.Z < 14 and p.Z > -26 and math.abs(p.Y) < 16 and root.AssemblyLinearVelocity:Dot(j.lip.LookVector) > 62 * Config.MPH then
+		if math.abs(p.X) < (j.width or Jumps.width) / 2 + 4 and p.Z < 14 and p.Z > -26 and math.abs(p.Y) < 16 and root.AssemblyLinearVelocity:Dot(j.lip.LookVector) > (j.hidden and 40 or 62) * Config.MPH then
 			begin(j, root)
 			return
 		end

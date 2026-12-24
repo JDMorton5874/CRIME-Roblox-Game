@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Spots = require(Shared.MapSpots)
 local Util = require(Shared.Util)
+local Dailies = require(script.Parent.Dailies)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Npc = require(script.Parent.Npc)
@@ -43,9 +44,10 @@ local function apply(player: Player, stars: number)
 		s = { unseen = 0, bust = 0, spray = 0 }
 		state[player] = s
 	end
+	s.top = math.max(s.top or 0, stars)
 	player:SetAttribute("Heat", stars > 0 and stars or nil)
 	if stars == 0 then
-		s.unseen, s.bust = 0, 0
+		s.unseen, s.bust, s.top = 0, 0, 0
 		for _, k in { "Seen", "Hiding", "Bust", "Close" } do
 			player:SetAttribute(k, nil)
 		end
@@ -243,8 +245,12 @@ local function step(dt: number)
 				player:SetAttribute("Hiding", math.floor(s.unseen / need * 20) / 20)
 				if s.unseen >= need then
 					s.unseen = 0
+					local top = s.top or 0
 					apply(player, stars - 1)
 					if stars == 1 then
+						if top >= 3 then
+							Dailies.add(player, "heat")
+						end
 						Net.send(player, "HeatLost")
 						Economy.xp(player, "Street", 40)
 					end

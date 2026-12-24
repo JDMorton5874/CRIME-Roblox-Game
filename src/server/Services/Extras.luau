@@ -21,10 +21,18 @@ local Economy = require(script.Parent.Economy)
 local Garages = require(script.Parent.Garages)
 local Heat = require(script.Parent.Heat)
 local HotList = require(script.Parent.HotList)
+local Dailies = require(script.Parent.Dailies)
+local Opening = require(script.Parent.Opening)
 local Vehicles = require(script.Parent.Vehicles)
 
 local V3 = Vector3.new
 local Extras = {}
+local styleHooks = {}
+
+-- fn(player, points) whenever a combo is banked
+function Extras.onStyle(fn)
+	table.insert(styleHooks, fn)
+end
 local rng = Random.new()
 
 -- ------------------------------------------------ first five minutes
@@ -42,6 +50,9 @@ end
 local function tutorialLoop()
 	for _, player in Players:GetPlayers() do
 		local data = Data.get(player)
+		if data and data.tut == 0 and next(data.cars) ~= nil and not Opening.running(player) then
+			tutorial(player, 1) -- left in the middle of the getaway
+		end
 		if data and data.tut > 0 and data.tut < 5 and player:GetAttribute("Team") == "Street" then
 			if data.tut <= 2 and data.stats.boosted > 0 then
 				tutorial(player, 3)
@@ -150,6 +161,9 @@ local function raceFinish(player: Player, r: any, t: number)
 	end
 	if player:GetAttribute("Team") == "Street" then
 		Economy.xp(player, "Street", medal and 90 - medal * 15 or 20)
+	end
+	if medal then
+		Dailies.add(player, "race")
 	end
 	Net.send(player, "RaceDone", { id = r.race.id, time = t, medal = medal, record = record, pay = pay })
 end
@@ -415,6 +429,11 @@ function Extras.start()
 		end
 		lastStyle[player] = now
 		Economy.give(player, math.min(score * 0.4, gap * 55), "Style")
+		local fair = math.min(score, gap * 900)
+		Dailies.add(player, "style", math.floor(fair))
+		for _, fn in styleHooks do
+			task.spawn(fn, player, math.floor(fair))
+		end
 	end)
 	Data.onLoaded(function(player)
 		if crateNow then

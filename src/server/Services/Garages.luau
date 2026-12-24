@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
+local Opening = require(script.Parent.Opening)
 local Vehicles = require(script.Parent.Vehicles)
 
 local Garages = {}
@@ -427,14 +428,22 @@ function Garages.start()
 		if not data or next(data.cars) or not table.find(Cars.starters, id) then
 			return false
 		end
+		Opening.expect(player)
 		local uid = Garages.addCar(player, id)
-		data.tut = 1
-		Data.touch(player, "tut")
-		local n = slot[player]
-		local model = Vehicles.summon(player, uid, n and Garages.front(n))
+		-- straight into the getaway, no walking and no reading
+		local at = Opening.place()
+		pcall(function()
+			player:RequestStreamAroundAsync(at.Position, 4)
+		end)
+		local model = Vehicles.summon(player, uid, at)
 		if model then
 			task.wait(0.2)
 			Vehicles.sit(player, model, "DriverSeat")
+			Opening.begin(player)
+		else
+			Opening.cancel(player)
+			data.tut = 1
+			Data.touch(player, "tut")
 		end
 		return true
 	end)

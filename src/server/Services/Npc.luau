@@ -37,7 +37,7 @@ local TRAFFIC_MAX = 11
 local COPS_MAX = 6
 local trafficIds = { "Pocket", "Regent", "Grit", "Kitsune", "Takt", "Warden", "Parcel", "Parcel", "Regent", "Slab" }
 local copCars = { "Regent", "Regent", "Takt", "Warden", "Vandal" }
-local copSpeed = { 84, 98, 114, 132, 150 }
+local copSpeed = { 88, 104, 122, 140, 158 }
 local limitShare = { highway = 0.72, avenue = 0.78, street = 0.8, mountain = 0.7, desert = 0.75, runway = 0.5 }
 
 -- ------------------------------------------------------------- lanes
@@ -647,6 +647,99 @@ function Npc.cops(player: Player, n: number, stars: number)
 	end
 end
 
+-- Cruisers right on the bumper, for the first minute of the game
+function Npc.tail(player: Player, n: number)
+	local m = Vehicles.of(player)
+	local root = m and m.PrimaryPart
+	if not root then
+		return
+	end
+	local flat = CFrame.lookAt(root.Position, root.Position + Util.flat(root.CFrame.LookVector))
+	for i = 1, n do
+		local at = flat * CFrame.new(i % 2 == 0 and 9 or -7, 0, 44 + i * 20)
+		local hit = workspace:Raycast(at.Position + V3(0, 14, 0), V3(0, -40, 0), carParams)
+		if hit then
+			local look = Teams.list.Police.look
+			local u = build(copCars[2], at.Rotation + hit.Position, { role = "cop", look = { paint = look.paint, plate = "COUNTY" }, livery = true, bar = "police" })
+			u.target, u.stars, u.slot, u.speed = player, 2, i - 1, 90
+			u.model:SetAttribute("Siren", true)
+			u.model:SetAttribute("Lights", true)
+		end
+	end
+end
+
+-- A rival crew. They do not arrest anybody, they want the car you are in, so they ram.
+local function hunterStep(u, dt)
+	local pos = u.root.Position
+	if not u.target then
+		drive(u, pos + u.dir * 20, 40, dt, 30) -- called off: rolls away
+		return
+	end
+	local goal = u.target.Parent and Vehicles.position(u.target)
+	local dist = goal and Util.dist2(pos, goal) or math.huge
+	if not goal or dist > 760 then
+		Npc.remove(u)
+		return
+	end
+	if u.hp <= 0 then
+		u.lv.VectorVelocity = Vector3.zero
+		return
+	end
+	local model = Vehicles.of(u.target)
+	local vel = model and model.PrimaryPart and Util.flat(model.PrimaryPart.AssemblyLinearVelocity) or Vector3.zero
+	local now = os.clock()
+	local direct = dist < 190 and math.abs(goal.Y - pos.Y) < 26 and clearView(pos + V3(0, 3, 0), goal + V3(0, 2.5, 0))
+	if direct then
+		-- swings out, then comes in from the side: one after the other, never all at once
+		local beat = (now * 0.42 + u.slot * 0.5) % 1
+		local side = vel.Magnitude > 20 and vel.Unit:Cross(UP) or Vector3.zero
+		local attack = beat > 0.55
+		local lead = goal + vel * math.clamp(dist / 220, 0.1, 0.5) + side * (attack and 0 or (u.slot % 2 == 0 and 19 or -19))
+		local want = math.clamp(vel.Magnitude + (attack and 30 or (dist - 26) * 1.1), 26, u.top * MPH)
+		u.queue = {}
+		u.nextRoute = 0
+		drive(u, lead, want, dt, 52)
+	else
+		if now > (u.nextRoute or 0) or #u.queue == 0 then
+			u.nextRoute = now + 1.4
+			u.queue = {}
+			for _, p in Roads.route(pos, goal) do
+				table.insert(u.queue, { p = p })
+			end
+		end
+		follow(u, pos)
+		drive(u, ahead(u, pos, 14 + u.speed * 0.24), bendSpeed(u, pos, u.top * MPH * 1.12), dt, 46)
+	end
+end
+
+function Npc.hunters(player: Player, n: number, id: string, top: number): number
+	local pos = Vehicles.position(player)
+	local made = 0
+	for i = 1, n do
+		local e, k = roadSpot(pos or Vector3.zero, 170, 330, playerSpots(), 130)
+		if pos and e then
+			local pts = Roads.edges[e].pts
+			local near = pts[math.min(k + 1, #pts)]
+			local u = startOnRoad(id, e, k, Util.dist2(near, pos) < Util.dist2(pts[k], pos), { role = "hunter", look = { paint = Color3.fromRGB(20, 20, 24), finish = "Matte", plate = "NO LOVE" } })
+			if u then
+				u.target, u.slot, u.top, u.speed, u.hp = player, i - 1, top, 50, 90
+				u.model:SetAttribute("Lights", true)
+				made += 1
+			end
+		end
+	end
+	return made
+end
+function Npc.callOff(player: Player)
+	for i = #units, 1, -1 do
+		local u = units[i]
+		if u.kind == "hunter" and u.target == player then
+			u.gone = u.gone or os.clock() + 5
+			u.target = nil
+		end
+	end
+end
+
 function Npc.copsNear(pos: Vector3, range: number): (number, any?)
 	local n, first = 0, nil
 	for _, u in units do
@@ -783,6 +876,8 @@ local function manage()
 	end
 end
 
+local steps = { cop = copStep, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
+
 function Npc.start()
 	Net.on("Knock", { "Instance", "Vector3", "number", "string?" }, 5, function(player, model, push, spin, dent)
 		local u = byModel[model]
@@ -795,6 +890,10 @@ function Npc.start()
 			return
 		end
 		Npc.knock(model, Util.flat(push), spin)
+		if u.kind == "hunter" then
+			Npc.hurt(model, push.Magnitude * 0.5)
+			Net.send(player, "HitMark", "car")
+		end
 		if dent then
 			Vehicles.dent(model, dent)
 		end
@@ -819,7 +918,7 @@ function Npc.start()
 		local now = workspace:GetServerTimeNow()
 		for _, u in table.clone(units) do
 			if not u.dead and u.root.Parent and not (u.gone and u.hp <= 0) then
-				local ok, err = pcall(u.kind == "cop" and copStep or u.kind == "runner" and runnerStep or trafficStep, u, step, now)
+				local ok, err = pcall(steps[u.kind] or trafficStep, u, step, now)
 				if not ok then
 					warn("[Npc step]", u.kind, err)
 					Npc.remove(u)

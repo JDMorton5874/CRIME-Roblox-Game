@@ -13,6 +13,7 @@ local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
 local Hud = require(script.Parent.Hud)
+local Missions = require(script.Parent.Missions)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -142,8 +143,8 @@ end
 local queue, busy = {}, false
 local tipGui: ScreenGui? = nil
 
--- A road sign with one sentence. keys are drawn as amber key caps in front of it.
-local function tip(text: string, keys: { string }?, time: number?)
+-- A road sign with one sentence, or with pairs like { "SPACE", "drift" }: every key stands right in front of what it does.
+local function tip(text: string, keys: { any }?, time: number?)
 	table.insert(queue, { text, keys or {}, time or 7 })
 	if busy then
 		return
@@ -152,15 +153,17 @@ local function tip(text: string, keys: { string }?, time: number?)
 	task.spawn(function()
 		tipGui = tipGui or Ui.screen("Tips", 7)
 		while #queue > 0 do
-			while me:GetAttribute("Mission") do
+			while me:GetAttribute("Mission") or State.opening or Missions.busy() do
 				task.wait(1) -- somebody else is talking
 			end
 			local q = table.remove(queue, 1)
 			local touch = Ui.isTouch()
 			local f = new("Frame", { BackgroundColor3 = C.sign, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(0.5, 1), Position = touch and UDim2.new(0.5, 0, 0.62, 0) or UDim2.new(0.5, 0, 1, -98), Parent = tipGui }, { Ui.corner(12), Ui.stroke(rgb(255, 255, 255), 2, 0.1), Ui.pad(16, 0), Ui.list(10, true, { VerticalAlignment = Enum.VerticalAlignment.Center }) })
-			for i, k in q[2] do
-				local cap = Ui.label(k, 18, mid({ FontFace = Ui.head, TextColor3 = C.ink, BackgroundColor3 = C.amber, Size = UDim2.fromOffset(math.max(34, 14 + #k * 12), 34), LayoutOrder = i, Parent = f }))
+			for i, pair in q[2] do
+				local k = pair[1]
+				local cap = Ui.label(k, 18, mid({ FontFace = Ui.head, TextColor3 = C.ink, BackgroundColor3 = C.amber, Size = UDim2.fromOffset(math.max(34, 14 + #k * 12), 34), LayoutOrder = i * 2, Parent = f }))
 				Ui.corner(7).Parent = cap
+				Ui.label(pair[2], 21, { FontFace = Ui.bodyBold, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i * 2 + 1, Parent = f })
 			end
 			Ui.label(q[1], 21, { FontFace = Ui.bodyBold, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 20, Parent = f })
 			local s = new("UIScale", { Scale = 0.6, Parent = f })
@@ -190,7 +193,7 @@ local function onStep(step: number)
 		if touch then
 			once("drift", "Hold DRIFT in a corner, tap N2O on a straight", nil, 7)
 		else
-			once("drift", "Drift in corners, nitro on straights", { "SPACE", "SHIFT" }, 7)
+			once("drift", "", { { "SPACE", "drift, above 40 mph" }, { "SHIFT", "nitro" } }, 7)
 		end
 	elseif step == 2 then
 		once("cops", "Cops! Get out of their sight and the stars go away", nil, 7)
@@ -198,9 +201,9 @@ local function onStep(step: number)
 	elseif step == 3 then
 		once("garage", "You have your own garage. Cars on show earn rent every minute.", nil, 7)
 	elseif step == 4 then
-		once("list", touch and "The Hot List on your phone has more cars. Every one is a payday." or "The Hot List has more cars to boost", not touch and { "T" } or nil, 7)
+		once("list", touch and "The Hot List on your phone has more cars. Every one is a payday." or "", not touch and { { "T", "the Hot List: more cars, every one a payday" } } or nil, 7)
 	elseif step == 5 then
-		once("teams", touch and "Teams on your phone: be a cop, a medic, a firefighter or a tow driver" or "Be a cop, medic, firefighter or tow driver any time", not touch and { "K" } or nil, 8)
+		once("teams", touch and "Teams on your phone: be a cop, a medic, a firefighter or a tow driver" or "", not touch and { { "K", "be a cop, medic, firefighter or tow driver any time" } } or nil, 8)
 	end
 end
 
@@ -238,10 +241,7 @@ function Welcome.start()
 	end)
 	State.on("driving", function(model)
 		if model and State.team() ~= "Street" and model:GetAttribute("Bar") and not Ui.isTouch() then
-			once("siren", "Siren on, siren off", { "J" }, 5)
-		end
-		if model and State.data.tut and State.data.tut >= 1 and not Ui.isTouch() then
-			once("out", "Get in and out, headlights, horn", { "F", "L", "H" }, 6)
+			once("siren", "", { { "J", "siren on and off" } }, 5)
 		end
 	end)
 	-- a save that takes too long should not leave anybody looking at a black screen

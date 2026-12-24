@@ -135,6 +135,18 @@ end
 local function hush()
 	table.clear(said)
 end
+-- somebody is talking, or about to
+function Missions.busy(): boolean
+	return talking or #said > 0
+end
+-- for others who want somebody to talk: { { who, text }, ... }
+function Missions.say(list: { { string } }, after: number?)
+	hush()
+	for _, q in list do
+		table.insert(said, q)
+	end
+	task.delay(after or 0.4, talk)
+end
 
 -- -------------------------------------------------------- big pictures
 

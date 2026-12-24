@@ -30,7 +30,7 @@ local FAR = 500 -- studs from which it is worth showing
 -- bodies come with are made for standing up, with their ankles somebody lying down looks like a table
 local bends = {
 	Neck = { 45, -50, 50 }, Waist = { 28, -45, 35 }, Shoulder = { 110, -85, 85 }, Elbow = { 18, -2, 132 }, Wrist = { 45, -40, 40 },
-	Hip = { 48, -28, 98 }, Knee = { 7, -134, 2 }, Ankle = { 42, -45, 45 },
+	Hip = { 45, -28, 80 }, Knee = { 7, -120, 2 }, Ankle = { 42, -50, 45 },
 }
 -- somebody flying through a windshield: arms in front of the head, legs trailing
 local dive = { Shoulder = 150, Elbow = 35, Hip = 18, Knee = -32, Waist = -8, Neck = 12, Ankle = -20 }
@@ -50,11 +50,18 @@ ground.RespectCanCollide = true
 
 local bodies: { [Model]: any } = {} -- [real character] = its double
 
-local function hide(char: Model, on: boolean)
+local function skin(char: Model): { any }
+	local list = {}
 	for _, d in char:GetDescendants() do
 		if d:IsA("BasePart") or d:IsA("Decal") then
-			(d :: any).LocalTransparencyModifier = on and 1 or 0
+			table.insert(list, d)
 		end
+	end
+	return list
+end
+local function fade(list: { any }, clear: number)
+	for _, d in list do
+		d.LocalTransparencyModifier = clear
 	end
 end
 
@@ -66,7 +73,7 @@ local function drop(char: Model)
 	bodies[char] = nil
 	b.double:Destroy()
 	if char.Parent then
-		hide(char, false)
+		fade(b.skin, 0)
 	end
 	if b.mine and Drive.photo == b then
 		Drive.photo = nil
@@ -125,8 +132,10 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 	end
 	local hum = double:FindFirstChildOfClass("Humanoid")
 	if hum then
-		-- only there so the clothes stay on
-		hum.EvaluateStateMachine, hum.RequiresNeck, hum.BreakJointsOnDeath, hum.AutomaticScalingEnabled = false, false, false, false
+		-- only there so the clothes stay on, it must not try to stand up
+		hum.RequiresNeck, hum.BreakJointsOnDeath, hum.AutomaticScalingEnabled = false, false, false
+		hum.PlatformStand = true
+		hum:ChangeState(Enum.HumanoidStateType.Physics)
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
@@ -203,11 +212,11 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 		p.AssemblyLinearVelocity = vel + spin:Cross(p.Position - mid)
 		p.AssemblyAngularVelocity = spin
 	end
-	hide(char, true)
 
 	local head = double:FindFirstChild("Head") or base
 	local core = { base, double:FindFirstChild("UpperTorso") or base, head }
-	local b = { double = double, base = base, limbs = limbs, core = core, last = {}, vel = vel, age = 0, thud = 0, dir = Util.flat(vel) }
+	local b = { double = double, base = base, limbs = limbs, core = core, last = {}, vel = vel, age = 0, thud = 0, dir = Util.flat(vel), skin = skin(char) }
+	fade(b.skin, 1)
 	for _, p in core do
 		b.last[p] = p.Position
 	end
@@ -219,6 +228,17 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 		b.eye, b.look = workspace.CurrentCamera.CFrame.Position, mid
 	end
 	return double
+end
+
+-- before every step of the physics: a Humanoid keeps switching off the arms and legs of its body, so they would sink into
+-- the ground, and Roblox's own camera keeps showing the character that is hidden
+local function hold()
+	for _, b in bodies do
+		for _, p in b.limbs do
+			p.CanCollide = true
+		end
+		fade(b.skin, 1)
+	end
 end
 
 -- after every step of the physics
@@ -332,6 +352,7 @@ end
 
 function Limp.start()
 	ground.FilterDescendantsInstances = { workspace:WaitForChild("Map"), workspace.Terrain }
+	RunService.PreSimulation:Connect(hold)
 	RunService.PostSimulation:Connect(step)
 	RunService:BindToRenderStep("Limp", Enum.RenderPriority.Camera.Value + 2, watch)
 

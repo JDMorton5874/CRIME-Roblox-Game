@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(script.Parent.Audio)
+local Crunch = require(script.Parent.Crunch)
 local Drive = require(script.Parent.Drive)
 
 local V3 = Vector3.new
@@ -174,7 +175,7 @@ function Blast.boom(at: Vector3, model: Model?, hop: Vector3?, turn: Vector3?)
 
 	-- sound needs time to get here
 	task.delay(d / 1200, function()
-		Audio.at("blast", at, 1, rng:NextNumber(0.94, 1.04), 1100)
+		Crunch.blast(at)
 	end)
 	Drive.shake = math.max(Drive.shake, math.clamp(1.9 - d / 110, 0, 1.6))
 	if d < 420 then

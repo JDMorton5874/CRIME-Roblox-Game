@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Gears = require(Shared.Gears)
+local Motors = require(Shared.Motors)
 local Impact = require(Shared.Impact)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
@@ -29,6 +30,7 @@ Drive.touch = { left = false, right = false, gas = false, brake = false, hand = 
 Drive.mph = 0
 Drive.gear = "N"
 Drive.rpm = 0
+Drive.pull, Drive.bite = 1, 0 -- see Gears
 Drive.nitro = 60
 Drive.boosting = false
 Drive.steer = 0
@@ -486,7 +488,6 @@ end
 -- A hard hit throws the foot off the gas, and the engine needs a moment to pull again
 local function stall(c, hard: number, car: boolean)
 	c.cut = math.max(c.cut or 0, math.clamp((hard - 22) / (car and 190 or 95), 0, 1.3))
-	c.shift = nil
 end
 
 -- What a crash does to the car. Momentum and angular momentum decide, the tyres have next to no say while it lasts:
@@ -544,7 +545,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 
 	-- where along the bodywork it touched: the shortest of seven feelers. What they feel says what it was
 	local lever, sum = 0, 0
-	local kind, closest = Impact.CAR, math.huge
+	local kind, closest, thing = Impact.CAR, math.huge, nil :: string?
 	local at = root.Position + into * deep
 	if other then
 		local to = other.PrimaryPart.Position - root.Position
@@ -560,6 +561,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 				sum += w
 				if hit.Distance < closest then
 					closest, kind = hit.Distance, Impact.kindOf(hit.Instance)
+					thing = (hit.Instance.Parent and hit.Instance.Parent.Name or "") .. " " .. hit.Instance.Name
 				end
 			end
 		end
@@ -607,7 +609,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		c.loose, c.throw = 0, 0
 	end
 	stall(c, hard, other ~= nil)
-	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin, kind = kind, before = before })
+	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin, kind = kind, thing = thing, before = before })
 	c.lastVel = root.AssemblyLinearVelocity
 	return true
 end
@@ -845,9 +847,8 @@ local function step(dt: number)
 	local k = weight / FEEL.Sag
 	local damp = 2 * math.sqrt(k * mass / 4)
 	-- between two gears the engine lets go for a moment
-	c.shift = math.max(0, (c.shift or 0) - dt)
-	if c.shift > 0 then
-		pull *= 0.75
+	if c.box then
+		pull *= 0.45 + 0.55 * c.box.pull
 	end
 	-- an engine has a power band: it pulls best in the middle of a gear and runs out of breath at the end of it.
 	-- An electric motor pulls the same all the way
@@ -984,6 +985,7 @@ local function step(dt: number)
 	if grounded >= 2 then
 		if c.air > 0.35 then
 			c.settle = FEEL.Landing
+			later(State.fire, "touchdown", -(c.fell or 0))
 		end
 		c.air = 0
 		c.lift.Force = Vector3.zero
@@ -1046,6 +1048,7 @@ local function step(dt: number)
 		assist = (fwd * (steerIn * 4.6 - ang:Dot(fwd)) * (steerIn ~= 0 and 190 or 0) - ang * 8) * mass
 	else
 		c.air += dt
+		c.fell = vel.Y
 		assist = fly(c, cf, vel, ang, steerIn, hand, lean, dt)
 	end
 	Drive.air = c.air
@@ -1159,11 +1162,12 @@ local function step(dt: number)
 
 	-- gears: the dial, the sound, and a short breath when the box changes up
 	local ratio = math.clamp(math.abs(v) / (c.pace or 1) / math.max(top, 1), 0, 1.1)
-	c.box = c.box or Gears.new()
-	if Gears.step(c.box, ratio, gas, gas > 0.1 and (grounded < 2 or spinning), dt) and gas > 0.4 and grounded >= 2 and model:GetAttribute("Engine") ~= "volt" then
-		c.shift = 0.16
+	c.box = c.box or Gears.new(Motors.of(model).box)
+	Gears.step(c.box, ratio, gas, gas > 0.1 and (grounded < 2 or spinning), dt)
+	if c.box.changed then
+		later(State.fire, "gear", c.box.changed, gas)
 	end
-	Drive.rpm = c.box.rpm
+	Drive.rpm, Drive.pull, Drive.bite = c.box.rpm, c.box.pull, c.box.bite
 	Drive.gear = Drive.reverse and "R" or speed < 2 and gas < 0.05 and "N" or tostring(c.box.gear)
 	Drive.gas = gas
 	Drive.mph = speed / MPH / (c.pace or 1)

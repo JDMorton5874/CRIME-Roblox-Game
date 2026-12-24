@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Impact = require(ReplicatedStorage.Shared.Impact)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(script.Parent.Audio)
+local Crunch = require(script.Parent.Crunch)
 local Drive = require(script.Parent.Drive)
 local State = require(script.Parent.State)
 
@@ -289,17 +290,12 @@ local function scatter(model: Model, at: Vector3, away: Vector3, vel: Vector3, h
 end
 
 -- what everybody close by sees and hears
-local function show(model: Model, at: Vector3, away: Vector3, vel: Vector3, hard: number)
+local function show(model: Model, at: Vector3, away: Vector3, vel: Vector3, hard: number, kind: number?, thing: string?)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	if (at - eye).Magnitude > 420 then
 		return
 	end
-	local loud = math.clamp(hard / 95, 0.3, 1)
-	local tone = rng:NextNumber(0.93, 1.07)
-	Audio.at(hard > 75 and "crash" or "bump", at, loud, tone)
-	if hard > 85 then
-		Audio.at("glass", at, loud * 0.8, tone)
-	end
+	Crunch.hit(model, at, hard, kind, thing, model == State.driving)
 	burst(at, SPARK, math.floor(math.clamp(hard / 3.4, 6, 34)))
 	if hard > 55 then
 		burst(at, PUFF, math.floor(math.clamp(hard / 9, 5, 14)))
@@ -340,7 +336,7 @@ end
 
 -- i = { model, at, into (the way it was pushed against), hard, vel, other (car of the county), push, spin }
 State.on("impact", function(i)
-	show(i.model, i.at, -i.into, i.vel, i.hard)
+	show(i.model, i.at, -i.into, i.vel, i.hard, i.kind, i.thing)
 	local mine = dentText(i.model, i.at, -i.into, i.hard, i.kind)
 	own(mine, i.model)
 	local theirs = i.other and dentText(i.other, i.at, i.into, i.hard * 1.1)
@@ -362,9 +358,17 @@ State.on("windshield", function(w)
 	if glass and glass:IsA("BasePart") then
 		glass.LocalTransparencyModifier = 0.82
 	end
-	Audio.at("glass", w.at, 1, 0.9)
+	Audio.at("glass", w.at, 1.4, 0.9)
 	for _ = 1, 16 do
 		piece(w.at + V3(rng:NextNumber(-2.4, 2.4), rng:NextNumber(-0.8, 0.6), rng:NextNumber(-1, 1)), w.vel * rng:NextNumber(0.25, 0.8) + V3(rng:NextNumber(-9, 9), rng:NextNumber(2, 16), rng:NextNumber(-9, 9)), V3(rng:NextNumber(0.12, 0.42), 0.05, rng:NextNumber(0.12, 0.42)), rgb(196, 222, 232), Enum.Material.Glass, 0.35)
+	end
+end)
+
+-- your car comes down from a flight. down: how fast it was falling
+State.on("touchdown", function(down: number)
+	local root = State.driving and State.driving.PrimaryPart
+	if root and down > 46 then
+		Crunch.land(State.driving, root.Position - V3(0, 2, 0), math.clamp((down - 46) / 95, 0, 1))
 	end
 end)
 

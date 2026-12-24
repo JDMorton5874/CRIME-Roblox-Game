@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gears = require(ReplicatedStorage.Shared.Gears)
+local Motors = require(ReplicatedStorage.Shared.Motors)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
+local Engines = require(script.Parent.Engines)
 local State = require(script.Parent.State)
 local FEEL = Config.Feel
 
@@ -240,7 +242,7 @@ local function update(dt: number)
 					c.headL.Enabled, c.headR.Enabled = false, false
 				end
 				if c.voice then
-					Audio.hush(c.voice)
+					Engines.hush(c.voice)
 				end
 			end
 			continue
@@ -411,13 +413,13 @@ local function update(dt: number)
 		if used and (own or d < 190) then
 			table.insert(heard, c)
 		elseif c.voice then
-			Audio.hush(c.voice)
+			Engines.hush(c.voice)
 		end
 		local horn = model:GetAttribute("Horn")
 		if horn and not c.horn then
-			c.horn = Audio.loop(Audio.horn, root, 260)
-			c.horn.Volume = 0.55
-			c.horn.PlaybackSpeed = c.base > 14 and 0.55 or 1
+			local m = Motors.of(model)
+			c.horn = Audio.horn(m.horn, root, 260)
+			c.horn.PlaybackSpeed = 0.94 + 0.06 * m.tune
 		elseif not horn and c.horn then
 			c.horn:Destroy()
 			c.horn = nil
@@ -431,26 +433,31 @@ local function update(dt: number)
 	for i, c in heard do
 		local own = State.driving == c.model
 		if i <= 7 or own then
-			if not c.voice then
-				c.voice = Audio.voice(c.engine, c.root, 210)
+			if c.voice and c.voice.near ~= own then
+				Engines.drop(c.voice)
+				c.voice = nil
 			end
-			local load
+			if not c.voice then
+				c.voice = Engines.voice(c.model, c.root, 210, own)
+			end
+			local load, bite, quick = 0, 0, 5
 			if own then
-				c.rpm = Drive.rpm
-				load = Drive.gas or 0
+				-- the foot, and what is left of it while the box changes gear
+				c.rpm, bite = Drive.rpm, Drive.bite
+				load, quick = (Drive.gas or 0) * Drive.pull, Drive.pull < 1 and 34 or 11
 			else
 				-- the same gearbox for everybody else, read from how fast the car moves
 				local v = c.root.AssemblyLinearVelocity.Magnitude
 				c.pace = (c.pace or v) + (v - (c.pace or v)) * math.min(1, dt * 6)
-				c.box = c.box or Gears.new()
+				c.box = c.box or Gears.new(Motors.of(c.model).box)
 				Gears.step(c.box, math.clamp(c.pace / ((c.model:GetAttribute("Top") or 120) * Config.MPH), 0, 1), 0, false, dt)
 				c.rpm = c.box.rpm
-				load = v > c.pace + 0.4 and 0.85 or 0.5
+				load = (v > c.pace + 0.4 and 0.9 or v < c.pace - 0.6 and 0.15 or 0.55) * c.box.pull
 			end
-			c.load = (c.load or load) + (load - (c.load or load)) * math.min(1, dt * 4)
-			Audio.rev(c.voice, c.rpm, c.load)
+			c.load = (c.load or load) + (load - (c.load or load)) * math.min(1, dt * quick)
+			Engines.rev(c.voice, c.rpm, c.load, bite, dt)
 		elseif c.voice then
-			Audio.hush(c.voice)
+			Engines.hush(c.voice)
 		end
 	end
 	table.sort(sirens, function(a, b)
@@ -474,9 +481,9 @@ local function update(dt: number)
 		if not mine.squeal then
 			mine.squeal = Audio.loop(Audio.tyres, mine.root, 160)
 			mine.squeal.PlaybackRegionsEnabled = true
-			mine.squeal.LoopRegion = NumberRange.new(1.2, 3.4)
+			mine.squeal.LoopRegion = Audio.tyresPart
 		end
-		local want = (Drive.sliding or Drive.spin) and not Drive.offroad and math.clamp(Drive.mph / 90, 0.15, 0.55) or 0
+		local want = (Drive.sliding or Drive.spin) and not Drive.offroad and math.clamp(Drive.mph / 90, 0.15, 0.55) * 0.5 or 0
 		mine.squeal.Volume += (want - mine.squeal.Volume) * math.min(1, dt * 9)
 
 		-- the road under the wheels: louder and higher with speed, so slowing down can be heard
@@ -488,7 +495,7 @@ local function update(dt: number)
 			-- a soft scrub when the brakes work hard. The same rubber as a skid, with the shriek taken out
 			mine.scrub = Audio.loop(Audio.tyres, mine.root, 120)
 			mine.scrub.PlaybackRegionsEnabled = true
-			mine.scrub.LoopRegion = NumberRange.new(1.2, 3.4)
+			mine.scrub.LoopRegion = Audio.tyresPart
 			mine.scrub.PlaybackSpeed = 0.55
 			local dull = Instance.new("EqualizerSoundEffect")
 			dull.LowGain, dull.MidGain, dull.HighGain = 0, -16, -40
@@ -498,7 +505,7 @@ local function update(dt: number)
 		mine.road.Volume += ((pace ^ 1.3 * (Drive.offroad and 0.62 or 0.42)) - mine.road.Volume) * math.min(1, dt * 6)
 		mine.road.PlaybackSpeed = 0.7 + pace * 0.75
 		local hard = Drive.braking and not Drive.offroad and math.clamp((-Drive.push - 35) / 90, 0, 1) * math.clamp(Drive.mph / 45, 0, 1) or 0
-		mine.scrub.Volume += (hard * 0.3 - mine.scrub.Volume) * math.min(1, dt * (hard > 0 and 7 or 4))
+		mine.scrub.Volume += (hard * 0.14 - mine.scrub.Volume) * math.min(1, dt * (hard > 0 and 7 or 4))
 		mine.scrub.PlaybackSpeed = 0.42 + pace * 0.22
 	end
 	-- somebody who got out hears nothing of it any more

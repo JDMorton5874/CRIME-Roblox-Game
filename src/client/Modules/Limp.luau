@@ -282,7 +282,9 @@ local function step(dt: number)
 		b.vel = v
 		if knock > 16 and b.age - b.thud > 0.14 then
 			b.thud = b.age
-			Audio.at("fall", b.base.Position, math.clamp(knock / 70, 0.25, 1), 1, 260)
+			local r = b.car and b.car.PrimaryPart
+			local onCar = r and (r.Position - b.base.Position).Magnitude < 13
+			Audio.take(onCar and "bodyCar" or "bodyRoad", b.base.Position, math.clamp(knock / 62, 0.2, 1), 0.96 + math.random() * 0.1, { min = 24, range = 260 })
 			if b.mine then
 				Drive.shake = math.max(Drive.shake, math.clamp(knock / 90, 0, 0.8))
 			end
@@ -346,7 +348,10 @@ function Limp.out(char: Model, model: Model, vel: Vector3)
 	local fly = dir * speed * 0.56 + V3(0, 11, 0)
 	local side = dir:Cross(V3(0, 1, 0))
 	local tumble = dir * (math.random() < 0.5 and -1 or 1) * (1.5 + math.random() * 2)
-	Limp.body(char, fly, side * -2.4 + tumble + V3(0, math.random(-10, 10) / 14, 0), CFrame.lookAt(at, at + dir) * CFrame.Angles(-math.rad(68), 0, 0))
+	local double = Limp.body(char, fly, side * -2.4 + tumble + V3(0, math.random(-10, 10) / 14, 0), CFrame.lookAt(at, at + dir) * CFrame.Angles(-math.rad(68), 0, 0))
+	if double then
+		bodies[char].car = model
+	end
 	State.fire("windshield", { model = model, at = at, vel = fly })
 end
 

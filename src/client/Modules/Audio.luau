@@ -1,11 +1,14 @@
 --[[
 	Audio: every sound id in one place, short sounds, and a shuffled radio.
-	rbxasset sounds ship with Roblox itself. The others are from Roblox's own library, Pro Sound Effects and APM,
-	the engines are made for this game: smooth loops at three rev speeds that fade into each other.
+	rbxasset sounds ship with Roblox itself, the others are from Roblox's own library, Pro Sound Effects and APM.
+	Recordings with several takes are in Takes, crashes in Crunch, engines in Engines.
 ]]
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local State = require(script.Parent.State)
+local Takes = require(script.Parent.Takes)
 
 local Audio = {}
 
@@ -19,41 +22,21 @@ Audio.ids = {
 	win = { "rbxasset://sounds/victory.wav", 0.5, 1 },
 	warn = { "rbxasset://sounds/bass.wav", 0.6, 0.8 },
 	good = { "rbxasset://sounds/button.wav", 0.4, 1.2 },
-	shot = { "rbxasset://sounds/impact_explosion_03.mp3", 0.42, 2.3 },
-	zap = { "rbxasset://sounds/flashbulb.wav", 0.6, 1.5 },
-	reload = { "rbxasset://sounds/SWITCH3.wav", 0.5, 0.9 },
-	crash = { "rbxassetid://9116537007", 0.62, 1 },
-	bump = { "rbxassetid://118707575989766", 0.5, 1 }, -- a dull knock of bodywork, no bang
-	glass = { "rbxassetid://543280386", 0.3, 1 },
 	thud = { "rbxasset://sounds/collide.wav", 0.6, 0.8 },
 	spray = { "rbxasset://sounds/Rocket whoosh 01.wav", 0.35, 1.8 },
 	splash = { "rbxasset://sounds/impact_water.mp3", 0.5, 1 },
 	nitro = { "rbxasset://sounds/Launching rocket.wav", 0.4, 1.3 },
 	boom = { "rbxasset://sounds/impact_explosion_03.mp3", 0.7, 0.9 },
-	fall = { "rbxasset://sounds/collide.wav", 0.7, 0.62 }, -- somebody hits the ground
-	blast = { "rbxasset://sounds/impact_explosion_03.mp3", 1.6, 0.62 }, -- a car blowing up
 }
-Audio.horn = "rbxassetid://9114402619"
+-- short sounds that are recordings with several takes: { name in Takes, loudness }
+local taken = { shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 } }
 Audio.siren = "rbxassetid://9112871822"
-Audio.tyres = "rbxassetid://9120399077"
+Audio.tyres = "rbxassetid://9120398490" -- one long skid, tires only
+Audio.tyresPart = NumberRange.new(3.62, 5.08)
 Audio.road = "rbxassetid://9118747525" -- a low rumble with some wind in it: tyres on tarmac, heard from inside
 Audio.scrape = "rbxassetid://9125686374" -- a bonnet dragged over tarmac
 Audio.fire = "rbxassetid://87269891224622" -- from DistroKid's own Roblox library
 Audio.idle = "rbxassetid://80317022777602" -- a truck ticking over. Generators and the helicopter use it
-
--- { loop, the revs it was made at }. Playing one loop much too fast sounds like a sewing machine, so every
--- engine has three and none of them is ever stretched far.
-local V8 = { { 137785987049567, 900 }, { 108954863935680, 2500 }, { 79040362061637, 5000 } }
-local SIX = { { 94156043661664, 1200 }, { 139075041286617, 3000 }, { 87361902764747, 6000 } }
-local FOUR = { { 90357716827656, 1500 }, { 75191245339944, 2900 }, { 103741228899972, 5600 } }
-Audio.engines = {
-	four = { loops = FOUR, idle = 1200, red = 6600, volume = 0.8 },
-	six = { loops = SIX, idle = 950, red = 7000, volume = 0.85 },
-	eight = { loops = V8, idle = 850, red = 6200, volume = 1 },
-	ten = { loops = SIX, idle = 1000, red = 8000, volume = 0.95 },
-	diesel = { loops = V8, idle = 620, red = 2700, volume = 0.9 },
-	volt = { loops = { { 94219607854883, 3000 } }, idle = 900, red = 6600, volume = 0.3 },
-}
 
 local effects = Instance.new("SoundGroup")
 effects.Name = "Effects"
@@ -61,6 +44,13 @@ effects.Parent = SoundService
 local music = Instance.new("SoundGroup")
 music.Name = "Music"
 music.Parent = SoundService
+-- crashes are many layers at once. This holds them together: full, but never louder than it should be
+local hits = Instance.new("SoundGroup")
+hits.Name = "Hits"
+hits.Parent = effects
+local glue = Instance.new("CompressorSoundEffect")
+glue.Threshold, glue.Ratio, glue.Attack, glue.Release, glue.GainMakeup = -15, 4, 0.004, 0.16, 1.5
+glue.Parent = hits
 Audio.effects, Audio.music = effects, music
 -- slow motion: everything far away and dull
 local dull = Instance.new("EqualizerSoundEffect")
@@ -71,8 +61,56 @@ function Audio.muffle(on: boolean)
 	dull.Enabled = on
 end
 
+-- One take of a recording, somewhere in the world, or on the screen when pos is nil.
+-- near: { min, range } how far it carries, { low, high } its tone in dB. own: see Takes.next. wait: seconds until it starts
+function Audio.take(name: string, pos: Vector3?, volume: number, pitch: number, near: any?, own: number?, wait: number?)
+	local t = Takes.next(name, own)
+	if not t then
+		return
+	end
+	local home: Instance = SoundService
+	if pos then
+		home = Instance.new("Attachment");
+		(home :: Attachment).WorldPosition = pos
+		home.Parent = workspace.Terrain
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. t[1]
+	s.Volume = volume * t[4]
+	s.PlaybackSpeed = pitch
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(t[2], t[3])
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = near and near.min or 16
+	s.RollOffMaxDistance = near and near.range or 340
+	s.SoundGroup = near and near.hit and hits or effects
+	if near and (near.low or near.high) then
+		local e = Instance.new("EqualizerSoundEffect")
+		e.LowGain, e.MidGain, e.HighGain = near.low or 0, 0, near.high or 0
+		e.Parent = s
+	end
+	s.Parent = home
+	local secs = (t[3] - t[2]) / pitch
+	local function go()
+		s:Play()
+		-- it is cut out of a longer recording, so it fades instead of stopping
+		TweenService:Create(s, TweenInfo.new(0.16, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, math.max(secs - 0.18, 0)), { Volume = 0 }):Play()
+	end
+	if wait and wait > 0 then
+		task.delay(wait, go)
+	else
+		go()
+	end
+	Debris:AddItem(pos and home or s, secs + (wait or 0) + 0.6)
+end
+
 -- plays a short sound on the screen
 function Audio.play(name: string, volume: number?, pitch: number?)
+	local r = taken[name]
+	if r then
+		Audio.take(r[1], nil, r[2] * (volume or 1), pitch or 1)
+		return
+	end
 	local d = Audio.ids[name]
 	if not d then
 		return
@@ -89,6 +127,11 @@ end
 
 -- plays a short sound somewhere in the world
 function Audio.at(name: string, pos: Vector3, volume: number?, pitch: number?, range: number?)
+	local r = taken[name]
+	if r then
+		Audio.take(r[1], pos, r[2] * (volume or 1), pitch or 1, { min = 18, range = range or 340 })
+		return
+	end
 	local d = Audio.ids[name]
 	if not d then
 		return
@@ -122,6 +165,17 @@ function Audio.rotor(parent: Instance): Sound
 	return s
 end
 
+-- a car horn for as long as it is held
+function Audio.horn(kind: string, parent: Instance, range: number): Sound
+	local t = Takes.horns[kind] or Takes.horns.utility
+	local s = Audio.loop("rbxassetid://" .. t[1], parent, range)
+	s.PlaybackRegionsEnabled = true
+	s.LoopRegion = NumberRange.new(t[2], t[3])
+	s.TimePosition = t[2]
+	s.Volume = 0.5 * t[4]
+	return s
+end
+
 -- a looping sound that somebody else controls
 function Audio.loop(id: string, parent: Instance, range: number): Sound
 	local s = Instance.new("Sound")
@@ -135,59 +189,6 @@ function Audio.loop(id: string, parent: Instance, range: number): Sound
 	s.Parent = parent
 	s:Play()
 	return s
-end
-
--- ------------------------------------------------------------ engines
-
-export type Voice = { info: any, layers: { { sound: Sound, revs: number, tone: EqualizerSoundEffect } } }
-
-function Audio.voice(kind: string, parent: Instance, range: number): Voice
-	local info = Audio.engines[kind] or Audio.engines.four
-	local v = { info = info, layers = {} }
-	for i, l in info.loops do
-		local s = Audio.loop("rbxassetid://" .. l[1], parent, range)
-		s.Name = "Engine" .. i
-		local tone = Instance.new("EqualizerSoundEffect")
-		tone.LowGain, tone.MidGain, tone.HighGain = 1, 0, -4
-		tone.Parent = s
-		v.layers[i] = { sound = s, revs = l[2], tone = tone }
-	end
-	return v
-end
-
--- how much of layer i is heard at these revs: neighbours fade into each other halfway between them
-local function share(v: Voice, i: number, revs: number): number
-	local x, w = math.log(revs), 1
-	local at = math.log(v.layers[i].revs)
-	local below, above = v.layers[i - 1], v.layers[i + 1]
-	if below then
-		local b = math.log(below.revs)
-		w = math.min(w, math.clamp((x - b) / (at - b) * 1.6 - 0.3, 0, 1))
-	end
-	if above then
-		w = math.min(w, 1 - math.clamp((x - at) / (math.log(above.revs) - at) * 1.6 - 0.3, 0, 1))
-	end
-	return math.sin(w * math.pi / 2)
-end
-
--- rpm 0 to 1, load 0 (coasting) to 1 (flat out)
-function Audio.rev(v: Voice, rpm: number, load: number)
-	local info = v.info
-	local revs = info.idle + (info.red - info.idle) * math.clamp(rpm, 0, 1)
-	local loud = info.volume * (0.35 + 0.65 * load) * (0.6 + 0.4 * rpm)
-	for i, l in v.layers do
-		l.sound.PlaybackSpeed = revs / l.revs
-		l.sound.Volume = loud * share(v, i, revs)
-		-- off the gas the engine turns duller, not only quieter
-		l.tone.HighGain = -4 - 12 * (1 - load)
-		l.tone.MidGain = -4 * (1 - load)
-	end
-end
-
-function Audio.hush(v: Voice)
-	for _, l in v.layers do
-		l.sound.Volume = 0
-	end
 end
 
 -- ------------------------------------------------------------- radio
@@ -245,6 +246,10 @@ local function ownRadio(): boolean
 end
 
 function Audio.start()
+	-- the first crash should not wait for its sounds
+	task.delay(4, function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, Takes.all())
+	end)
 	for name in stations do
 		local sound = Instance.new("Sound")
 		sound.Name = "Radio " .. name

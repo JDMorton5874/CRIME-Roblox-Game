@@ -170,6 +170,11 @@ local function table_(e): { any }
 	return list
 end
 
+local function packet(e)
+	local k = kinds[e.kind]
+	return { kind = e.kind, name = k.name, text = e.place and k.text .. ": " .. e.place or k.text, goals = k.goals, unit = k.unit, points = e.points, radius = e.radius, starts = e.starts, ends = e.ends }
+end
+
 local function tellScores(e)
 	local list = table_(e)
 	local top = {}
@@ -177,6 +182,11 @@ local function tellScores(e)
 		top[i] = { list[i][1].DisplayName, math.floor(list[i][2]), list[i][1].UserId }
 	end
 	for _, p in Players:GetPlayers() do
+		-- somebody who joins or finishes a mission in the middle of an event still sees it
+		if taking(p) ~= (e.told[p] == true) then
+			e.told[p] = taking(p) or nil
+			Net.send(p, e.told[p] and "Event" or "EventDone", e.told[p] and packet(e) or nil)
+		end
 		if taking(p) then
 			Net.send(p, "EventScore", top, math.floor(e.score[p] or 0), e.fight == true)
 		end
@@ -220,11 +230,6 @@ local function finish(e)
 	end
 end
 
-local function packet(e)
-	local k = kinds[e.kind]
-	return { kind = e.kind, name = k.name, text = e.place and k.text .. ": " .. e.place or k.text, goals = k.goals, unit = k.unit, points = e.points, radius = e.radius, starts = e.starts, ends = e.ends }
-end
-
 local function drivers(): number
 	local n = 0
 	for _, p in Players:GetPlayers() do
@@ -243,7 +248,7 @@ function Events.run(kind: string)
 	end
 	local k = kinds[kind]
 	local t = workspace:GetServerTimeNow()
-	local e = { kind = kind, score = {}, points = {}, fly = {}, pos = pos, starts = t + 12, ends = t + 12 + k.time }
+	local e = { kind = kind, score = {}, points = {}, fly = {}, told = {}, pos = pos, starts = t + 12, ends = t + 12 + k.time }
 	if kind == "rush" then
 		for _ = 1, 7 do
 			table.insert(e.points, newPoint(e))
@@ -261,7 +266,12 @@ function Events.run(kind: string)
 			e.points[1] = hit.Position
 		end
 	end
-	everybody("Event", packet(e))
+	for _, p in Players:GetPlayers() do
+		if taking(p) then
+			e.told[p] = true
+			Net.send(p, "Event", packet(e))
+		end
+	end
 	now = e
 	task.wait(12)
 	local last, told = os.clock(), 0
@@ -286,16 +296,6 @@ end
 
 function Events.start()
 	Extras.onStyle(Events.style)
-	-- somebody who joins or finishes a mission in the middle of an event still sees it
-	Players.PlayerAdded:Connect(function(p)
-		p:GetAttributeChangedSignal("Mission"):Connect(function()
-			if now and taking(p) then
-				Net.send(p, "Event", packet(now))
-			elseif now then
-				Net.send(p, "EventDone", nil)
-			end
-		end)
-	end)
 	task.spawn(function()
 		local order, i = {}, 0
 		task.wait(Config.EventFirst)

@@ -198,9 +198,13 @@ local function enter(player: Player, s, i: number)
 	s.i, s.k, s.low, s.lost = i, 1, 0, 0
 	local st = stage(s)
 	s.born = os.clock()
-	s.ends = st.time and st.kind ~= "bomb" and os.clock() + st.time or nil
-	s.left, s.armed = st.time, false
-	s.crew = st.crew and { n = st.crew, at = os.clock() + 3 } or nil
+	-- after two failed tries at the same stage it gets a little easier with every further one
+	local ease = s.triesAt == i and math.clamp(s.tries - 1, 0, 3) or 0
+	local time = st.time and (st.kind == "bomb" and st.time or math.floor(st.time * (1 + ease * 0.12)))
+	s.ends = time and st.kind ~= "bomb" and os.clock() + time or nil
+	s.left, s.armed = time, false
+	s.grace = 3.2 + ease * 1.2 -- seconds you may be too slow for the bomb
+	s.crew = st.crew and { n = math.max(1, st.crew - ease), at = os.clock() + 3 } or nil
 	-- where to start again from
 	local mine = Vehicles.of(player)
 	s.from = { pos = Vehicles.position(player) or s.m.pos, cf = mine and mine.PrimaryPart and mine.PrimaryPart.CFrame or nil, car = s.car ~= nil and mine == s.car }
@@ -214,7 +218,7 @@ local function enter(player: Player, s, i: number)
 	-- the stars belong to the checkpoint: failing is not a way to get rid of them
 	s.stars = math.max(st.heat or 0, s.again and s.stars or Heat.get(player))
 	if s.stars > 0 then
-		Heat.atLeast(player, s.stars)
+		Heat.atLeast(player, math.max(1, s.stars - ease))
 	end
 	Heat.breathe(player)
 	tell(player, s, true)
@@ -264,6 +268,8 @@ fail = function(player: Player, s, why: string)
 		return
 	end
 	s.failed = os.clock()
+	s.tries = s.triesAt == s.i and s.tries + 1 or 1
+	s.triesAt = s.i
 	quiet(player, s)
 	Heat.clear(player)
 	Net.send(player, "MissionFailed", { id = s.m.id, why = why })
@@ -426,7 +432,7 @@ function play.bomb(player, s, st, dt)
 	else
 		s.left -= dt
 		s.low = mph < st.mph and s.low + dt or math.max(0, s.low - dt * 1.5)
-		if s.low > 3.2 then
+		if s.low > s.grace then
 			local model = Vehicles.of(player)
 			if model then
 				Vehicles.hurt(model, 100)
@@ -441,7 +447,7 @@ function play.bomb(player, s, st, dt)
 		end
 	end
 	player:SetAttribute("Bomb", math.ceil(s.left * 10) / 10)
-	player:SetAttribute("BombLow", s.armed and math.floor(s.low / 3.2 * 20) / 20 or 0)
+	player:SetAttribute("BombLow", s.armed and math.floor(s.low / s.grace * 20) / 20 or 0)
 end
 
 function play.chase(player, s, st, dt, pos)
@@ -461,7 +467,8 @@ function play.chase(player, s, st, dt, pos)
 		return
 	end
 	if Util.dist2(at, pos) < 85 then
-		Npc.hurt(u.model, dt * 2.4) -- somebody on his bumper makes him careless
+		-- somebody on his bumper makes him careless, more so the longer it goes on
+		Npc.hurt(u.model, dt * (2.4 + math.clamp((os.clock() - s.born - 60) / 30, 0, 4)))
 	end
 	s.lost = Util.dist2(at, pos) > 620 and s.lost + dt or 0
 	if s.lost > 7 then

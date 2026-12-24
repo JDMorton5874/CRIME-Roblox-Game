@@ -124,7 +124,7 @@ Story.list = {
 				{ "MARLOW", "Fort 18. One armoured truck. Zero ideas how you get out." }, { "DEX", "I'm filming either way." }, { "MRS. CALLOWAY", "Do be careful with the paint, dear." } } },
 			{ kind = "points", text = "Smash your way to the highway", list = { "E1", "R13", "R12", "G2" }, time = 60, heat = 5, say = {
 				{ "MARLOW", "FIVE stars! Go! Don't steer around them, steer through them!" }, { "DEX", "This is the best day of my life." } } },
-			{ kind = "bomb", text = "Outrun the helicopter", mph = 60, time = 35, crew = 2, crewTop = 120, say = { { "MARLOW", "They're tracking you. Keep it above sixty, I'm jamming the signal!" }, { "MARLOW", "Almost... almost..." } } },
+			{ kind = "bomb", text = "Outrun the helicopter", mph = 50, time = 32, crew = 2, crewTop = 106, say = { { "MARLOW", "They're tracking you. Keep it above fifty, I'm jamming the signal!" }, { "MARLOW", "Almost... almost..." } } },
 			{ kind = "escape", text = "Lose every last star", say = { { "MARLOW", "Signal's dead. Now disappear." } } },
 			{ kind = "deliver", text = "Bring it home to Rustport", to = DOCK, say = { { "MRS. CALLOWAY", "Splendid. Truly splendid." }, { "MARLOW", "Remember the first day? One little Kitsune." }, { "MARLOW", "Come home, driver." } } },
 		},

@@ -47,7 +47,7 @@ local function apply(player: Player, stars: number)
 	s.top = math.max(s.top or 0, stars)
 	player:SetAttribute("Heat", stars > 0 and stars or nil)
 	if stars == 0 then
-		s.unseen, s.bust, s.top = 0, 0, 0
+		s.unseen, s.bust, s.top, s.met = 0, 0, 0, nil
 		for _, k in { "Seen", "Hiding", "Bust", "Close" } do
 			player:SetAttribute(k, nil)
 		end
@@ -169,6 +169,8 @@ local function busted(player: Player, officers: { Player })
 			Data.touch(cop, "stats")
 		end
 	end
+	player:SetAttribute("Bust", nil)
+	player:SetAttribute("Close", nil)
 	Net.send(player, "Busted", took, #officers > 0 and officers[1].DisplayName or "the county", stars)
 	-- the cops stay where they are until it is over (see Arrest on the player's side)
 	task.wait(Vehicles.of(player) and 2.7 or 1)
@@ -178,11 +180,9 @@ local function busted(player: Player, officers: { Player })
 	Heat.clear(player)
 	if Vehicles.out(player) then
 		player:SetAttribute("Moving", true)
-		task.delay(1, function()
-			Vehicles.remove(Vehicles.out(player))
-		end)
+		Vehicles.remove(Vehicles.out(player))
 	end
-	task.wait(1.6)
+	task.wait(0.15)
 	if player.Parent then
 		if Heat.wake then
 			Heat.wake(player, "garage")
@@ -241,9 +241,9 @@ local function step(dt: number)
 				end
 				seen = (seen or Npc.sees(player)) and not Smoke.covers(pos)
 				if seen then
-					s.unseen = 0
+					s.unseen, s.met = 0, true
 				else
-					s.unseen += dt
+					s.unseen += dt * (s.met and 1 or 0.4) -- nobody is gone before the first cop even arrived
 				end
 				local need = Config.HeatLose[stars] * ((player:GetAttribute("Level") or 1) >= 12 and 0.75 or 1)
 				player:SetAttribute("Seen", seen or nil)
@@ -280,6 +280,10 @@ local function step(dt: number)
 				end
 				player:SetAttribute("Close", (npcNear > 0 or #close > 0) or nil)
 				player:SetAttribute("Bust", s.bust > 0 and math.floor(s.bust / Config.BustTime * 20) / 20 or nil)
+				-- they can only have you when you are slow. A full bar means: the next time you stop, it is over
+				if speed > Config.CatchSpeed and #close == 0 then
+					s.bust = math.min(s.bust, Config.BustTime * 0.94)
+				end
 				if s.bust >= Config.BustTime then
 					s.busy = true
 					task.spawn(function()

@@ -46,7 +46,7 @@ local function scene()
 	Drive.frozen, Drive.photo = true, true
 	Audio.muffle(true)
 	local cam = workspace.CurrentCamera
-	gui = gui or Ui.screen("Arrest", 4)
+	gui = gui or Ui.screen("Arrest", 18)
 	local bars = {}
 	for i = 0, 1 do
 		bars[i] = Ui.new("Frame", { BackgroundColor3 = Color3.new(), Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, i), AnchorPoint = Vector2.new(0, i), Parent = gui })
@@ -56,6 +56,8 @@ local function scene()
 	local from = cop and Util.flat(cop - root.Position) or -Util.flat(root.CFrame.LookVector)
 	from = from.Magnitude > 1 and from.Unit or V3(0, 0, 1)
 	local side = from:Cross(V3(0, 1, 0))
+	local black = Ui.new("Frame", { BackgroundColor3 = Color3.new(), Size = UDim2.fromScale(1, 1), Parent = gui })
+	black.BackgroundTransparency = 1
 	local t0 = os.clock()
 	local fov = cam.FieldOfView
 	while os.clock() - t0 < LONG and root.Parent and State.driving == car and Players.LocalPlayer.Parent do
@@ -69,15 +71,28 @@ local function scene()
 		cam.CameraType = Enum.CameraType.Scriptable
 		cam.CFrame = CFrame.lookAt(at, mid + from * 6)
 		cam.FieldOfView = Util.lerp(62, 50, t)
+		black.BackgroundTransparency = math.clamp((LONG - 0.15 - (os.clock() - t0)) / 0.35, 0, 1)
 	end
-	for i = 0, 1 do
-		TweenService:Create(bars[i], TweenInfo.new(0.3), { Size = UDim2.fromScale(1, 0) }):Play()
-	end
+	black.BackgroundTransparency = 0
+	bars[0]:Destroy()
+	bars[1]:Destroy()
 	Drive.photo = nil
 	cam.FieldOfView = fov
 	Audio.muffle(false)
-	task.wait(0.6)
+	-- stays dark until you are somewhere else
+	local from_, me = root.Parent and root.Position or cam.CFrame.Position, Players.LocalPlayer
+	local t1 = os.clock()
+	while os.clock() - t1 < 5 do
+		local body = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+		if not me:GetAttribute("Moving") and (body and (body.Position - from_).Magnitude > 60 or State.driving and State.driving ~= car) then
+			break
+		end
+		task.wait()
+	end
+	task.wait(0.35)
 	Drive.frozen = false
+	TweenService:Create(black, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+	task.wait(0.5)
 	gui:ClearAllChildren()
 end
 

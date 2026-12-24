@@ -83,8 +83,8 @@ local function chase(u, dt, m, goal, vel, top)
 	if m.halted then
 		-- you stopped: one behind you, a little to the side. The others keep back
 		local across = rank == 2 and u.stars >= 3
-		local slot = across and goal + f * 19 + r * 4 or goal - f * (22 + (rank - 1) * 23) + r * (rank % 2 == 0 and 4 or -3)
-		local stopAt = (rank == 1 or across) and 24 or 24 + (rank - 1) * 19
+		local slot = across and goal + f * 24 + r * 4 or goal - f * (22 + (rank - 1) * 23) + r * (rank % 2 == 0 and 4 or -3)
+		local stopAt = rank == 1 and 24 or across and 27 or 26 + (rank - 1) * 20
 		if u.sees and dist < stopAt or Util.dist2(pos, slot) < 6 then
 			u.held = true
 		elseif dist > stopAt + 22 then
@@ -94,8 +94,8 @@ local function chase(u, dt, m, goal, vel, top)
 			kit.steer(u, pos + u.dir * 20, 0, dt, 30)
 			return
 		end
-		local left = Util.dist2(pos, slot)
-		kit.steer(u, slot, math.clamp(left * 1.5, 12, 70), dt, 32, { road = m.road })
+		local left = math.min(Util.dist2(pos, slot), dist - stopAt + 4)
+		kit.steer(u, slot, math.clamp(left * 1.4, 7, 70), dt, 32, { road = m.road })
 		return
 	end
 	u.held = false
@@ -185,8 +185,10 @@ function Cops.step(u, dt: number, now_: number)
 			chase(u, dt, m, goal, m.vel, top)
 		else
 			route(u, pos, goal, now)
-			local want = kit.bendSpeed(u, pos, top * (dist > 260 and 1.15 or 1))
-			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 38, { road = true })
+			-- far away nobody sees how he does it: he hurries more
+			local hurry = math.clamp((dist - 140) / 160, 0, 1)
+			local want = math.min(kit.bendSpeed(u, pos, top) * (1 + hurry * 0.4), top * 1.15)
+			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 38 + hurry * 22, { road = true })
 		end
 	else
 		-- lost: each one searches somewhere else, first where you were going, then around it
@@ -202,7 +204,8 @@ function Cops.step(u, dt: number, now_: number)
 
 	-- wedged for good, or left far behind: another car takes over
 	u.stuck = (u.speed < 4 and not u.held and far > 80) and u.stuck + dt or 0
-	if u.stuck > 7 or far > 720 then
+	u.lost = far > 420 and (u.lost or 0) + dt or 0
+	if u.stuck > 7 or u.lost > 2.5 or far > 720 then
 		kit.remove(u)
 	end
 end

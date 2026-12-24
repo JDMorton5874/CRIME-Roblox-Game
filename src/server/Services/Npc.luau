@@ -486,7 +486,7 @@ local function bendSpeed(u, pos, top)
 	end
 	local c = math.clamp(v1.Unit:Dot(v2.Unit), -1, 1)
 	local bend = math.acos(c)
-	return math.min(top, math.max(24, 330 / (1 + bend * 7)))
+	return math.min(top, math.max(30, 400 / (1 + bend * 6)))
 end
 
 local function trafficStep(u, dt, now)
@@ -564,7 +564,21 @@ local function trafficStep(u, dt, now)
 		u.stuck = 0
 	end
 	u.waiting = false
-	if os.clock() < (u.pass or 0) then
+	-- a siren close by: over to the right and slowly, until it is gone
+	for _, o in units do
+		if o.kind == "cop" and o.target and Util.dist2(o.root.Position, pos) < 105 and math.abs(o.root.Position.Y - pos.Y) < 14 then
+			u.yield = os.clock() + 1.4
+			break
+		end
+	end
+	if os.clock() < (u.yield or 0) then
+		local to = ahead(u, pos, 16 + u.speed * 0.3)
+		local way = Util.flat(to - pos)
+		if way.Magnitude > 1 then
+			to += way.Unit:Cross(UP) * 4.5
+		end
+		steer(u, to, math.min(want, 15), dt, 16, { road = true })
+	elseif os.clock() < (u.pass or 0) then
 		steer(u, ahead(u, pos, 34), math.min(top, 30), dt, 16, { road = true })
 	else
 		drive(u, ahead(u, pos, 13 + u.speed * 0.26), want, dt, 20)
@@ -846,9 +860,10 @@ local function manage()
 		elseif (perTarget[player] or 0) < want.n and cops < COPS_MAX then
 			local m = Vehicles.of(player)
 			local vel = m and m.PrimaryPart and m.PrimaryPart.AssemblyLinearVelocity or Vector3.zero
-			-- most come from behind, the third one tries to get in front
-			local toward = (perTarget[player] or 0) >= 2 and vel or -vel
-			local e, k = roadSpot(pos, 210, 360, spots, 150, toward)
+			-- one comes towards you, the next from behind, and so on
+			local first = (perTarget[player] or 0) % 2 == 0
+			local toward = first and vel or -vel
+			local e, k = roadSpot(pos, first and 160 or 210, first and 270 or 360, spots, 140, toward)
 			if e then
 				local id = copCars[math.clamp(want.stars + rng:NextInteger(-1, 0), 1, #copCars)]
 				if want.stars >= 5 and rng:NextNumber() < 0.5 then
@@ -862,7 +877,7 @@ local function manage()
 				if u then
 					u.target = player
 					u.stars = want.stars
-					u.speed = 60
+					u.speed = 80
 					u.model:SetAttribute("Siren", true)
 					u.model:SetAttribute("Lights", true)
 				end

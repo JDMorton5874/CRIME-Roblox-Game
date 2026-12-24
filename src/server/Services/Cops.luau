@@ -22,10 +22,10 @@ local Cops = {}
 -- what your stars bring you, from one to five
 local topSpeed = { 92, 108, 126, 144, 160 }
 local REPORT = { 16, 14, 11, 7, 5 } -- seconds between two calls from people who saw you
-local SKILL = { 1, 1.1, 1.2, 1.28, 1.35 } -- how much of the grip they dare to use
+local SKILL = { 1, 1.1, 1.2, 1.26, 1.3 } -- how much of the grip they dare to use
 local PULL = { 44, 48, 53, 58, 63 } -- how hard they accelerate
 local KNOW = { 1.6, 2.2, 3, 4.5, 6 } -- seconds they still know where you went after the last one lost sight of you
-local PUSH = { 0, 0.3, 0.65, 1, 1.25 } -- how much faster they get while they are behind
+local PUSH = { 0, 0.3, 0.65, 1, 1.15 } -- how much faster they get while they are behind
 local TRAIL = 70 -- how many places of your way they remember, one every five studs
 local kit: any -- units, steer, patrol, spot, clearView, remove: from Npc
 local memory: { [Player]: any } = {}

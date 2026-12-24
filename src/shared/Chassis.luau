@@ -185,7 +185,7 @@ function Chassis.step(c: any, dt: number, k: number, go: number, pull: number, l
 		c.front.Force = tire(vf, fdir, fdir:Cross(UP), 0, half, c.grip * soft)
 		c.back.Force = locked(vb, half, SLIDE * 0.7 * soft)
 	else
-		local need = (go - vl) * 3.5
+		local need = (go - vl) * (go < vl and 8 or 3.5) -- eases onto the gas, but a brake comes on at once
 		if go < 0 then
 			along = vl > 1 and math.max(need, -c.brakes) or math.clamp(need, -34, c.brakes)
 		elseif need > 0 then

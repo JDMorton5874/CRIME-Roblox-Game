@@ -263,6 +263,7 @@ local function step(dt: number)
 			b.was = nil -- on its way to this device, somebody else still moves it
 		else
 			local cmd = not b.parked and model:GetAttribute("Cmd") or V3(0, 0, 0)
+			Chassis.push(b, model:GetAttribute("Push") or 0)
 			local rest = b.limp > 0 or (model:GetAttribute("Limp") or 0) > clock or model:GetAttribute("Wrecked") == true
 			local change = Chassis.step(b, math.min(dt, 0.1), cmd.X, cmd.Y, cmd.Z, rest)
 			b.limp = math.max(0, b.limp - dt)

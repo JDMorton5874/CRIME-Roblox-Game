@@ -262,9 +262,13 @@ function Cops.step(u, dt: number, now_: number)
 	local top = topSpeed[stars] * MPH
 	local age = now - m.at
 	-- whoever is behind drives a little better than he really could. Next to you everything is as it should be
+	-- It fades slowly, because a corner planned with more grip than there is when it gets there ends in a wall
 	local push = PUSH[stars] * math.clamp((far - 55) / 110, 0, 1)
-	u.skill, u.pullBest, u.stunts = SKILL[stars] * (1 + push * 0.4), PULL[stars] * (1 + push * 0.4), stars >= 2
-	u.body.grip = Chassis.Chase * (1 + push * 0.4)
+	push = math.max(push, (u.push or 0) - dt * 0.25)
+	u.push = push
+	Chassis.push(u.body, push)
+	u.model:SetAttribute("Push", math.round(push * 10) / 10)
+	u.skill, u.pullBest, u.stunts = SKILL[stars] * (1 + push * Chassis.Push), PULL[stars] * (1 + push * Chassis.Push), stars >= 2
 
 	if age < KNOW[stars] then
 		m.hunt = nil

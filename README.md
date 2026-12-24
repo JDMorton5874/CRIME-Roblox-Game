@@ -41,7 +41,7 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (24 December 2026, place version 41)
+## Where it stands (24 December 2026, place version 42)
 
 **Paused.** `docs/SESSION-2026-12-23.md` says what was done last, what comes next in which order, and which questions are open.
 

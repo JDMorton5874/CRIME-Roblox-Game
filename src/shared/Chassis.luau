@@ -17,7 +17,8 @@ local Chassis = {}
 -- what the tires hold, in studs per second squared, by who the car belongs to
 local GRIP = { traffic = 84, parked = 90 }
 local GRIP_CHASE = 116 -- cops, runners and rival crews
-Chassis.Chase = GRIP_CHASE
+-- a push of 1 is 40 percent more grip and power, see Cops
+Chassis.Push = 0.4
 local SLIDE = 46 -- studs per second squared a car loses while it slides on locked wheels
 local HARD = 9 -- a sudden change of speed above this, that the car did not cause itself, was a hit
 
@@ -84,8 +85,13 @@ function Chassis.new(model: Model, holder: Instance, role: string?): any
 	level.Parent = holder
 	return {
 		model = model, root = root, mass = mass, front = force(f), back = force(b), ride = ride, level = level, a = -f.Position.Z, b = b.Position.Z,
-		rootY = (model:GetAttribute("RootY") or 2) + Config.Feel.Ride, grip = GRIP[role] or GRIP_CHASE, brakes = 64, air = 0, dip = 0, lean = 0, window = 0, on = true,
+		rootY = (model:GetAttribute("RootY") or 2) + Config.Feel.Ride, grip = GRIP[role] or GRIP_CHASE, base = GRIP[role] or GRIP_CHASE, brakes = 64, air = 0, dip = 0, lean = 0, window = 0, on = true,
 	}
+end
+
+-- how much better than normal this car holds the road right now
+function Chassis.push(c: any, push: number)
+	c.grip = c.base * (1 + push * Chassis.Push)
 end
 
 function Chassis.free(c: any)

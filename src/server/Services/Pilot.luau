@@ -183,8 +183,8 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 	u.free = bestFree
 	u.blocked = bestFree < need
 	u.safe = bestFree < need and math.sqrt(2 * Pilot.Brakes * math.max(0, bestFree - 7)) or math.huge
-	-- slower for a corner, so it comes out of it on the road
-	if math.abs(ideal) > most * 0.7 and speed > 30 then
+	-- far too fast for where it wants to go
+	if math.abs(angle) > 0.8 and speed > 30 then
 		u.safe = math.min(u.safe, math.max(24, speed * 0.86))
 	end
 	return best, math.min(want, u.safe)

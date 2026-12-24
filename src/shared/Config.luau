@@ -57,13 +57,18 @@ Config.ExitSpeed = 22 -- mph
 -- The county drives like the big open-world crime games of 2008 and 2013, not like a simulator: cars bite, turn in at
 -- once, stop hard, fly far and forgive. Every number here works on top of what each car brings along itself.
 Config.Feel = {
-	Grip = 1.2, -- tyre grip
-	Pull = 1.2, -- engine
-	Brakes = 1.35,
-	Carry = 78, -- how much speed a slide keeps while you stay on the gas
+	Grip = 0.92, -- static friction: what the tyres hold before they let go
+	Skid = 0.74, -- kinetic friction: what is left of it once they slide
+	Pull = 1.06, -- engine
+	Brakes = 1.06,
+	Lean = 1.25, -- how far the body rolls away from a corner
+	Dive = 1.3, -- how far it squats and dives
+	DriftFrom = 42, DriftTo = 27, -- mph: a slide needs momentum to start, and is over when the momentum is gone
+	Carry = 58, -- how much speed a slide keeps while you stay on the gas
 	Bend = 60, -- how much a slide pulls itself around the corner
-	Press = 0.0007, -- how hard the air presses the car onto the road, times speed squared
-	PressMax = 58,
+	Press = 0.0009, -- downforce: how hard the air presses the car onto the road, times speed squared
+	PressMax = 70,
+	Climb = 2.6, -- studs: things this high are a ramp and not a wall
 	AirGravity = 0.42, -- gravity while flying, 1 is the normal pull
 	Roll = 6.6, Flip = 5, Spin = 4.6, -- tricks in the air, radians per second
 	Draft = { range = 90, build = 0.9, fade = 1.6, pull = 0.5, top = 0.12 }, -- slipstream: seconds to build up and to fade

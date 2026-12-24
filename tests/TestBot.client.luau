@@ -193,6 +193,49 @@ local function run(code)
 		for n in k do k[n] = false end
 		return string.format("%.0f,%.1f,%.0f mph %d", r.Position.X, r.Position.Y, r.Position.Z, Drive.mph)
 	end
+	if word == "feel" then require(RS.Shared.Config).Feel[args[1]] = args[2] return args[1] .. "=" .. args[2] end
+	-- pad <mph> <seconds> keys...: starts at a speed, holds keys, reports speed, slip, body roll, pitch, sideways g
+	if word == "pad" then
+		local r, k = State.driving.PrimaryPart, Drive.touch
+		for n in k do k[n] = false end
+		local h0 = r.CFrame.LookVector
+		r.AssemblyLinearVelocity = h0 * args[1] * 1.2
+		for i = 3, #args do k[args[i]] = true end
+		local t0, out, p0 = os.clock(), {}, r.CFrame
+		local lastV, lastT, lat = nil, nil, 0
+		while os.clock() - t0 < args[2] do
+			local dt = RunService.PostSimulation:Wait()
+			local f = Util.flat(r.AssemblyLinearVelocity)
+			if lastV and f.Magnitude > 5 then lat += (math.abs(f.Unit:Cross(lastV).Y) / dt - lat) * 0.1 end
+			lastV = f
+			if #out < (os.clock() - t0) / 0.4 then
+				local g = workspace.Gravity
+				table.insert(out, string.format("%d/%d/r%.1f/p%.1f/g%.2f", Drive.mph, math.deg(Drive.slip), math.deg(math.asin(r.CFrame.RightVector.Y)), math.deg(math.asin(r.CFrame.LookVector.Y)), lat / g))
+			end
+		end
+		for n in k do k[n] = false end
+		local e = p0:PointToObjectSpace(r.Position)
+		return table.concat(out, " ") .. string.format(" | moved %.0f ahead %.0f side", -e.Z, e.X)
+	end
+	-- noise <seconds> keys...: holds pedals and counts every sound that starts, plus how often nitro and gears flip
+	if word == "noise" then
+		local n, conns, flips, was, gear, gears = {}, {}, 0, Drive.boosting, Drive.gear, 0
+		local function see(o) if o:IsA("Sound") then local id = o.SoundId:match("[^/]+$") or "?" n[id] = (n[id] or 0) + 1 end end
+		for _, w in { game:GetService("SoundService"), workspace } do table.insert(conns, w.DescendantAdded:Connect(see)) end
+		local r = State.driving.PrimaryPart
+		for i = 2, #args do Drive.touch[args[i]] = true end
+		local t0, slow, spd = os.clock(), nil, {}
+		while os.clock() - t0 < args[1] do
+			RunService.PostSimulation:Wait()
+			if Drive.boosting ~= was then was = Drive.boosting flips += 1 end
+			if Drive.gear ~= gear then gear = Drive.gear gears += 1 end
+			if #spd < (os.clock() - t0) / 0.5 then table.insert(spd, string.format("%d/%d", Drive.mph, math.deg(Drive.slip))) end
+		end
+		for i = 2, #args do Drive.touch[args[i]] = false end
+		for _, c in conns do c:Disconnect() end
+		local t = {} for k, v in n do table.insert(t, k .. " x" .. v) end
+		return string.format("mph/slip %s | nitro flips %d gear changes %d nitro %d | sounds: %s", table.concat(spd, " "), flips, gears, Drive.nitro, table.concat(t, ", "))
+	end
 	-- keys <seconds> a b c: holds several pedals together
 	if word == "keys" then
 		for i = 2, #args do Drive.touch[args[i]] = true end

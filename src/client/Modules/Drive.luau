@@ -47,7 +47,7 @@ Drive.combo = { score = 0, mult = 1, label = "", left = 0 }
 Drive.comp = { FL = 0, FR = 0, RL = 0, RR = 0 } -- spring travel for the wheel pictures
 
 local car: any = nil
-local SAG = 0.5
+local SAG = 0.62 -- how far the springs sink under the weight of the car. More is softer
 -- Tyres grip best at a small angle to the way they travel and let go gently past it
 local PEAK, LOOSE = 0.15, 0.7
 local function hold(angle: number, sporty: number): number
@@ -202,6 +202,8 @@ local function setup(model: Model)
 	lift.Force = Vector3.zero
 	lift.Parent = root
 	c.lift = lift
+	-- moment of inertia by eye: long and tall cars answer later than small and low ones
+	c.heft = math.clamp((model:GetAttribute("Length") or 19) / 19 * ((model:GetAttribute("Height") or 5) / 4.6), 0.85, 1.7)
 	return c
 end
 
@@ -497,8 +499,22 @@ local function step(dt: number)
 	end
 
 	-- nitro
-	Drive.boosting = nitro and gas > 0.1 and Drive.nitro > 1 and not wrecked and v > 5
+	-- an empty tank has to fill up a bit, and the key has to be let go once. Otherwise every drop that comes in would
+	-- fire it again, many times a second
+	if not nitro then
+		c.dry = false
+	end
+	local may = nitro and gas > 0.1 and not wrecked and v > 5
 	if Drive.boosting then
+		Drive.boosting = may and Drive.nitro > 0.5
+		if Drive.nitro <= 0.5 then
+			c.dry = true
+		end
+	else
+		Drive.boosting = may and not c.dry and Drive.nitro >= 10 and os.clock() > (c.rest or 0)
+	end
+	if Drive.boosting then
+		c.rest = os.clock() + 0.4
 		Drive.nitro = math.max(0, Drive.nitro - dt * 26)
 		pull *= 1.7
 		top *= 1.13
@@ -518,7 +534,10 @@ local function step(dt: number)
 		c.wasBoosting = Drive.boosting
 		Net.send("Nitro", Drive.boosting)
 		if Drive.boosting then
-			Audio.play("nitro")
+			if now > (c.roar or 0) then
+				c.roar = now + 1.5
+				Audio.play("nitro", 0.6)
+			end
 		end
 	end
 
@@ -527,10 +546,10 @@ local function step(dt: number)
 	local limit = grip * g * 0.95 / math.max(speed, 20) -- the most the tyres can turn this car, radians per second
 	-- all the way over is never much more than the tyres can use, so a tap stays a tap at 200
 	local lock = math.min(math.rad(Util.lerp(39, 7, ease)), math.atan(1.5 * limit * c.base / math.max(speed, 20)))
-	local rush = lock / Util.lerp(0.1, 0.27, ease)
+	local rush = lock / (Util.lerp(0.12, 0.3, ease) * c.heft)
 	local slip = speed > 9 and math.atan2(flat:Dot(right), math.abs(flat:Dot(fwd))) or 0
 	Drive.slip = slip
-	if math.abs(slip) > 0.14 and v > 0 then
+	if math.abs(slip) > 0.14 and v > 0 and steerIn * slip > 0 then -- more wheel to catch a slide, never to make one worse
 		lock *= 1 + math.min(math.abs(slip) * 2.2, 1.6)
 	end
 	local target = steerIn * lock
@@ -547,14 +566,20 @@ local function step(dt: number)
 
 	-- The tail comes out when the handbrake asks for it, and the gas keeps it out. Tail-happy cars also let go when
 	-- they are thrown into a corner on full gas.
-	c.throw = slide > 0.6 and gas > 0.9 and math.abs(steerIn) > 0.9 and speed > 42 and speed < 125 and (c.throw or 0) + dt or 0
-	if hand and speed > 26 and (math.abs(steerIn) > 0.15 or math.abs(slip) > 0.12) or c.throw > 0.45 then
-		c.loose = 0.35
-	elseif (c.loose or 0) > 0 then
-		c.loose = gas > 0.2 and speed > 28 and math.abs(slip) > 0.1 and 0.35 or c.loose - dt
+	-- All of it lives on momentum: too slow and the handbrake only stops the car, and every slide burns the speed it needs.
+	local from, to = FEEL.DriftFrom * MPH, FEEL.DriftTo * MPH
+	local way_ = steerIn > 0.9 and 1 or steerIn < -0.9 and -1 or 0
+	c.throw = slide > 0.6 and gas > 0.9 and way_ ~= 0 and way_ == c.thrown and speed > from * 1.35 and speed < 125 and (c.throw or 0) + dt or 0
+	c.thrown = way_
+	local out_ = (c.loose or 0) > 0
+	if (hand and speed > (out_ and to or from) and (math.abs(steerIn) > 0.15 or math.abs(slip) > 0.12)) or c.throw > 1 then
+		c.loose = 0.3
+	elseif out_ then
+		c.loose = gas > 0.2 and speed > to and math.abs(slip) > 0.1 and 0.3 or c.loose - dt
 	end
+	c.pulled = hand and (c.pulled or 0) + dt or 0 -- how long the handbrake has been on
 	local drifting = (c.loose or 0) > 0 and v > 0
-	local rearGrip = hand and Util.lerp(0.5, 0.34, slide) or drifting and Util.lerp(0.85, 0.62, slide) or 1.16
+	local rearGrip = drifting and (hand and Util.lerp(0.62, 0.42, slide) or Util.lerp(0.95, 0.7, slide)) or hand and 0.8 or 1.32 -- the rear holds longer than the front: pushed too hard a car runs wide, it does not spin
 	-- how fast the way the car really goes is bending, right is above zero
 	local course = c.lastFlat and speed > 8 and flat:Cross(c.lastFlat).Y / (speed * speed) / dt or 0
 	c.course = (c.course or 0) + (course - (c.course or 0)) * math.min(1, dt * 12)
@@ -613,7 +638,7 @@ local function step(dt: number)
 			-- twice the weight on a tyre is a bit less than twice the grip, so the outside wheels give up first
 			local most = mu * math.max(load, weight * 0.35) * math.clamp(1.09 - 0.09 * load / weight, 0.8, 1.06)
 			local angle = math.abs(vl) + math.abs(vs) > 6 and math.atan2(math.abs(vs), math.abs(vl)) or 0
-			local side_ = most * hold(angle, w.front and 0.1 or Util.lerp(0.1, 0.24, slide))
+			local side_ = most * hold(angle, (1 - FEEL.Skid) * (w.front and 0.7 or drifting and Util.lerp(0.8, 1.25, slide) or 0.3))
 			local fy = math.clamp(-vs * mass / 4 * 13, -side_, side_)
 			local fx = 0
 			if hit.Instance == workspace.Terrain then
@@ -637,7 +662,7 @@ local function step(dt: number)
 				fx -= math.sign(vl) * math.min(math.abs(vl) * mass / 4 * (parked and 24 or 4), mass / 4 * (parked and 30 or 9))
 			end
 			if hand and not w.front then
-				fx = -math.sign(vl) * math.min(math.abs(vl) * mass / 4 * 8, mass / 4 * (gas > 0.5 and 14 or 52))
+				fx = -math.sign(vl) * math.min(math.abs(vl) * mass / 4 * 8, mass / 4 * (gas > 0.5 and drifting and Util.lerp(14, 52, math.clamp((c.pulled - 0.5) / 1.2, 0, 1)) or 62))
 			end
 			local total = math.sqrt(fx * fx + fy * fy)
 			if total > most * 1.15 then
@@ -657,6 +682,26 @@ local function step(dt: number)
 			w.force.Force = Vector3.zero
 		end
 	end
+	-- A rock, a kerb stone, the nose of a low wall: the momentum carries the car up and over it. Real walls stay walls.
+	c.hop = (c.hop or 0) - dt
+	if speed > 12 and grounded > 0 and c.hop <= 0 and v > 0 then
+		local ahead = V3(fwd.X, 0, fwd.Z).Unit
+		local nose = root.Position + ahead * ((model:GetAttribute("Length") or 19) / 2 - 1.5)
+		local floor = root.Position.Y - c.hubY - (c.wheels.FL.r or 1.5) + 0.2
+		local far = 3.5 + speed * 0.05
+		local low = workspace:Raycast(V3(nose.X, floor + 1.15, nose.Z), ahead * far, params)
+		if low and low.Normal.Y < 0.75 then
+			local limit_ = FEEL.Climb + dirt * 1
+			if not workspace:Raycast(V3(nose.X, floor + limit_, nose.Z), ahead * (low.Distance + 2.5), params) then
+				local top_ = workspace:Raycast(V3(low.Position.X, floor + limit_ + 0.3, low.Position.Z) + ahead * 0.8, V3(0, -limit_ - 1, 0), params)
+				local high = top_ and top_.Position.Y - floor or limit_ * 0.7
+				local kick = math.clamp(high / math.max(low.Distance / speed, 0.07), 8, 40)
+				c.hop = 0.22
+				root.AssemblyLinearVelocity += V3(0, kick * 0.62, 0)
+				root.AssemblyAngularVelocity += right * (kick * 0.045)
+			end
+		end
+	end
 	Drive.offroad = offroad >= 3
 	Drive.spin = spinning
 	roll(c, parked)
@@ -671,20 +716,29 @@ local function step(dt: number)
 			land(c, up)
 		end
 		local want = v * math.tan(steer) / c.base
-		local gain = 105
+		local gain = 105 / c.heft
 		-- never faster than the tyres can follow, so the car does not swap ends at speed. The handbrake may do that.
 		local more = Util.lerp(1.35, 1.04, math.clamp(speed / 150, 0, 1))
 		want = math.clamp(want, -limit * more, limit * more)
+		if not drifting and v > 20 then
+			-- past the grip of the tyres the nose washes wide and the car stays behind it, it never swaps ends by accident
+			local over = math.clamp((math.abs(slip) - 0.1) / 0.16, 0, 1)
+			want += (c.course + slip * 4 - want) * over
+			gain *= 1 + over * 3
+		end
 		if drifting then
 			-- a slide holds the angle you ask for: more wheel, more angle, let go and it comes back
-			local angle = -steerIn * (hand and Util.lerp(0.62, 0.86, slide) or Util.lerp(0.28, 0.66, slide))
-			want = math.clamp(c.course + (slip - angle) * (hand and 6.5 or 5), -4.2, 4.2)
-			gain = 720
+			-- The angle grows with the momentum that is there to feed it.
+			local angle = -steerIn * (hand and Util.lerp(0.5, 0.78, slide) or Util.lerp(0.26, 0.62, slide)) * math.clamp(0.45 + (speed - to) / 70, 0.45, 1)
+			want = math.clamp(c.course + (slip - angle) * (hand and 5.2 or 4.4), -3.6, 3.6)
+			gain = 640
 			-- it does not eat the speed as long as the foot stays down, and it still goes round the corner
 			if speed > 1 then
 				local way = flat.Unit
 				local tail = math.min(math.abs(math.sin(slip)), 0.85)
-				c.lift.Force = mass * (way * gas * tail * FEEL.Carry + V3(-way.Z, 0, way.X) * steerIn * tail * FEEL.Bend * math.min(1, speed / 60))
+				-- fast slides scrub speed off, slow ones are carried a little so they do not die halfway through a corner
+				local keep = FEEL.Carry * math.clamp(1.25 - c.pulled, 0, 1) * math.clamp(1.45 - speed / (78 * MPH), -0.35, 1)
+				c.lift.Force = mass * (way * gas * tail * keep + V3(-way.Z, 0, way.X) * steerIn * tail * FEEL.Bend * math.min(1, speed / 60))
 			end
 		end
 		assist = up * ((-want - ang:Dot(up)) * mass * gain)
@@ -693,11 +747,15 @@ local function step(dt: number)
 		local flatSpin = ang - up * ang:Dot(up)
 		-- loose enough to lean into corners, tight enough to stay on its wheels
 		assist += (up:Cross(level) * 190 - flatSpin * 15) * mass
+		-- weight transfer: the body leans on its outer wheels, tall cars more than low ones
+		local sideways = math.clamp(c.course * v, -260, 260)
+		c.leanNow = (c.leanNow or 0) + (sideways - (c.leanNow or 0)) * math.min(1, dt * 6)
+		assist -= fwd * (c.leanNow * mass * FEEL.Lean * math.clamp((model:GetAttribute("Height") or 5) / 5, 0.7, 1.6))
 		-- sits back under power and dips its nose when braking, tall cars more than low ones
 		c.push = (c.push or 0) + ((v - (c.lastV or v)) / dt - (c.push or 0)) * math.min(1, dt * 7)
 		Drive.push = c.push
 		local tall = math.clamp((model:GetAttribute("Height") or 5) / 5, 0.7, 1.5)
-		assist += right * (mass * 460 * tall * math.clamp(c.push / 48, -1, 1))
+		assist += right * (mass * 460 * FEEL.Dive * tall * math.clamp(c.push / 48, -1.2, 1))
 		-- pressed onto the road at speed
 		root:ApplyImpulse(-up * mass * math.min(speed * speed * FEEL.Press, FEEL.PressMax) * dt)
 	elseif up.Y < 0.55 and speed < 45 and c.air > 0.4 and workspace:Raycast(root.Position, V3(0, -7, 0), params) then
@@ -845,7 +903,7 @@ end
 
 -- ----------------------------------------------------------- camera
 
-local cam = { dir = V3(0, 0, -1), yaw = 0, pitch = 0, idle = 9, fov = 70 }
+local cam = { dir = V3(0, 0, -1), yaw = 0, pitch = 0, idle = 9, fov = 70, pull = 0, y = nil :: number? }
 Drive.shake = 0
 local noise = 0
 
@@ -918,15 +976,19 @@ local function cameraStep(dt: number)
 		aimAt = vel.Unit -- the car may turn, the view flies on
 	end
 	if not Drive.aim then
-		local k = 1 - math.exp(-dt * 6.2)
+		local k = 1 - math.exp(-dt * Util.lerp(6.4, 4.4, math.clamp(speed / 160, 0, 1))) -- swings round a moment after the car
 		cam.dir = cam.dir:Lerp(aimAt, k)
 		cam.dir = cam.dir.Magnitude > 0.05 and Util.flat(cam.dir).Unit or aimAt
 	end
 	local turn = CFrame.fromAxisAngle(V3(0, 1, 0), Drive.back and math.pi or cam.yaw)
 	local dir = turn:VectorToWorldSpace(cam.dir)
-	local focus = root.Position + V3(0, tall * 0.55 + 0.8, 0)
+	-- The view follows the height a little late, so you see the body work on its springs, and falls back when the car pulls
+	local high = root.Position.Y
+	cam.y = cam.y and math.clamp(cam.y + (high - cam.y) * (1 - math.exp(-dt * 11)), high - 1.4, high + 1.4) or high
+	cam.pull += (math.clamp((Drive.push or 0) / 48, -1.2, 1) - cam.pull) * (1 - math.exp(-dt * 3.2))
+	local focus = V3(root.Position.X, cam.y + tall * 0.55 + 0.8, root.Position.Z)
 	local ratio = math.clamp(speed / 270, 0, 1.2)
-	local dist = Drive.aim and len * 0.72 + 3 or len * 0.9 + 7 + ratio * 3.4 + (c.tow and c.tow.len * 0.8 or 0)
+	local dist = Drive.aim and len * 0.72 + 3 or len * 0.9 + 7 + ratio * 3.4 + cam.pull * 2.2 + (c.tow and c.tow.len * 0.8 or 0)
 	local lift = Drive.aim and 3.4 or tall * 0.46 + 3.9 + (c.tow and 5 or 0)
 	local pitch = cam.pitch
 	local back = -dir * (dist * math.cos(pitch)) + V3(0, lift - math.sin(pitch) * dist, 0)

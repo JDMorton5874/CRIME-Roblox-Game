@@ -22,7 +22,7 @@ local rgb = Color3.fromRGB
 local Crash = {}
 local rng = Random.new()
 
-local MOST = 6 -- cars with bent bodywork at the same time, the furthest one gives its place away
+local MOST = 8 -- cars with bent bodywork at the same time, the furthest one gives its place away
 local DEEP = 1.7 -- studs a corner can move in all, however often it is hit
 local soft = { Cabin = true, Boom = true, Boom2 = true, Bucket = true, Plate = true }
 
@@ -131,9 +131,12 @@ function Crash.bend(model: Model, d)
 			local far = off.Magnitude
 			if far < reach then
 				local f = (1 - (far / reach) ^ 2) ^ 2
-				-- creases: the metal folds, it does not make a bowl
-				local fold = math.noise(at.X * 1.25, at.Y * 1.25, at.Z * 1.25)
-				local push = d.dir * (d.depth * f * (1 + fold * 0.9)) + side * (fold * f * d.depth * 0.45) + V3(0, fold * f * d.depth * 0.3, 0)
+				-- Sheet metal folds, it does not make a bowl: wide creases, and what is above the hit buckles upwards the way
+				-- a hood does. Everything is measured in the car, so lamps and trim go exactly where the body around them goes
+				local crease = math.noise(at.X * 0.62 + 3.1, at.Y * 0.7, at.Z * 0.62)
+				local ridge = math.abs(math.noise(at.X * 0.34, 7.7, at.Z * 0.34)) * 2
+				local above = math.clamp((at.Y - d.at.Y - 0.2) * 0.8, 0, 1)
+				local push = d.dir * (d.depth * f * (1 + crease * 0.85)) + side * (crease * f * d.depth * 0.3) + V3(0, f * d.depth * (above * ridge * 0.62 - 0.08), 0)
 				local to = l.now[i] + (back * push) / l.scale
 				local all = (to - l.first[i]) * l.scale
 				if all.Magnitude > DEEP then
@@ -298,11 +301,11 @@ end
 -- one text for one dent, seen from the middle of that car
 local function dentText(model: Model, at: Vector3, into: Vector3, hard: number): string?
 	local root = model.PrimaryPart
-	if not root or hard < 38 then
+	if not root or hard < 20 then
 		return nil
 	end
 	local p, d = root.CFrame:PointToObjectSpace(at), root.CFrame:VectorToObjectSpace(into)
-	return line(p) .. "," .. string.format("%.2f,%.2f,%.2f", d.X, d.Y, d.Z) .. "," .. string.format("%.2f", math.clamp((hard - 26) / 78, 0.12, 1.25))
+	return line(p) .. "," .. string.format("%.2f,%.2f,%.2f", d.X, d.Y, d.Z) .. "," .. string.format("%.2f", math.clamp((hard - 12) / 84, 0.1, 1.25))
 end
 
 local function own(text: string?, model: Model)

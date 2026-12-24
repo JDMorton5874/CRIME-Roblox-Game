@@ -184,6 +184,14 @@ local function run(code)
 	if word == "drive" then local r = Drive[args[1]](table.unpack(args, 2)) return "ok " .. tostring(r) end
 	if word == "open" then require(M.Hud).open[args[1]]() return "opened" end
 	if word == "paint" then for uid, c in State.data.cars do if c.id == args[1] then require(M.Menus).paint(uid) return "paint" end end return "no such car" end
+	-- look <from x y z> <at x y z>: a camera of its own. look off: back to the car
+	if word == "look" then
+		if args[1] == "off" then Drive.photo = nil return "back" end
+		Drive.photo = true
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(args[1], args[2], args[3]), Vector3.new(args[4], args[5], args[6]))
+		return "looking"
+	end
 	if word == "phone" then require(M.Phone).page(args[1]) return "page" end
 	if word == "close" then require(M.Ui).close() return "closed" end
 	if word == "gas" then

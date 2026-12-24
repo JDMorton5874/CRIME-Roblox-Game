@@ -38,7 +38,7 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (23 December 2026, place version 37)
+## Where it stands (23 December 2026, place version 38)
 
 Played in Studio by a test bot that uses the real controls: the opening, the nine missions, the five time trials, the
 twelve stunt jumps at two speeds, all five events, the daily goals, crashes from the front, the side and behind, and a

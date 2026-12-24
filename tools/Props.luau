@@ -840,7 +840,7 @@ function make.WestFront(m)
 	end
 	box(m, 0, 17.4, 0, 25, 0.9, 1.4, dark2, 0.08)
 	box(m, 0, 0.35, -4, 24, 0.7, 7.4, rgb(130, 100, 72), 0.05)
-	box(m, 0, 9.6, -4.1, 25, 0.4, 8, dark2, 0, CFrame.new(0, 9.6, -4.1) * CFrame.Angles(math.rad(-6), 0, 0))
+	box(m, 0, 9.6, -4.1, 25, 0.4, 8, dark2, 0, CFrame.Angles(math.rad(-6), 0, 0))
 	for _, x in { -11.4, -4, 4, 11.4 } do
 		box(m, x, 5, -7.4, 0.5, 9, 0.5, dark2, 0.05)
 	end

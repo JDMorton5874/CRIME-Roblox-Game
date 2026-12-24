@@ -13,7 +13,7 @@ Jumps.least = 80 -- studs from the edge of the ramp to where it counts as a land
 Jumps.list = {
 	{ id = "river", name = "River Run", x = 430, y = 0.5, z = 870, yaw = 340 },
 	{ id = "row", name = "Garage Row Drop", x = 566, y = 22.5, z = 60, yaw = 280 },
-	{ id = "maple", name = "Over the Neighbours", x = -171, y = 0.5, z = -633, yaw = 285 },
+	{ id = "maple", name = "Over the Neighbors", x = -171, y = 0.5, z = -633, yaw = 285 },
 	{ id = "yard", name = "Front Yard Flight", x = -482, y = -0.3, z = -624, yaw = 219 },
 	{ id = "palm", name = "Palm Strip Leap", x = -1119, y = 1.1, z = -146, yaw = 210 },
 	{ id = "dust", name = "Dustbowl Dive", x = 1170, y = 6.1, z = 197, yaw = 94 },

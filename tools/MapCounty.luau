@@ -1040,7 +1040,7 @@ local ads = {
 	{ "HARLAN VANDAL", "Loud on purpose.", rgb(28, 30, 36), rgb(255, 92, 40) },
 	{ "OHMIC HUSH", "Say nothing. Go fast.", rgb(16, 40, 56), rgb(120, 230, 255) },
 	{ "KESSLER TAKT", "Right on time.", rgb(232, 234, 236), rgb(24, 70, 58) },
-	{ "OXLEY GRIT", "Mud is a colour.", rgb(70, 84, 48), rgb(255, 214, 90) },
+	{ "OXLEY GRIT", "Mud is a color.", rgb(70, 84, 48), rgb(255, 214, 90) },
 	{ "HOSHI KITSUNE", "Sideways since day one.", rgb(240, 96, 30), rgb(255, 255, 255) },
 	{ "SERAFINO", "Arrive late. Leave early.", rgb(150, 14, 18), rgb(255, 236, 220) },
 	{ "QUICK DIP", "New paint. No questions.", rgb(255, 72, 120), rgb(255, 255, 255) },

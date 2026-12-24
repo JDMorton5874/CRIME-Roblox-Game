@@ -499,7 +499,7 @@ local function update(dt: number)
 			local left = g.ends - os.clock()
 			table.insert(bits, left > 0 and Util.clock(left) or "LATE")
 		end
-		if g.race then
+		if g.race and Gps.race then -- over since the last picture
 			table.insert(bits, Util.lap(math.max(0, workspace:GetServerTimeNow() - Gps.race.at)))
 		end
 		E.goalInfo.Text = table.concat(bits, "   ")

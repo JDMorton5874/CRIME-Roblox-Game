@@ -36,7 +36,7 @@ Races.list = {
 		points = nodes("C33", "C43", "C53", "C52", "C42", "C41", "C31", "C32", "C22", "C23"),
 	},
 	{
-		id = "Rattlesnake", name = "Rattlesnake Rally", blurb = "One lap around the deep desert.", gold = 53, radius = 60, x = 1685, y = 7.8, z = 520, yaw = -14,
+		id = "Rattlesnake", name = "Rattlesnake Rally", blurb = "One lap around the deep desert.", gold = 36, radius = 60, x = 1685, y = 7.8, z = 520, yaw = -14,
 		points = nodes("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B1"),
 	},
 }

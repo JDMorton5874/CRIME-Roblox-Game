@@ -49,6 +49,7 @@ local function clearMarker()
 		marker.part:Destroy()
 		marker.glow:Destroy()
 		marker.gui:Destroy()
+		marker.at:Destroy()
 		marker = nil
 	end
 end
@@ -73,10 +74,9 @@ local function mark()
 	p.Color = GOLD
 	p.Transparency = 0.45
 	local glow = p:Clone()
-	glow.Size = V3(9, 21, 21)
-	glow.CFrame = CFrame.new(m.pos + V3(0, 4.8, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	glow.Material = Enum.Material.ForceField
-	glow.Transparency = 0.2
+	glow.Size = V3(6, 21, 21)
+	glow.CFrame = CFrame.new(m.pos + V3(0, 3.3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	glow.Transparency = 0.84
 	glow.Parent = workspace
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Start mission"
@@ -92,9 +92,13 @@ local function mark()
 			Hud.toast(why, "warn")
 		end
 	end)
-	local g = new("BillboardGui", { Adornee = p, Size = UDim2.fromScale(24, 7), StudsOffsetWorldSpace = V3(0, 14, 0), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	local a = Instance.new("Attachment")
+	a.Name = "Mission" .. m.id
+	a.CFrame = CFrame.new(m.pos + V3(0, 14, 0))
+	a.Parent = workspace.Terrain
+	local g = new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(26, 8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
 	Ui.label(m.from .. "\n" .. string.upper(m.name), 20, mid({ FontFace = Ui.head, TextScaled = true, TextColor3 = GOLD, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Parent = g }))
-	marker = { m = m, part = p, glow = glow, gui = g }
+	marker = { m = m, part = p, glow = glow, gui = g, at = a }
 end
 
 -- where the next mission starts, for the map
@@ -259,6 +263,7 @@ local function bombStep()
 	if not left then
 		return
 	end
+	bomb.frame.Position = UDim2.new(0.5, 0, 0, State.heat() > 0 and 92 or 58) -- below the stars
 	local low = me:GetAttribute("BombLow") or 0
 	local hot = low > 0.02
 	bomb.time.Text = string.format("%.1f", left)

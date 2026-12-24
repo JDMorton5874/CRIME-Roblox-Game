@@ -1,5 +1,5 @@
 --[[
-	Races: four time trials. The checkpoints come straight from the road network.
+	Races: five time trials. The checkpoints come straight from the road network.
 	gold is the time in seconds to beat in a class D car; faster classes have to be faster.
 ]]
 local Map = require(script.Parent.MapData)
@@ -28,7 +28,7 @@ Races.list = {
 		points = nodes("M1", "M2", "M3", "M4", "M5"),
 	},
 	{
-		id = "QuarterMile", name = "Quarter Mile", blurb = "Straight line. No excuses.", gold = 9, radius = 50, x = 1440, y = 6, z = 690, yaw = 180,
+		id = "QuarterMile", name = "Quarter Mile", blurb = "Straight line. No excuses.", gold = 8, radius = 50, x = 1440, y = 6, z = 690, yaw = 180,
 		points = { V3(1440, 6, 1020), V3(1440, 6, 1340) },
 	},
 	{

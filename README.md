@@ -34,11 +34,12 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (23 December 2026, place version 31)
+## Where it stands (23 December 2026, place version 32)
 
-Played through from start to finish in Studio, by a test bot driving with the real controls: the first mission with a
-knock-out in the middle, deliveries, a police chase with spikes and a bust, a car fire, a patient to the clinic, a tow
-job, stoplight and oil pump repairs, an ATM, an air drop and all five time trials.
+Played through in Studio by a test bot that uses the real controls: all eight missions from start to finish, a knock-out
+with a retry, giving up, the twelve stunt jumps at three speeds, the first job of a new player, three of the five time
+trials with the new driving, and before that a police chase, a fire, a patient, a tow job, repairs, an ATM and an air drop.
+In five missions the bot needed help to shake the cops or keep up with the runner, so their difficulty is a guess.
 
 **Not tested yet**
 - Two or more real players at once. The review found and fixed several problems that only show then.

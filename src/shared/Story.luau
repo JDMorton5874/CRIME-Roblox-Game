@@ -61,7 +61,7 @@ Story.list = {
 		id = "repo", name = "Repo", from = "MRS. CALLOWAY", at = { -1077, 0.6, 359, "Beach car park" }, pay = 30000, gold = 130,
 		hook = "A young man has my car. I'd like it back. The beach car park, please.",
 		stages = {
-			{ kind = "chase", text = "Ram him until he stops", car = "Raiju", top = 104, say = {
+			{ kind = "chase", text = "Ram him or stay on his tail", car = "Raiju", top = 104, say = {
 				{ "MRS. CALLOWAY", "He borrowed it in spring. It is no longer spring." }, { "MRS. CALLOWAY", "Dents are fine. Losing him is not." } } },
 			{ kind = "steal", text = "Get into the Raiju", car = "Raiju", say = { { "MRS. CALLOWAY", "Lovely. Now drive it home." } } },
 			{ kind = "escape", text = "Lose the cops", heat = 2, say = { { "MRS. CALLOWAY", "Ah. He called the police. On me, in my own car." } } },

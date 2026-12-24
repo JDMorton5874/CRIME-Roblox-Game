@@ -434,6 +434,9 @@ function play.chase(player, s, st, dt, pos)
 		end
 		return
 	end
+	if Util.dist2(at, pos) < 85 then
+		Npc.hurt(u.model, dt * 5) -- somebody on his bumper makes him careless
+	end
 	s.lost = Util.dist2(at, pos) > 620 and s.lost + dt or 0
 	if s.lost > 7 then
 		fail(player, s, "He got away")
@@ -513,10 +516,12 @@ function Missions.start()
 	Net.on("MissionRetry", { "boolean" }, 1, retry)
 	Net.on("MissionQuit", {}, 1, function(player)
 		local s = active[player]
-		if s and not s.failed then
-			s.failed = os.clock()
-			quiet(player, s)
-			Heat.clear(player)
+		if s and not s.busy then
+			if not s.failed then
+				s.failed = os.clock()
+				quiet(player, s)
+				Heat.clear(player)
+			end
 			retry(player, false)
 		end
 	end)

@@ -126,3 +126,16 @@ Road signs and licence plates. Highway green for directions, amber for actions, 
 ## Left out on purpose
 
 Jail roleplay, houses, boats, trading, mafia groups. (Guns, fire and medics were on this list and are now in the game.)
+
+## Driving feel (added 23 December 2026)
+
+The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for stunts, missions that keep moving.
+
+- All numbers are in `Config.Feel`. Grip, engine and brakes are multipliers on top of each car's own values.
+- The steering never asks for much more than the tyres can give, so a tap at 180 mph turns the car about 4 degrees.
+- A slide holds the angle the player asks for. The handbrake starts it, the gas keeps it, letting go ends it.
+- Gravity is 0.42 while flying, because 196 studs per second squared is almost five times too strong for cars of this size.
+- Slow motion on stunt jumps scales speed by the pace and gravity by its square, so the flight path stays the same.
+- Speed protects from being caught: above 80 mph the bust bar fills at a quarter of the rate.
+- Every mission stage is a checkpoint. Stars belong to the checkpoint, so failing does not clear them.
+

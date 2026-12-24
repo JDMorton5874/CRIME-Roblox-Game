@@ -173,6 +173,10 @@ local function filter()
 				local can = kind == "hot" and m:GetAttribute("BoostedBy") == me.UserId or kind ~= "hot" and (m:GetAttribute("OwnerId") == me.UserId or kind == "team" and m:GetAttribute("Team") == team)
 				drive.Enabled = can and not seated and not m:GetAttribute("Driver")
 			end
+			local story = m.PrimaryPart:FindFirstChild("MissionPrompt") -- works from your own car, like a boost
+			if story then
+				story.Enabled = m:GetAttribute("BoostedBy") == me.UserId and State.driving ~= m
+			end
 			if ride then
 				ride.Enabled = not seated and m:GetAttribute("Driver") ~= nil and pass.Occupant == nil
 			end

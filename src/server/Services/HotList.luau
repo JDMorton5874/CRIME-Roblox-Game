@@ -203,6 +203,9 @@ local function start(player: Player, id: number)
 	if running(player) then
 		return false, "One hot car at a time."
 	end
+	if player:GetAttribute("Mission") then
+		return false, "Finish your mission first."
+	end
 	if (pos - Vector3.new(e.x, e.y, e.z)).Magnitude > 26 then
 		return false, "Get closer."
 	end

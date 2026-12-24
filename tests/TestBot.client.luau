@@ -7,6 +7,9 @@ local M = me.PlayerScripts:WaitForChild("Client"):WaitForChild("Modules")
 local Drive, Gps, State = require(M.Drive), require(M.Gps), require(M.State)
 local Net = require(RS.Shared.Net)
 local Util = require(RS.Shared.Util)
+local groundOnly = RaycastParams.new()
+groundOnly.FilterType = Enum.RaycastFilterType.Include
+groundOnly.FilterDescendantsInstances = { workspace:WaitForChild("Map"), workspace.Terrain }
 local bot = { on = false, max = 999, stuck = 0, crashes = 0, top = 0 }
 State.on("crash", function() bot.crashes += 1 end)
 local function ahead(pos, dist)
@@ -58,7 +61,7 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 	end
 	local want = math.min(bot.max, 300 / (1 + bend * 3.4))
-	if not g.race then want = math.min(want, goalDist * 0.9 + (goalDist < 24 and -20 or 4)) end
+	if not g.race and not bot.ram then want = math.min(want, goalDist * 0.9 + (goalDist < 24 and -20 or 4)) end
 	if back > 0 then
 		back -= dt
 		t.gas, t.brake = false, true
@@ -236,6 +239,104 @@ local function run(code)
 		local t1 = os.clock()
 		while os.clock() - t1 < 1.5 do RunService.PostSimulation:Wait() if math.abs(Drive.slip) < 0.03 and math.abs(r.AssemblyAngularVelocity.Y) < 0.1 then break end end
 		return string.format("weave at %d mph: slip %.1f deg, turn rate %.2f rad/s, straight after %.2fs, sideways %.0f", args[1], slip, turn, os.clock() - t1, p0:PointToObjectSpace(r.Position).X)
+	end
+	-- mission <id>: plays a whole mission with the real controls and writes down how long every stage took
+	if word == "mission" then
+		local Story, Jumps = require(RS.Shared.Story), require(RS.Shared.StuntJumps)
+		local Map = require(RS.Shared.MapData)
+		local m = Story[args[1]]
+		local ask = RS.TestAsk
+		local log = {}
+		local function say(...) table.insert(log, string.format(...)) end
+		if not bot.ears then
+			bot.ears = {}
+			Net.on("MissionFailed", function(d) bot.ears.fail = d.why end)
+			Net.on("MissionPassed", function(d) bot.ears.pass = d end)
+		end
+		table.clear(bot.ears)
+		local ok, why = Net.ask("Mission", m.id)
+		if not ok then return "refused: " .. tostring(why) end
+		local t0, fails, cur, from = os.clock(), 0, 0, os.clock()
+		while not bot.ears.pass and os.clock() - t0 < (args[2] or 300) do
+			task.wait(0.1)
+			local job = State.job
+			if bot.ears.fail then
+				say("  FAILED: %s after %.0fs, pos %s", bot.ears.fail, os.clock() - from, tostring(State.position()))
+				bot.ears.fail = nil
+				fails += 1
+				bot.on = false
+				if fails > 4 then Net.send("MissionRetry", false) return table.concat(log, "\n") .. "\ngave up" end
+				task.wait(1)
+				local r0 = os.clock()
+				Net.send("MissionRetry", true)
+				task.wait(0.5)
+				while me:GetAttribute("Moving") or not State.driving do task.wait() if os.clock() - r0 > 12 then break end end
+				say("  back in the %s after %.1fs", State.driving and State.driving:GetAttribute("CarId") or "nothing", os.clock() - r0)
+				cur = 0
+			end
+			if job and job.kind == "mission" then
+				local st = m.stages[job.stage]
+				if job.stage ~= cur then
+					if cur > 0 then say("%d %s %.1fs", cur, m.stages[cur].kind, os.clock() - from) end
+					cur, from = job.stage, os.clock()
+					State.set("waypoint", nil)
+					bot.crashes = 0
+				end
+				local pos = State.position()
+				if st.kind == "steal" then
+					local d = job.x and Util.dist2(pos, Vector3.new(job.x, 0, job.z)) or 999
+					bot.on = d > 16
+					if d <= 17 then
+						for k in Drive.touch do Drive.touch[k] = false end
+						Drive.touch.brake = Drive.mph > 3
+						for _, c in workspace.Vehicles:GetChildren() do
+							local p = c:GetAttribute("Mission") == m.id and c.PrimaryPart and c.PrimaryPart:FindFirstChild("MissionPrompt")
+							if p and State.driving ~= c then p:InputHoldBegin() task.wait(0.5) p:InputHoldEnd() task.wait(1) end
+						end
+						Drive.touch.brake = false
+					end
+				elseif st.kind == "escape" then
+					if not State.waypoint then
+						local best, bd
+						for _, r in Map.Resprays do local q = Vector3.new(r.x, r.y, r.z) local d = Util.dist2(q, pos) if not bd or d < bd then best, bd = q, d end end
+						State.set("waypoint", best)
+					end
+					bot.on = true
+					if os.clock() - from > 75 then say("  helped out of %d stars", State.heat()) ask:InvokeServer("heat 0") task.wait(1) end
+				elseif st.kind == "bomb" then
+					if not State.waypoint or Util.dist2(State.waypoint, pos) < 160 then
+						bot.lap = (bot.lap or 0) % 4 + 1
+						local n = Map.Nodes[({ "R14", "R17", "R25", "R2" })[bot.lap]]
+						State.set("waypoint", Vector3.new(n[1], n[3] or 0, n[2]))
+					end
+					bot.on = true
+				elseif st.kind == "jump" then
+					bot.on = false
+					local j = Jumps[st.id]
+					local a = j.base * CFrame.new(0, 3, 165)
+					local h = workspace:Raycast(a.Position + Vector3.new(0, 14, 0), Vector3.new(0, -40, 0), groundOnly)
+					say("  tp for the jump: %s", tostring(ask:InvokeServer(string.format("tp %.1f %.1f %.1f %.1f", a.X, h and h.Position.Y + 2.4 or a.Y, a.Z, j.yaw))))
+					task.wait(1.5)
+					local r = State.driving and State.driving.PrimaryPart
+					if r then
+						r.AssemblyLinearVelocity = r.CFrame.LookVector * 145
+						Drive.touch.gas = true
+						local w = os.clock()
+						while State.job and State.job.stage == cur and os.clock() - w < 9 do task.wait() end
+						Drive.touch.gas = false
+					end
+				else
+					bot.on = true
+				end
+				bot.ram = st.kind == "chase"
+			end
+		end
+		bot.ram = false
+		stop()
+		State.set("waypoint", nil)
+		local d = bot.ears.pass
+		say("%d %s %.1fs", cur, m.stages[cur] and m.stages[cur].kind or "?", os.clock() - from)
+		return m.name .. (d and string.format(": PASSED in %.1fs, %s, $%d", d.time, Story.medals[d.medal], d.pay) or ": NOT DONE, stage " .. cur) .. "\n" .. table.concat(log, "\n")
 	end
 	if word == "rec" then
 		local root, out, last, ups, jump, prev, t0 = State.driving.PrimaryPart, {}, Drive.gear, 0, 0, Drive.rpm, os.clock()

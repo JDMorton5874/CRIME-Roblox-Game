@@ -203,5 +203,6 @@ function cmd.want(_, kind)
 	end
 	return "none"
 end
+function cmd.story(p, n) R.Data.get(p).story.at = tonumber(n) R.Data.touch(p, "story") return "story " .. n end
 function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
 print("TEST server ready")

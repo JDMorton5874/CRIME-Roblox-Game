@@ -554,7 +554,7 @@ local function runnerStep(u, dt)
 	local pos = u.root.Position
 	local near, nd = nil, math.huge
 	for _, p in Players:GetPlayers() do
-		if p:GetAttribute("Team") == "Police" then
+		if p == u.chaser or not u.chaser and p:GetAttribute("Team") == "Police" then
 			local q = Vehicles.position(p)
 			if q and Util.dist2(q, pos) < nd then
 				near, nd = q, Util.dist2(q, pos)
@@ -567,6 +567,11 @@ local function runnerStep(u, dt)
 		extend(u)
 	end
 	local top = (u.top or 100) * MPH * (0.45 + 0.55 * u.hp / 100)
+	if u.chaser then
+		-- a chase in a mission does not go on forever: the longer it takes, the more he slows down
+		u.tired = math.min((u.tired or 0) + dt / 90, 0.38)
+		top *= 1 - u.tired
+	end
 	-- flat out only while somebody is right behind. Further away it eases off, so a chase can always be caught up
 	top *= Util.lerp(1, 0.52, math.clamp((nd - 110) / 230, 0, 1))
 	drive(u, ahead(u, pos, 13 + u.speed * 0.24), u.hp <= 0 and 0 or bendSpeed(u, pos, top), dt, 46)

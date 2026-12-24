@@ -9,7 +9,10 @@ your garage, or clock in as police, rescue or county works.
 |---|---|
 | **County** | 4,600 x 3,040 studs: a city, suburbs, docks, a mountain road, a big desert with a second town, one ring highway |
 | **Cars** | 22 cars and trucks from six invented brands, with real lamps, indicators and high beam, five-speed gearboxes and tyre grip |
-| **Street crew** | Hot List boosts, blueprints, garage rent, ATMs, parcels, five time trials, guns, a car-door shield |
+| **Driving** | Arcade, not a simulator: cars bite and stop hard, the handbrake throws the tail out and the gas holds the slide, slipstream behind other cars, a perfect start on GO, flips and barrel rolls in the air |
+| **Story** | Eight missions with three contacts, stages that escalate, checkpoints and a retry that takes half a second |
+| **Stunts** | Twelve stunt jumps with slow motion and a side camera, five time trials, style combos |
+| **Street crew** | Hot List boosts, blueprints, garage rent, ATMs, parcels, guns, a car-door shield |
 | **Police** | Runners to chase, spike strips, tasers, shields, rifles from higher levels, backup. Players up to level 5 are protected |
 | **Rescue 18** | Fires, patients, lost hikers, air drops called in with flares |
 | **County Works** | Broken stoplights, oil pumps, solar farms, and towing with real trailer physics |

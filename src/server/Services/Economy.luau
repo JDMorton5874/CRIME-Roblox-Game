@@ -11,7 +11,7 @@ local Data = require(script.Parent.Data)
 local Economy = {}
 
 -- the kinds of pay that count as a job for VIP
-local jobs = { ["Delivery"] = true, ["Runner busted"] = true, ["Fire out"] = true, ["Patient treated"] = true, ["Towed"] = true, ["Parcel delivered"] = true, ["All delivered"] = true, ["Safe and on time"] = true, ["Late, but safe"] = true, ["Repair done"] = true, ["Supplies delivered"] = true, ["ATM cracked"] = true, ["First on scene"] = true, ["Backup"] = true, ["Bust"] = true }
+local jobs = { ["Delivery"] = true, ["Runner busted"] = true, ["Fire out"] = true, ["Patient treated"] = true, ["Towed"] = true, ["Parcel delivered"] = true, ["All delivered"] = true, ["Safe and on time"] = true, ["Late, but safe"] = true, ["Repair done"] = true, ["Supplies delivered"] = true, ["ATM cracked"] = true, ["First on scene"] = true, ["Backup"] = true, ["Bust"] = true, ["Mission"] = true }
 
 local function stat(player, name, value)
 	local folder = player:FindFirstChild("leaderstats")

@@ -15,6 +15,7 @@ local Map = require(Shared.MapData)
 local Net = require(Shared.Net)
 local Races = require(Shared.Races)
 local Spots = require(Shared.MapSpots)
+local Story = require(Shared.Story)
 local Teams = require(Shared.Teams)
 local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
@@ -130,6 +131,14 @@ local function duty(): (string, { any })
 			job and { "Then " .. job.title:lower(), false } or nil,
 		}
 	end
+	if job and job.kind == "mission" then
+		local m = Story[job.mission]
+		local list = {}
+		for i = math.clamp(job.stage - 1, 1, math.max(1, #m.stages - 3)), #m.stages do
+			table.insert(list, { m.stages[i].text, i < job.stage })
+		end
+		return m.name, list
+	end
 	if job then
 		return job.title, { { "Drive to " .. job.place, false }, { "Stop there", false } }
 	end
@@ -208,7 +217,7 @@ local function apps(): { any }
 	local list
 	if team == "Street" then
 		list = {
-			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
+			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F3AC, "Missions", "story" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
 		}
 	else
 		list = {
@@ -249,6 +258,39 @@ pages.home = {
 			end
 			if a[5] and Hud.dots[a[5]] then
 				new("Frame", { BackgroundColor3 = C.red, Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -18, 0, 6), ZIndex = 4, Parent = b }, { Ui.corner(7) })
+			end
+		end
+	end,
+}
+
+-- the whole story: what is done, what is next, and every old mission to play again for a better medal
+pages.story = {
+	title = "MISSIONS",
+	draw = function(f)
+		local s = Ui.scroll(f)
+		Ui.list(8).Parent = s
+		local story = State.data.story or { at = 0, medals = {} }
+		if me:GetAttribute("Mission") then
+			rowButton(s, utf8.char(0x1F3AC), "On a mission", "Leave it and come back later", "QUIT", function()
+				Phone.close()
+				Net.send("MissionQuit")
+			end, 0)
+		end
+		if (State.data.tut or 0) < 5 then
+			empty(s, "Marlow wants to see how you drive first. Follow the arrows.")
+			return
+		end
+		for i, m in Story.list do
+			local medal = story.medals[m.id]
+			if i <= story.at + 1 then
+				local text = medal and Story.medals[medal] .. "  " .. Util.lap(story.times[m.id] or 0) or m.from .. ", " .. m.place
+				rowButton(s, medal and utf8.char(({ 0x1F947, 0x1F948, 0x1F949 })[medal]) or utf8.char(0x2757), i .. ". " .. m.name, text, medal and "AGAIN" or "GO", function()
+					Phone.close()
+					Hud.pickMission(m)
+					Hud.toast("Follow the arrows to " .. m.place, "good")
+				end, i)
+			else
+				rowButton(s, utf8.char(0x1F512), i .. ". ???", "Finish the one before", nil, nil, i)
 			end
 		end
 	end,

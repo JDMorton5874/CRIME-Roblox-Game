@@ -161,6 +161,9 @@ local function switch(player: Player, team: string)
 	if HotList.running(player) then
 		return false, "Deliver the hot car first."
 	end
+	if player:GetAttribute("Mission") then
+		return false, "Finish your mission first."
+	end
 	if os.clock() - (lastSwitch[player] or -99) < 4 then
 		return false, "One second."
 	end
@@ -320,6 +323,9 @@ function Crews.start()
 		end
 		if HotList.running(player) then
 			return false, "Deliver the hot car first."
+		end
+		if player:GetAttribute("Mission") then
+			return false, "Finish your mission first."
 		end
 		task.spawn(wake, player, "garage")
 		return true

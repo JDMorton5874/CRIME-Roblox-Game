@@ -22,6 +22,7 @@ local V3 = Vector3.new
 local Heat = {}
 local state = {} -- [player] = { unseen, bust, spray }
 local repeats = {} -- [cop id .. suspect id] = how often this pair met today
+Heat.caught = nil :: ((Player, string) -> boolean)? -- the missions: true means they deal with it
 local carHook: ((Player) -> number)? = nil -- tells the Hot List that a car was lost, returns its payout
 local copsByStars = { 1, 2, 3, 3, 4 }
 
@@ -77,6 +78,10 @@ end
 -- Dying or resetting while wanted is no way out: the hot car is gone and it costs the same as a bust
 function Heat.fell(player: Player)
 	local stars, data = Heat.get(player), Data.get(player)
+	if Heat.caught and Heat.caught(player, "down") then
+		Heat.clear(player)
+		return
+	end
 	if stars == 0 or not data then
 		return
 	end
@@ -127,6 +132,10 @@ local function busted(player: Player, officers: { Player })
 	local stars = Heat.get(player)
 	local data = Data.get(player)
 	if not data then
+		return
+	end
+	if Heat.caught and Heat.caught(player, "bust") then
+		Heat.clear(player)
 		return
 	end
 	local payout = carHook and carHook(player) or 0

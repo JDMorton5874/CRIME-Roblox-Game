@@ -14,6 +14,11 @@ local Vehicles = require(script.Parent.Vehicles)
 
 local Stunts = {}
 local flying: { [Player]: any } = {}
+local hooks = {}
+-- fn(player, id) runs after every good landing
+function Stunts.onLand(fn)
+	table.insert(hooks, fn)
+end
 
 local function where(player: Player, id: string): (any, Model?, Vector3?)
 	local j = Jumps[id]
@@ -65,6 +70,9 @@ local function landed(player: Player, id: string)
 		Net.all("News", player.DisplayName .. " landed every stunt jump in the county", player.UserId)
 	end
 	Net.send(player, "Stunt", { id = id, far = math.floor(far), first = first, n = n, all = all })
+	for _, fn in hooks do
+		task.spawn(fn, player, id)
+	end
 end
 
 function Stunts.start()

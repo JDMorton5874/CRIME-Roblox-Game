@@ -49,6 +49,7 @@ local function fresh()
 		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0 },
 		medals = {},
 		jumps = {}, -- [stunt jump id] = best distance
+		story = { at = 0, medals = {}, times = {} }, -- at is the number of the last mission that was passed
 		daily = { day = 0, streak = 0 },
 		codes = {},
 		receipts = {}, -- newest purchase ids, so nothing is ever handed out twice

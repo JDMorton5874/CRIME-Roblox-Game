@@ -299,7 +299,6 @@ function Vehicles.park(model: Model)
 	end
 end
 
--- Puts a car somewhere else, driver and all
 -- for a moment sudden changes of speed do not count as a crash (the slow motion of a stunt jump)
 function Vehicles.spare(model: Model, seconds: number)
 	local w = watch[model]
@@ -308,6 +307,7 @@ function Vehicles.spare(model: Model, seconds: number)
 	end
 end
 
+-- Puts a car somewhere else, driver and all
 function Vehicles.place(model: Model, cf: CFrame)
 	local root = model.PrimaryPart :: BasePart
 	local to = cf * CFrame.new(0, model:GetAttribute("RootY") + 0.3, 0)

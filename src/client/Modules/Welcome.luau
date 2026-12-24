@@ -152,6 +152,9 @@ local function tip(text: string, keys: { string }?, time: number?)
 	task.spawn(function()
 		tipGui = tipGui or Ui.screen("Tips", 7)
 		while #queue > 0 do
+			while me:GetAttribute("Mission") do
+				task.wait(1) -- somebody else is talking
+			end
 			local q = table.remove(queue, 1)
 			local touch = Ui.isTouch()
 			local f = new("Frame", { BackgroundColor3 = C.sign, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(0.5, 1), Position = touch and UDim2.new(0.5, 0, 0.62, 0) or UDim2.new(0.5, 0, 1, -98), Parent = tipGui }, { Ui.corner(12), Ui.stroke(rgb(255, 255, 255), 2, 0.1), Ui.pad(16, 0), Ui.list(10, true, { VerticalAlignment = Enum.VerticalAlignment.Center }) })

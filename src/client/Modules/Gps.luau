@@ -14,6 +14,7 @@ local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
 local Races = require(Shared.Races)
 local Jumps = require(Shared.StuntJumps)
+local Story = require(Shared.Story)
 local Roads = require(Shared.Roads)
 local Util = require(Shared.Util)
 local State = require(script.Parent.State)
@@ -76,8 +77,8 @@ function Gps.goal(): any
 		return { title = r.race.name, detail = "Checkpoint " .. r.i .. " of " .. #r.race.points, pos = r.race.points[r.i], color = C.amber, race = true }
 	end
 	local job = State.job
-	if job then
-		return { title = job.title, detail = job.place, pos = V3(job.x, job.y or 0, job.z), color = C.good, ends = job.ends, pay = job.pay }
+	if job and (job.x or not State.waypoint) then -- a job without a place leaves room for your own marker
+		return { title = job.title, detail = job.place, pos = job.x and V3(job.x, job.y or 0, job.z) or nil, color = C.good, ends = job.ends, pay = job.pay }
 	end
 	local team = State.team()
 	local pos = State.position()
@@ -172,6 +173,10 @@ function Gps.blips(): { any }
 		if not (State.data.jumps and State.data.jumps[j.id]) then
 			add(V3(j.x, j.y, j.z), emoji(0x2B50), rgb(150, 78, 20), "Stunt jump", false, 16)
 		end
+	end
+	local next_ = team == "Street" and not me:GetAttribute("Mission") and (State.data.tut or 0) >= 5 and Story.next(State.data.story)
+	if next_ then
+		add(next_.pos, "M", rgb(196, 140, 20), "Mission: " .. next_.name, true, 24)
 	end
 	if Gps.crate then
 		add(Gps.crate.pos, emoji(0x1F4E6), rgb(150, 96, 40), "Crate drop", true, 24)

@@ -81,6 +81,9 @@ local function raceStart(player: Player, id: string)
 	if type(race) ~= "table" or not race.points or not model then
 		return false, "You need a car for this."
 	end
+	if player:GetAttribute("Mission") then
+		return false, "Finish your mission first."
+	end
 	if model:GetAttribute("Kind") == "hot" or Heat.get(player) > 0 then
 		return false, "Not with the cops around."
 	end
@@ -255,7 +258,7 @@ local function courierStart(player: Player)
 	if not pos or player:GetAttribute("Team") ~= "Street" then
 		return false, "Clock off first."
 	end
-	if courier[player] or HotList.running(player) or Heat.get(player) > 0 then
+	if courier[player] or HotList.running(player) or Heat.get(player) > 0 or player:GetAttribute("Mission") then
 		return false, "Finish what you're doing first."
 	end
 	if not Vehicles.of(player) then

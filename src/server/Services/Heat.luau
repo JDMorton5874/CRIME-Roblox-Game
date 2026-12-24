@@ -297,7 +297,7 @@ local function sprayStep(dt: number)
 				local inside = math.abs(p.X) < zone.Size.X / 2 and math.abs(p.Z) < zone.Size.Z / 2
 				local s = state[player] or { unseen = 0, bust = 0, spray = 0 }
 				state[player] = s
-				local needs = Heat.get(player) > 0 or (model:GetAttribute("Hp") or 100) < 95
+				local needs = Heat.get(player) > 0 or (model:GetAttribute("Hp") or 100) < 95 or model:GetAttribute("Dents") ~= nil
 				if inside and needs and Vehicles.speed(player) < 30 and os.clock() > (s.sprayWait or 0) then
 					if Heat.get(player) > 0 and Heat.watched(player) then
 						if os.clock() > (s.sprayTold or 0) then

@@ -151,6 +151,27 @@ function cmd.behind(p, id, gap)
 	end
 	return "no runner"
 end
+-- puts my car next to the closest car of the county: ram <gap> <side> <turn>
+function cmd.ram(p, gap, side, turn)
+	local best, bd = nil, math.huge
+	for _, m in workspace.Npc:GetChildren() do
+		local r = m.PrimaryPart
+		if r and m.Name ~= "Old" and r.AssemblyLinearVelocity.Magnitude > 20 then
+			local d = (r.Position - R.Vehicles.position(p)).Magnitude
+			if d < bd then best, bd = m, d end
+		end
+	end
+	if not best then return "no traffic" end
+	for _, m in workspace.Npc:GetChildren() do if m.Name == "Target" then m.Name = "Old" end end
+	local r = best.PrimaryPart
+	local look = (r.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Unit
+	local at = r.Position - look * tonumber(gap) + look:Cross(Vector3.yAxis) * tonumber(side or 0)
+	local hit = R.Vehicles.ground(at)
+	local cf = CFrame.lookAt(hit.Position, hit.Position + look) * CFrame.Angles(0, math.rad(tonumber(turn or 0)), 0)
+	R.Vehicles.place(R.Vehicles.of(p), cf)
+	best.Name = "Target"
+	return "behind " .. tostring(best:GetAttribute("CarId")) .. string.format(" doing %.0f", r.AssemblyLinearVelocity.Magnitude / 1.2)
+end
 local function unitOf(id) for _, c in R.Calls.list() do if c.id == tonumber(id) then return c.unit end end end
 -- lays my spike strip 45 studs in front of the runner, the way it drives
 function cmd.trap(p, id)

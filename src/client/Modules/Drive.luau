@@ -44,6 +44,7 @@ Drive.air = 0 -- seconds since the wheels left the ground
 Drive.back = false -- looking over the shoulder
 Drive.aim = false -- true while a gun is out, the camera then follows the mouse
 Drive.combo = { score = 0, mult = 1, label = "", left = 0 }
+Drive.scrape = nil :: any -- { at, along, out, speed } while the bodywork rubs along something
 Drive.comp = { FL = 0, FR = 0, RL = 0, RR = 0 } -- spring travel for the wheel pictures
 
 local car: any = nil
@@ -450,6 +451,122 @@ local function clear(c)
 	end
 end
 
+-- What a crash does to the car. Momentum and angular momentum decide, the tyres have next to no say while it lasts:
+-- a hit in the middle stops the car, a hit on a corner spins it, and lighter cars are thrown out of the way.
+local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
+	local root, model = c.root, c.model
+	local into = Util.flat(shock)
+	if into.Magnitude < 1 then
+		return
+	end
+	local hard = into.Magnitude
+	into = into.Unit
+	local halfL, halfW = (model:GetAttribute("Length") or 19) / 2, root.Size.X / 2 + 0.15
+	local fwd, right = cf.LookVector, cf.RightVector
+	local across = into:Cross(V3(0, 1, 0))
+	local wide = math.abs(across:Dot(right)) * halfW + math.abs(across:Dot(fwd)) * halfL
+	local deep = math.min(halfW / math.max(math.abs(into:Dot(right)), 0.01), halfL / math.max(math.abs(into:Dot(fwd)), 0.01))
+
+	-- a car of the county?
+	local npc = workspace:FindFirstChild("Npc")
+	local other: any
+	local nearest = halfL * 2 + 9
+	for _, m in npc and npc:GetChildren() or {} do
+		local r = m:IsA("Model") and m.PrimaryPart
+		if r then
+			local to = r.Position - root.Position
+			local d = to.Magnitude
+			if d < nearest and to:Dot(into) > 0 and math.abs(to.Y) < 6 then
+				-- its bodywork has to reach the side of this car that was hit
+				local p = r.CFrame:PointToObjectSpace(root.Position + into * math.min(deep, d))
+				if math.abs(p.X) < r.Size.X / 2 + 3 + halfW * 0.6 and math.abs(p.Z) < r.Size.Z / 2 + 3 + halfW * 0.6 then
+					other, nearest = m, d
+				end
+			end
+		end
+	end
+
+	-- where along the bodywork it touched: the shortest of seven feelers
+	local lever, sum = 0, 0
+	local at = root.Position + into * deep
+	if other then
+		local to = other.PrimaryPart.Position - root.Position
+		lever = math.clamp(to:Dot(across) * 0.5, -wide, wide)
+		at = root.Position + across * lever + into * deep
+	else
+		for i = -3, 3 do
+			local s = i / 3 * wide * 0.92
+			local hit = workspace:Raycast(root.Position + across * s + V3(0, 0.4, 0) - into * 1, into * (wide + deep + 5), params)
+			if hit then
+				local w = 1 / math.max(hit.Distance, 1) ^ 3
+				lever += s * w
+				sum += w
+			end
+		end
+		lever = sum > 0 and lever / sum or 0
+		local hit = workspace:Raycast(root.Position + across * lever + V3(0, 0.4, 0), into * (deep + 5), params)
+		if hit then
+			at = hit.Position
+		else
+			at += across * lever
+		end
+	end
+
+	local push, spin = Vector3.zero, 0
+	local closing = other and math.max((c.lastVel - other.PrimaryPart.AssemblyLinearVelocity):Dot(into), 0) or 0
+	if other and closing > 28 then
+		-- m1 v1 + m2 v2 = m1 v1' + m2 v2': the heavier car keeps more of its speed
+		local m1, m2 = root.AssemblyMass, other.PrimaryPart.AssemblyMass / 0.42 -- (they are built lighter than they look)
+		local before = c.lastVel
+		local restitution = 0.3
+		local j = (1 + restitution) * closing / (1 / m1 + 1 / m2)
+		push = into * math.min(j / m2, 120)
+		hard = math.min(closing, 150)
+		local arm = at - other.PrimaryPart.Position
+		spin = math.clamp(arm:Cross(push).Y / 62, -5, 5)
+		-- For a blink both cars move as one while the metal folds. The other car belongs to the server, so it needs that
+		-- blink to get going. Then this car gets back what the momentum left it.
+		local was = other.PrimaryPart.AssemblyLinearVelocity:Dot(into)
+		local along = before:Dot(into) - j / m1
+		root.AssemblyLinearVelocity = before + into * (math.min(along, was + 4) - before:Dot(into))
+		c.crush = { other = other.PrimaryPart, into = into, along = along, from = was + push.Magnitude * 0.4, left = 0.6 }
+	elseif not other then
+		-- most of the energy goes into bending metal, only a little comes back
+		root.AssemblyLinearVelocity = vel - into * hard * 0.1
+	end
+
+	if hard > 40 then
+		local k2 = (halfL * halfL + halfW * halfW) / 3 * 1.7
+		local kick = (across * lever + into * deep):Cross(-into * hard * (other and 0.45 or 1)).Y / k2
+		local nose = math.clamp(hard * 0.011, 0, 1.5)
+		root.AssemblyAngularVelocity += V3(0, math.clamp(kick, -4.4, 4.4), 0) + V3(0, 1, 0):Cross(into) * nose
+		root.AssemblyLinearVelocity += V3(0, math.min(hard * 0.07, 9), 0)
+		c.stunFor = math.clamp(hard / 130, 0.25, 0.85)
+		c.stun = c.stunFor
+		c.loose, c.throw = 0, 0
+	end
+	State.fire("impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin })
+	c.lastVel = root.AssemblyLinearVelocity
+	return true
+end
+
+-- Is the side of the car rubbing along something?
+local function rubbing(c, cf: CFrame, vel: Vector3, speed: number)
+	if speed < 22 then
+		return nil
+	end
+	local halfL, reach = (c.model:GetAttribute("Length") or 19) / 2, c.root.Size.X / 2 + 0.55
+	for _, s in { -1, 1 } do
+		for _, z in { -halfL * 0.72, halfL * 0.72 } do
+			local hit = workspace:Raycast(cf * V3(0, 0.3, z), cf.RightVector * s * reach, params)
+			if hit and math.abs(hit.Normal.Y) < 0.4 and hit.Instance.CanCollide and hit.Instance ~= workspace.Terrain and hit.Instance.Transparency < 0.9 then
+				return { at = hit.Position + hit.Normal * 0.1, along = vel.Unit, out = hit.Normal, speed = speed }
+			end
+		end
+	end
+	return nil
+end
+
 local function step(dt: number)
 	local c = car
 	if not c or not c.root.Parent then
@@ -488,6 +605,10 @@ local function step(dt: number)
 	local pull = 60 * MPH / (model:GetAttribute("Zero") or 5) * 1.3 * FEEL.Pull
 	local grip = (model:GetAttribute("Grip") or 1) * FEEL.Grip
 	local slide = model:GetAttribute("Slide") or 0.4
+	-- shaken after a crash: for a moment the car goes where the impact sends it
+	c.stun = math.max(0, (c.stun or 0) - dt)
+	local dazed = c.stun > 0 and math.clamp(c.stun / c.stunFor, 0.25, 1) or 0
+	grip *= 1 - dazed * 0.55
 	local dirt = model:GetAttribute("Dirt") or 0
 	local axle = model:GetAttribute("Drive") or "R"
 	if wrecked then
@@ -720,7 +841,8 @@ local function step(dt: number)
 		-- never faster than the tyres can follow, so the car does not swap ends at speed. The handbrake may do that.
 		local more = Util.lerp(1.35, 1.04, math.clamp(speed / 150, 0, 1))
 		want = math.clamp(want, -limit * more, limit * more)
-		if not drifting and v > 20 then
+		gain *= 1 - dazed * 0.93
+		if not drifting and v > 20 and dazed == 0 then
 			-- past the grip of the tyres the nose washes wide and the car stays behind it, it never swaps ends by accident
 			local over = math.clamp((math.abs(slip) - 0.1) / 0.16, 0, 1)
 			want += (c.course + slip * 4 - want) * over
@@ -746,7 +868,7 @@ local function step(dt: number)
 		local level = ground.Magnitude > 0.1 and ground.Unit or up
 		local flatSpin = ang - up * ang:Dot(up)
 		-- loose enough to lean into corners, tight enough to stay on its wheels
-		assist += (up:Cross(level) * 190 - flatSpin * 15) * mass
+		assist += (up:Cross(level) * 190 - flatSpin * 15) * mass * (1 - dazed * 0.6)
 		-- weight transfer: the body leans on its outer wheels, tall cars more than low ones
 		local sideways = math.clamp(c.course * v, -260, 260)
 		c.leanNow = (c.leanNow or 0) + (sideways - (c.leanNow or 0)) * math.min(1, dt * 6)
@@ -773,6 +895,20 @@ local function step(dt: number)
 	end
 	Drive.air = c.air
 	c.torque.Torque = assist
+
+	local crush = c.crush
+	if crush then
+		crush.left -= dt
+		local gone = not crush.other.Parent or crush.left <= 0
+		if gone or crush.other.AssemblyLinearVelocity:Dot(crush.into) > crush.from then
+			c.crush = nil
+			local have = root.AssemblyLinearVelocity:Dot(crush.into)
+			if not gone and have < crush.along then
+				root.AssemblyLinearVelocity += crush.into * (crush.along - have) * 0.9
+				c.quiet = os.clock() + 0.2
+			end
+		end
+	end
 
 	-- upside down for a while: put it back on its wheels
 	-- full throttle and going nowhere: offer the way out
@@ -830,15 +966,19 @@ local function step(dt: number)
 	local hitBy = shock.Magnitude
 	if hitBy > 34 and c.lastVel.Magnitude > 24 and os.clock() > (c.quiet or 0) then
 		c.quiet = os.clock() + 0.35
-		Audio.at("crash", root.Position, math.clamp(hitBy / 90, 0.35, 1.2), 1.1 - math.min(hitBy / 400, 0.3))
 		State.fire("crash", hitBy)
 		Drive.shake = math.min(hitBy / 60, 1.4)
+		if smash(c, cf, vel, shock) then
+			vel = c.lastVel
+			v = vel:Dot(fwd)
+		end
 		if hitBy > 55 then
 			Drive.dropCombo()
 		end
 	end
 	c.lastVel = vel
 	c.lastV = v
+	Drive.scrape = rubbing(c, cf, vel, speed)
 
 	-- gears: the dial, the sound, and a short breath when the box changes up
 	local ratio = math.clamp(math.abs(v) / (c.pace or 1) / math.max(top, 1), 0, 1.1)
@@ -1012,6 +1152,7 @@ end
 -- ---------------------------------------------------- getting in and out
 
 local function stop()
+	Drive.scrape = nil
 	if not car then
 		return
 	end

@@ -414,7 +414,7 @@ function Garages.start()
 			task.wait(1)
 			for player in slot do
 				local m = Vehicles.of(player)
-				if m and (m:GetAttribute("Hp") or 100) < 100 and m:GetAttribute("Kind") == "own" and Garages.inside(player) then
+				if m and ((m:GetAttribute("Hp") or 100) < 100 or m:GetAttribute("Dents")) and m:GetAttribute("Kind") == "own" and Garages.inside(player) then
 					Vehicles.fix(m)
 					Net.send(player, "Toast", "Good as new.", "good")
 				end

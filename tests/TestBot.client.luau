@@ -194,6 +194,31 @@ local function run(code)
 		return string.format("%.0f,%.1f,%.0f mph %d", r.Position.X, r.Position.Y, r.Position.Z, Drive.mph)
 	end
 	if word == "feel" then require(RS.Shared.Config).Feel[args[1]] = args[2] return args[1] .. "=" .. args[2] end
+	-- hit <mph> <seconds>: drives into the car called Target and writes down what both do
+	if word == "hit" then
+		local r, k = State.driving.PrimaryPart, Drive.touch
+		local t = nil
+		for _ = 1, 40 do t = workspace.Npc:FindFirstChild("Target") if t and t.PrimaryPart then break end task.wait(0.05) end
+		if not t then return "target not here" end
+		local o = t.PrimaryPart
+		r.AssemblyLinearVelocity = r.CFrame.LookVector * args[1] * 1.2
+		k.gas = true
+		local t0, out = os.clock(), {}
+		local yaw0 = select(2, o.CFrame:ToOrientation())
+		while os.clock() - t0 < args[2] and o.Parent do
+			RunService.PostSimulation:Wait()
+			-- steers at it
+			local rel = r.CFrame:PointToObjectSpace(o.Position)
+			local a = math.atan2(rel.X, -rel.Z)
+			k.left, k.right = a < -0.04 and rel.Z < 0, a > 0.04 and rel.Z < 0
+			if #out < (os.clock() - t0) / 0.25 then
+				local _, y = o.CFrame:ToOrientation()
+				table.insert(out, string.format("%d/%d d%d y%d", Drive.mph, o.AssemblyLinearVelocity.Magnitude / 1.2, (o.Position - r.Position).Magnitude, math.deg(y - yaw0)))
+			end
+		end
+		for n in k do k[n] = false end
+		return table.concat(out, " | ") .. " dents " .. tostring(t:GetAttribute("Dents"))
+	end
 	-- pad <mph> <seconds> keys...: starts at a speed, holds keys, reports speed, slip, body roll, pitch, sideways g
 	if word == "pad" then
 		local r, k = State.driving.PrimaryPart, Drive.touch

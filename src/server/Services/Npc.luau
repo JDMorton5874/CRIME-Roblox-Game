@@ -14,6 +14,7 @@ local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
 local Roads = require(Shared.Roads)
 local Teams = require(Shared.Teams)
+local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Vehicles = require(script.Parent.Vehicles)
 
@@ -326,7 +327,66 @@ wallParams.FilterType = Enum.RaycastFilterType.Include
 wallParams.RespectCanCollide = true
 wallParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") }
 
+-- After a crash nobody is steering: the car slides and turns the way it was hit, until the tyres stop it
+local function slide(u, dt: number)
+	local k = u.knock
+	local pos = u.root.Position
+	local speed = k.vel.Magnitude
+	if speed > 1 then
+		local wall = workspace:Raycast(pos + V3(0, 1.4, 0), k.vel.Unit * (9 + speed * dt * 2), wallParams)
+		if wall and wall.Normal.Y < 0.4 then
+			local n = Util.flat(wall.Normal).Unit
+			k.vel = (k.vel - n * (1.25 * math.min(k.vel:Dot(n), 0))) * 0.6
+			k.spin *= -0.5
+		end
+		k.vel = k.vel.Unit * math.max(0, k.vel.Magnitude - 54 * dt)
+	end
+	k.spin *= math.max(0, 1 - dt * 1.9)
+	k.left -= dt
+	u.dir = (CFrame.fromAxisAngle(UP, k.spin * dt) * u.dir).Unit
+	local here = workspace:Raycast(pos + V3(0, 6, 0), V3(0, -46, 0), carParams)
+	local normal = here and here.Normal.Y > 0.7 and here.Normal or UP
+	local vy = here and math.clamp((here.Position.Y + u.rootY - pos.Y) * 9, -70, 70) or -20
+	u.lv.VectorVelocity = k.vel + V3(0, vy, 0)
+	u.push = u.mass * 260
+	u.lv.MaxAxesForce = V3(u.push, u.mass * 900, u.push)
+	local side = u.dir:Cross(normal)
+	if side.Magnitude > 0.1 then
+		-- leans away from the slide
+		local lean = math.clamp(k.vel:Dot(side.Unit) * 0.0028, -0.16, 0.16)
+		u.ao.CFrame = CFrame.fromMatrix(Vector3.zero, side.Unit, normal) * CFrame.Angles(0, 0, lean)
+	end
+	if k.left <= 0 or k.vel.Magnitude < 3 and math.abs(k.spin) < 0.4 then
+		u.knock = nil
+		u.speed = math.max(0, k.vel:Dot(u.dir))
+		u.daze = (u.target or u.kind == "runner") and 0.15 or 1.6
+	end
+end
+
+-- push is how much its speed changes, spin how fast it turns round
+function Npc.knock(model: Model, push: Vector3, spin: number)
+	local u = byModel[model]
+	if not u then
+		return
+	end
+	local was = u.knock and u.knock.vel or u.dir * u.speed
+	local vel = Util.flat(was + push)
+	if vel.Magnitude > 150 then
+		vel = vel.Unit * 150
+	end
+	u.knock = { vel = vel, spin = math.clamp(spin, -5, 5), left = u.target and 1.1 or 2.4 }
+end
+
 local function drive(u, look: Vector3, want: number, dt: number, accel: number)
+	if u.knock then
+		slide(u, dt)
+		return
+	end
+	if (u.daze or 0) > 0 then
+		-- the driver needs a moment
+		u.daze -= dt
+		want = 0
+	end
 	local pos = u.root.Position
 	-- sees a wall coming and brakes for it
 	local wall = workspace:Raycast(pos + V3(0, 1.4, 0), u.dir * (12 + u.speed * 0.6), wallParams)
@@ -724,6 +784,21 @@ local function manage()
 end
 
 function Npc.start()
+	Net.on("Knock", { "Instance", "Vector3", "number", "string?" }, 5, function(player, model, push, spin, dent)
+		local u = byModel[model]
+		local mine = Vehicles.of(player)
+		if not u or not mine or not mine.PrimaryPart or Vehicles.driver(mine) ~= player then
+			return
+		end
+		-- the server does not have to believe it: close by, and never harder than the car could hit
+		if (mine.PrimaryPart.Position - u.root.Position).Magnitude > 46 or push.Magnitude > 125 then
+			return
+		end
+		Npc.knock(model, Util.flat(push), spin)
+		if dent then
+			Vehicles.dent(model, dent)
+		end
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.8)

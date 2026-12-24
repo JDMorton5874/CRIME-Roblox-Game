@@ -657,6 +657,28 @@ function Vehicles.hurt(model: Model, amount: number)
 	end
 end
 
+-- One more dent, "x,y,z,dx,dy,dz,depth" seen from the middle of the car. Only looks: every device bends its own copy
+function Vehicles.dent(model: Model, text: string)
+	local n = {}
+	for w in text:gmatch("[^,]+") do
+		local x = tonumber(w)
+		if not x or x ~= x or math.abs(x) > 20 then
+			return
+		end
+		table.insert(n, x)
+	end
+	if #n ~= 7 or n[7] < 0 or n[7] > 1.3 then
+		return
+	end
+	local list = model:GetAttribute("Dents")
+	list = list and list:split(";") or {}
+	if #list >= 14 then
+		table.remove(list, 1)
+	end
+	table.insert(list, text)
+	model:SetAttribute("Dents", table.concat(list, ";"))
+end
+
 -- Pops the tyres for a while. Returns false when they are flat already
 function Vehicles.flat(model: Model, seconds: number): boolean
 	local now = workspace:GetServerTimeNow()
@@ -674,6 +696,9 @@ end
 function Vehicles.fix(model: Model, to: number?)
 	model:SetAttribute("Flat", nil)
 	model:SetAttribute("Hp", to or 100)
+	if not to then
+		model:SetAttribute("Dents", nil)
+	end
 	model:SetAttribute("Wrecked", nil)
 end
 
@@ -841,6 +866,23 @@ function Vehicles.start()
 		local m = driving[player]
 		if m then
 			m:SetAttribute("Nitro", on or nil)
+		end
+	end)
+	Net.on("Dent", { "string", "Vector3", "number" }, 4, function(player, text, at, hard)
+		local m = driving[player]
+		local root = m and m.PrimaryPart
+		if not root or (at - root.Position).Magnitude > 40 then
+			return
+		end
+		if text ~= "" then
+			Vehicles.dent(m, text)
+		end
+		hard = math.clamp(hard, 0, 150)
+		for _, p in Players:GetPlayers() do
+			local pos = p ~= player and Vehicles.position(p)
+			if pos and (pos - at).Magnitude < 420 then
+				Net.send(p, "Crash", m, at, hard)
+			end
 		end
 	end)
 	Net.on("Unstick", {}, 0.2, function(player)

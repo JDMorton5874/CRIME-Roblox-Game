@@ -71,7 +71,7 @@ local function check(model: Model)
 	local want = model:GetAttribute("Sim") == me.UserId and root ~= nil
 	local b = bodies[model]
 	if want and not b then
-		local c = Chassis.new(model, holder, model:GetAttribute("Role") == "traffic" and 84 or 98)
+		local c = Chassis.new(model, holder, model:GetAttribute("Role"))
 		if c then
 			c.limp = 0
 			bodies[model] = c
@@ -162,7 +162,7 @@ local function wake(s)
 	model:PivotTo(s.box.CFrame)
 	Chassis.prepare(root)
 	model.Parent = loose
-	local b = Chassis.new(model, holder, 90)
+	local b = Chassis.new(model, holder, "parked")
 	if not b then
 		model:Destroy()
 		return

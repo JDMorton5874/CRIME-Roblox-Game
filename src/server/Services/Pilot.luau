@@ -10,7 +10,7 @@ local V3 = Vector3.new
 local UP = V3(0, 1, 0)
 local Pilot = {}
 
-Pilot.Grip = 80 -- studs per second squared a car holds in a corner
+Pilot.Grip = 80 -- studs per second squared a car holds in a corner. u.skill multiplies it
 Pilot.Radius = 15 -- the tightest circle
 Pilot.Brakes = 58
 local WIDE = 8.4 -- two cars closer than this touch
@@ -56,9 +56,9 @@ local function toCar(p: Vector3, at: Vector3, dir: Vector3): number
 	return (rel - dir * math.clamp(rel:Dot(dir), -5.5, 5.5)).Magnitude
 end
 
--- How far this path is free, and whether it leaves the road
-local function look(u, pos, left, k, reach, speed, near): (number, boolean)
-	local free = reach
+-- How far this path is free, whether it leaves the road, and which car is in the way
+local function look(u, pos, left, k, reach, speed, near): (number, boolean, any?)
+	local free, by = reach, nil
 	for _, t in TIMES do
 		local s = speed * t
 		if s > reach + 4 then
@@ -68,8 +68,8 @@ local function look(u, pos, left, k, reach, speed, near): (number, boolean)
 		local p = onPath(pos, u.dir, left, k, math.min(s, reach) + 5)
 		for _, c in near do
 			local d = toCar(p, c.pos + c.vel * t, c.dir)
-			if d < WIDE and d < c.now - 0.4 then
-				free = math.min(free, s)
+			if d < WIDE and d < c.now - 0.4 and s < free then
+				free, by = s, c.model
 			end
 		end
 		if free < reach then
@@ -86,7 +86,7 @@ local function look(u, pos, left, k, reach, speed, near): (number, boolean)
 		local b = onPath(pos, u.dir, left, k, s)
 		local ground = workspace:Raycast(V3(b.X, a.Y + 10, b.Z), V3(0, -44, 0), floor)
 		if not ground or math.abs(ground.Position.Y - a.Y) > reach / 2 * 0.62 + 1.5 then
-			free = math.min(free, s - reach / 2) -- a hole or a cliff
+			free, by = math.min(free, s - reach / 2), nil -- a hole or a cliff
 			break
 		end
 		off = off or ground.Instance == workspace.Terrain
@@ -94,12 +94,25 @@ local function look(u, pos, left, k, reach, speed, near): (number, boolean)
 		local from = a + V3(0, 4.7, 0)
 		local wall = workspace:Spherecast(from, 3.3, b + V3(0, 4.7, 0) - from, solid)
 		if wall and wall.Normal.Y < 0.5 then
-			free = math.min(free, s - reach / 2 + wall.Distance)
+			local room = s - reach / 2 + wall.Distance
+			if room < free then
+				free, by = room, nil
+			end
 			break
 		end
 		a = b
 	end
-	return free, off
+	return free, off, by
+end
+
+-- Which side has more room to turn around? If both have the same it is the left one, because everybody drives on the right
+local function roomier(pos: Vector3, dir: Vector3, left: Vector3): number
+	local from = pos + V3(0, 2.4, 0)
+	local function room(way: Vector3): number
+		local hit = workspace:Spherecast(from, 2, way.Unit * 36, solid)
+		return hit and hit.Distance or 36
+	end
+	return room(dir + left) + room(left) >= room(dir - left) + room(-left) - 5 and 1 or -1
 end
 
 --[[
@@ -114,12 +127,19 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 	u.thinkAt = now + 0.09
 	local pos, speed = u.root.Position, math.max(math.abs(u.speed), 9)
 	local left = UP:Cross(u.dir)
-	local most = math.min(1 / Pilot.Radius, Pilot.Grip / (speed * speed))
+	local most = math.min(1 / Pilot.Radius, Pilot.Grip * (u.skill or 1) / (speed * speed))
 	local to = Util.flat(goal - pos)
 	local dist = math.max(to.Magnitude, 0.1)
 	local angle = math.atan2(u.dir:Cross(to).Y, u.dir:Dot(to))
-	-- the circle that goes exactly through the goal
-	local ideal = math.abs(angle) > 1.5 and math.sign(angle) * most or math.clamp(2 * math.sin(angle) / dist, -most, most)
+	-- the circle that goes exactly through the goal. To turn around it picks a side once and stays with it
+	local ideal
+	if math.abs(angle) > 1.5 then
+		u.turning = u.turning or (math.abs(angle) < 2.2 and math.sign(angle) or roomier(pos, u.dir, left))
+		ideal = u.turning * most
+	else
+		u.turning = nil
+		ideal = math.clamp(2 * math.sin(angle) / dist, -most, most)
+	end
 	local need = math.clamp(16 + speed * 1.15, 26, 130)
 	need = math.min(need, dist + 8)
 
@@ -127,15 +147,24 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 	for _, c in cars do
 		if c.root ~= u.root and not (o and o.touch == c.model) and math.abs(c.pos.Y - pos.Y) < 11 and Util.dist2(c.pos, pos) < need + 40 then
 			c.now = toCar(pos + u.dir * 5, c.pos, c.dir)
-			table.insert(near, { pos = c.pos, vel = c.vel, dir = c.dir, now = c.now })
+			table.insert(near, { pos = c.pos, vel = c.vel, dir = c.dir, now = c.now, model = c.model })
 		end
 	end
 
-	local best, bestScore, bestFree = ideal, -math.huge, 0
+	-- The way back at speed: handbrake, and the car swings around. Needs room to slide
+	if u.stunts and math.abs(angle) > 2.1 and speed > 30 and speed < 72 and now > (u.spinAt or 0) then
+		u.spinAt = now + 1.5
+		local slide = speed * speed / 78 + 14
+		if look(u, pos, left, 0, slide, speed, near) >= slide then
+			u.spin, u.spinSide, u.spinAt = now + 1.5, u.turning, now + 5
+		end
+	end
+
+	local best, bestScore, bestFree, bestBy = ideal, -math.huge, 0, nil
 	for i = 0, #FAN do
 		local k = i == 0 and ideal or FAN[i] * most
 		local reach = math.min(need, 2.4 / math.max(math.abs(k), 0.001))
-		local free, off = look(u, pos, left, k, reach, speed, near)
+		local free, off, by = look(u, pos, left, k, reach, speed, near)
 		local bad = off and o and o.road
 		if i == 0 and free >= reach and not bad then
 			best, bestFree = k, need
@@ -146,10 +175,11 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 			score -= 0.55
 		end
 		if score > bestScore then
-			best, bestScore, bestFree = k, score, free >= reach and need or free
+			best, bestScore, bestFree, bestBy = k, score, free >= reach and need or free, by
 		end
 	end
 	u.k = best
+	u.by = bestBy
 	u.free = bestFree
 	u.blocked = bestFree < need
 	u.safe = bestFree < need and math.sqrt(2 * Pilot.Brakes * math.max(0, bestFree - 7)) or math.huge

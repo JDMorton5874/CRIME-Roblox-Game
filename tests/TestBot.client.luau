@@ -27,8 +27,65 @@ local function ahead(pos, dist)
 	return pts[#pts]
 end
 local slowT, back = 0, 0
+-- cruise <mph> x z x z ...: round and round along the roads, like somebody who knows how to drive
+local function lap(pos)
+	local raw, from = {}, pos
+	for i = 1, #bot.tour + 1 do
+		local to = bot.tour[(bot.leg + i - 2) % #bot.tour + 1]
+		local r = require(RS.Shared.Roads).route(from, to)
+		for k = 1, #r - (i <= #bot.tour and 1 or 0) do
+			if #raw == 0 or Util.dist2(raw[#raw], r[k]) > 5 then table.insert(raw, r[k]) end
+		end
+		from = to
+	end
+	bot.path = require(RS.Shared.Path).make(raw, { side = 7, round = 28, grip = 92, brakes = 48 })
+end
 RunService.PreSimulation:Connect(function(dt)
-	if not bot.on then return end
+	local car = State.driving
+	if not bot.tour or not car or not car.PrimaryPart then return end
+	local Path, t = require(RS.Shared.Path), Drive.touch
+	local root = car.PrimaryPart
+	local pos, vel = root.Position, Util.flat(root.AssemblyLinearVelocity)
+	local speed = vel.Magnitude
+	if not bot.path or Path.left(bot.path) < 150 or bot.path.off > 60 then
+		-- on to the point of the tour that comes next
+		local best, bd = 1, math.huge
+		for i, q in bot.tour do local d = Util.dist2(q, pos) if d < bd then best, bd = i, d end end
+		bot.leg = best % #bot.tour + 1
+		lap(pos)
+	end
+	local to, allowed = Path.follow(bot.path, pos, speed, 9 + speed * 0.3)
+	-- somebody slow in the lane: past him on the left
+	local look = Util.flat(root.CFrame.LookVector).Unit
+	for _, f in { workspace.Npc, workspace.Loose } do
+		for _, m in f:GetChildren() do
+			local r = m:IsA("Model") and m.PrimaryPart
+			local rel = r and Util.flat(r.Position - pos)
+			local far = rel and rel:Dot(look)
+			if far and far > 6 and far < 20 + speed * 0.8 and (rel - look * far).Magnitude < 8 and r.AssemblyLinearVelocity:Dot(look) < speed - 8 then
+				to -= look:Cross(Vector3.new(0, 1, 0)) * 11
+				break
+			end
+		end
+	end
+	local rel = root.CFrame:PointToObjectSpace(Vector3.new(to.X, pos.Y, to.Z))
+	local ang = math.atan2(rel.X, -rel.Z)
+	local press = os.clock() % 0.13 / 0.13 < math.clamp(math.abs(ang) * 3.4, 0, 1) and math.abs(ang) > 0.015
+	t.left, t.right = press and ang < 0, press and ang > 0
+	bot.top = math.max(bot.top, speed / 1.2)
+	if back > 0 then
+		back -= dt
+		t.gas, t.brake = false, true
+		t.left, t.right = t.right, t.left
+		return
+	end
+	local want = math.min(allowed, bot.cruise)
+	t.gas, t.brake, t.hand = speed < want, speed > want + 10, false
+	slowT = speed < 4 and not Drive.frozen and slowT + dt or 0
+	if slowT > 1.2 then slowT, back = 0, 1.2 bot.stuck += 1 end
+end)
+RunService.PreSimulation:Connect(function(dt)
+	if not bot.on or bot.tour then return end
 	local t = Drive.touch
 	local car = State.driving
 	if not car or not car.PrimaryPart then return end
@@ -78,7 +135,7 @@ RunService.PreSimulation:Connect(function(dt)
 	else slowT = 0 end
 end)
 local function stop()
-	bot.on = false
+	bot.on, bot.tour, bot.path = false, nil, nil
 	for k in Drive.touch do Drive.touch[k] = false end
 	Drive.touch.brake = true
 	task.wait(1.4)
@@ -144,6 +201,15 @@ ctl.Name = "BotCtl"
 ctl.Parent = RS
 local function run(code)
 	if code == "status" then return status() end
+	if code:match("^cruise") then
+		local n = {}
+		for v in code:gmatch("%-?[%d%.]+") do table.insert(n, tonumber(v)) end
+		local tour = {}
+		for i = 2, #n - 1, 2 do table.insert(tour, Vector3.new(n[i], 0, n[i + 1])) end
+		bot.on, bot.path, bot.leg, bot.cruise, bot.crashes, bot.stuck, bot.top = false, nil, 1, n[1] * 1.2, 0, 0, 0
+		bot.tour = tour
+		return "cruising past " .. #tour .. " places"
+	end
 	if code == "go" then bot.on = true bot.crashes, bot.stuck, bot.top = 0, 0, 0 return "going" end
 	if code == "stop" then stop() return status() end
 	if code == "bench" then return bench() end

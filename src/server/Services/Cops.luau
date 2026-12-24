@@ -1,14 +1,14 @@
 --[[
 	Cops: what a patrol car of the county knows and decides. How it drives is in Pilot and Npc.
 	They only know what one of them sees. When nobody sees you they go to where you were last, and then search around it.
-	On the road they drive in a line, each with room to the next. They never circle anybody: one stops behind you, from
-	three stars on a second one across your nose, everybody else waits further back on the road.
+	On the road they drive in a line, each with room to the next, along the way you really took. They never circle anybody:
+	one stops behind you, from three stars on a second one across your nose, everybody else waits further back on the road.
 	They stay in their cars. Only police players can get out and arrest somebody by hand.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
-local Roads = require(Shared.Roads)
+local Path = require(Shared.Path)
 local Util = require(Shared.Util)
 local Smoke = require(script.Parent.Smoke)
 local Vehicles = require(script.Parent.Vehicles)
@@ -18,9 +18,14 @@ local UP = V3(0, 1, 0)
 local MPH = Config.MPH
 local Cops = {}
 
-local topSpeed = { 88, 104, 122, 140, 158 }
-local REPORT = { 16, 14, 12, 9, 7 } -- seconds between two calls from people who saw you, by stars
-local kit: any -- units, steer, follow, ahead, bendSpeed, patrol, spot, clearView: from Npc
+-- what your stars bring you, from one to five
+local topSpeed = { 92, 108, 126, 144, 160 }
+local REPORT = { 16, 14, 12, 9, 7 } -- seconds between two calls from people who saw you
+local SKILL = { 1, 1.1, 1.2, 1.28, 1.35 } -- how much of the grip they dare to use
+local PULL = { 44, 48, 53, 58, 63 } -- how hard they accelerate
+local KNOW = { 1.6, 2.2, 3, 4, 5 } -- seconds they still know where you went after the last one lost sight of you
+local TRAIL = 70 -- how many places of your way they remember, one every five studs
+local kit: any -- units, steer, patrol, spot, clearView, remove: from Npc
 local memory: { [Player]: any } = {}
 
 function Cops.start(k)
@@ -33,7 +38,7 @@ end
 local function know(player: Player, real: Vector3): any
 	local m = memory[player]
 	if not m then
-		m = { pos = real, vel = Vector3.zero, at = os.clock(), call = os.clock(), slow = 0 }
+		m = { pos = real, vel = Vector3.zero, at = os.clock(), call = os.clock(), slow = 0, trail = {} }
 		memory[player] = m
 	end
 	return m
@@ -56,21 +61,71 @@ local function line(player: Player, m: any, goal: Vector3)
 	m.count = #list
 end
 
-local function route(u, pos: Vector3, goal: Vector3, now: number)
-	if now > (u.nextRoute or 0) or #u.queue == 0 then
-		u.nextRoute = now + 1.4
-		u.queue = {}
-		local pts = Roads.route(pos, goal)
-		for i, p in pts do
-			local n = pts[i + 1]
-			local off = Vector3.zero
-			if n and Util.flat(n - p).Magnitude > 0.1 then
-				off = Util.flat(n - p).Unit:Cross(UP) * 6 -- the right lane
-			end
-			table.insert(u.queue, { p = p + off })
+-- along the roads: where to steer to, and how fast it may be there
+local function route(u, pos: Vector3, goal: Vector3, now: number): (Vector3, number)
+	return Path.follow(Path.to(u, pos, goal, now), pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+end
+
+-- the way you take, for those behind you
+local function remember(m: any, at: Vector3)
+	local t = m.trail
+	local last = t[#t]
+	local d = last and (at - last).Magnitude or math.huge
+	if d > 60 then
+		table.clear(t) -- you were moved, or they lost you for a while
+	end
+	if d > 5 then
+		table.insert(t, at)
+		if #t > TRAIL then
+			table.remove(t, 1)
 		end
 	end
-	kit.follow(u, pos)
+end
+
+--[[
+	Follows that way. Returns where to steer to, how far it is to you along it and how fast the bends allow, or nothing
+	for a car that is not on it. Of all places close by it takes the last one, so a detour of yours gets cut short.
+]]
+local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number, number)
+	local t = m.trail
+	local at = nil
+	for i = #t, 1, -1 do
+		if Util.dist2(t[i], pos) < 13 and math.abs(t[i].Y - pos.Y) < 9 then
+			at = i
+			break
+		end
+	end
+	if not at then
+		return nil, 0, 0
+	end
+	-- you came back this way: it has to turn around first
+	local way = Util.flat((t[at + 1] or goal) - (t[at - 1] or t[at]))
+	if way.Magnitude > 1 and way.Unit:Dot(u.dir) < -0.2 then
+		return nil, 0, 0
+	end
+	local reach = 11 + math.max(u.speed, 0) * 0.34
+	local gap, to, allowed = 0, nil, math.huge
+	local last = t[at]
+	for i = at + 1, #t + 1 do
+		local p = t[i] or goal
+		local d = Util.dist2(p, last)
+		if not to and gap + d >= reach then
+			to = last:Lerp(p, (reach - gap) / math.max(d, 0.01))
+		end
+		gap += d
+		last = p
+		-- how much it bends here, over 20 studs, and what that means for now
+		local a, c = t[i - 2], t[i + 2]
+		if a and c and i > at + 1 then
+			local v1, v2 = Util.flat(p - a), Util.flat(c - p)
+			local l1, l2 = v1.Magnitude, v2.Magnitude
+			if l1 > 2 and l2 > 2 then
+				local bend = math.acos(math.clamp(v1:Dot(v2) / (l1 * l2), -1, 1)) / ((l1 + l2) / 2)
+				allowed = math.min(allowed, math.sqrt(math.max(400, 80 * u.skill / math.max(bend, 0.0004)) + 92 * gap))
+			end
+		end
+	end
+	return to or goal + m.face * (reach - gap), gap, allowed
 end
 
 local function chase(u, dt, m, goal, vel, top)
@@ -108,16 +163,33 @@ local function chase(u, dt, m, goal, vel, top)
 	else
 		back += (rank - 1) * 25
 	end
-	local slot = goal - f * back + r * side
-	local along = (slot - pos):Dot(f)
-	local want = math.clamp(pace + along * 0.8, 0, top)
+	-- next to you or in front of you only on a straight piece of road
+	local free = rank ~= 2 or u.stars < 3 or not m.straight or pace < 30
+	if free then
+		if back < 20 then
+			back = 50 + pace * 0.11
+		end
+		local to, gap, allowed = track(u, m, pos, goal)
+		if to then
+			kit.steer(u, to, math.clamp(pace + (gap - back) * 0.8, 0, math.min(top, allowed)), dt, u.pullBest, { road = m.road })
+			return
+		end
+	end
 	if u.dir:Dot(f) < -0.1 then
-		-- pointing the wrong way: turns round first
 		u.doing = "turn"
-		kit.steer(u, goal, math.min(want, 40), dt, 34, { road = m.road })
+		local to = Util.flat(goal - pos)
+		if to:Dot(u.dir) > 24 and to:Dot(f) < 0 then
+			-- you come towards it: past you on its own side of the road, then around
+			kit.steer(u, goal - r * 9 + u.dir * 8, math.min(top, 45), dt, 34, { road = m.road })
+		else
+			kit.steer(u, goal, 45, dt, 40, { road = m.road })
+		end
 		return
 	end
-	kit.steer(u, slot + f * (16 + pace * 0.42), want, dt, 48, { road = m.road })
+	u.doing = "direct"
+	local slot = goal - f * back + r * side
+	local along = (slot - pos):Dot(f)
+	kit.steer(u, slot + f * (16 + pace * 0.42), math.clamp(pace + along * 0.8, 0, top), dt, u.pullBest, { road = m.road })
 end
 
 function Cops.step(u, dt: number, now_: number)
@@ -142,6 +214,7 @@ function Cops.step(u, dt: number, now_: number)
 	end
 	if u.sees then
 		m.pos, m.vel, m.at, m.met = real, vel, now, true
+		remember(m, real)
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
 		elseif root and not m.face then
@@ -153,7 +226,7 @@ function Cops.step(u, dt: number, now_: number)
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
 		end
-	elseif now - m.call > REPORT[math.clamp(u.stars or 1, 1, 5)] and now - m.at > 3 then
+	elseif now - m.call > REPORT[math.clamp(u.stars or 1, 1, 5)] and now - m.at > 6 then
 		-- somebody calls: he was here a moment ago
 		m.call = now
 		m.pos, m.vel = real + V3(math.random(-40, 40), 0, math.random(-40, 40)), Vector3.zero
@@ -178,26 +251,37 @@ function Cops.step(u, dt: number, now_: number)
 			return hit ~= nil and hit.Instance ~= workspace.Terrain
 		end
 		m.road = paved(m.pos)
+		local t = m.trail
+		local a, b, c = t[#t - 14], t[#t - 7], t[#t]
+		m.straight = a ~= nil and Util.flat(b - a).Magnitude > 20 and Util.flat(c - b).Magnitude > 20 and Util.flat(b - a).Unit:Dot(Util.flat(c - b).Unit) > 0.985
 		m.side = paved(m.pos + r * 14) and 1 or -1
 	end
-	local top = topSpeed[math.clamp(u.stars or 1, 1, 5)] * MPH
+	local stars = math.clamp(u.stars or 1, 1, 5)
+	local top = topSpeed[stars] * MPH
 	local age = now - m.at
+	u.skill, u.pullBest, u.stunts = SKILL[stars], PULL[stars], stars >= 2
 
-	if age < 1.5 then
+	if age < KNOW[stars] then
 		m.hunt = nil
-		local goal = m.pos + m.vel * age
+		if age > 0.2 then
+			-- around the corner: they heard your tires, and there are only so many ways to go
+			m.pos, m.vel = real, vel
+			if vel.Magnitude > 12 then
+				m.face = vel.Unit
+			end
+			remember(m, real)
+		end
+		local goal = m.pos
 		local dist = Util.dist2(pos, goal)
 		if dist < (u.sees and 110 or 40) and math.abs(goal.Y - pos.Y) < 22 then
-			u.queue = {}
-			u.nextRoute = 0
+			u.path = nil
 			chase(u, dt, m, goal, m.vel, top)
 		else
 			u.doing = "come"
-			route(u, pos, goal, now)
+			local to, allowed = route(u, pos, goal, now)
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
-			local want = math.min(kit.bendSpeed(u, pos, top) * (1.2 + hurry * 0.35), top * 1.15)
-			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 46 + hurry * 20, { road = true })
+			kit.steer(u, to, math.min(allowed * (1 + hurry * 0.1), top * 1.15), dt, u.pullBest + hurry * 16, { road = true })
 		end
 	else
 		u.doing = "search"
@@ -208,13 +292,13 @@ function Cops.step(u, dt: number, now_: number)
 			u.huntOf, u.huntEnd = m.call, now + 12
 			u.nextRoute = 0
 		end
-		route(u, pos, u.hunt, now)
-		kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), kit.bendSpeed(u, pos, math.min(top, 62 * MPH)), dt, 30, { road = true })
+		local to, allowed = route(u, pos, u.hunt, now)
+		kit.steer(u, to, math.min(allowed, top, 62 * MPH), dt, 30, { road = true })
 	end
 
 	-- wedged for good, or left far behind: another car takes over
 	u.stuck = (u.speed < 4 and not u.held and far > 80) and u.stuck + dt or 0
-	u.lost = far > 420 and (u.lost or 0) + dt or 0
+	u.lost = (far > 420 or far > 280 and age > 6) and (u.lost or 0) + dt or 0
 	if u.stuck > 7 or u.lost > 2.5 or far > 720 then
 		kit.remove(u)
 	end

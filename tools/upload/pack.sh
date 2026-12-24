@@ -12,7 +12,7 @@ import sys
 from xml.sax.saxutils import escape
 def item(cls, name, path):
     return f'<Item class="{cls}"><Properties><string name="Name">{name}</string><bool name="Disabled">true</bool><ProtectedString name="Source">{escape(open(path).read())}</ProtectedString></Properties></Item>'
-t = '<Item class="Folder"><Properties><string name="Name">_Tests</string></Properties>' + item("Script", "TestServer", "tests/TestServer.server.luau") + item("LocalScript", "TestBot", "tests/TestBot.client.luau") + item("Script", "Multi", "tests/Multi.server.luau") + item("LocalScript", "MultiClient", "tests/MultiClient.client.luau") + '</Item>'
+t = '<Item class="Folder"><Properties><string name="Name">_Tests</string></Properties>' + item("Script", "TestServer", "tests/TestServer.server.luau") + item("LocalScript", "TestBot", "tests/TestBot.client.luau") + item("Script", "Multi", "tests/Multi.server.luau") + item("LocalScript", "MultiClient", "tests/MultiClient.client.luau") + item("ModuleScript", "Lab", "tests/Lab.luau") + '</Item>'
 q = sys.argv[1]; x = open(q).read(); open(q, "w").write(x.replace("</roblox>", t + "</roblox>"))
 P
 rm -rf "$WORK/base_next"; mkdir -p "$WORK/base_next"; cp -r src tools "$WORK/base_next/"

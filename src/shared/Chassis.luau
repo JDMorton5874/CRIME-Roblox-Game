@@ -14,6 +14,9 @@ local UP = V3(0, 1, 0)
 local ZERO = Vector3.zero
 local Chassis = {}
 
+-- what the tires hold, in studs per second squared, by who the car belongs to
+local GRIP = { traffic = 84, parked = 90 }
+local GRIP_CHASE = 116 -- cops, runners and rival crews
 local SLIDE = 46 -- studs per second squared a car loses while it slides on locked wheels
 local HARD = 9 -- a sudden change of speed above this, that the car did not cause itself, was a hit
 
@@ -38,7 +41,7 @@ function Chassis.prepare(root: BasePart)
 end
 
 -- holder is a place nobody else sees: forces are the business of whoever simulates the car
-function Chassis.new(model: Model, holder: Instance, grip: number): any
+function Chassis.new(model: Model, holder: Instance, role: string?): any
 	local root = model.PrimaryPart
 	local f = root and root:FindFirstChild("AxleF")
 	local b = root and root:FindFirstChild("AxleB")
@@ -80,7 +83,7 @@ function Chassis.new(model: Model, holder: Instance, grip: number): any
 	level.Parent = holder
 	return {
 		model = model, root = root, mass = mass, front = force(f), back = force(b), ride = ride, level = level, a = -f.Position.Z, b = b.Position.Z,
-		rootY = (model:GetAttribute("RootY") or 2) + Config.Feel.Ride, grip = grip, brakes = 64, air = 0, dip = 0, lean = 0, window = 0, on = true,
+		rootY = (model:GetAttribute("RootY") or 2) + Config.Feel.Ride, grip = GRIP[role] or GRIP_CHASE, brakes = 64, air = 0, dip = 0, lean = 0, window = 0, on = true,
 	}
 end
 
@@ -115,7 +118,8 @@ end
 
 --[[
 	k: how sharp it turns, radians per stud, left is positive. go: the speed the driver is after, below zero is backwards.
-	pull: what the engine can do. limp: nobody is driving right now, the wheels are locked.
+	pull: what the engine can do, below zero is the handbrake: the back slides, the front swings around.
+	limp: nobody is driving right now, the wheels are locked.
 	Returns how a hit changed its speed, a moment after one.
 ]]
 function Chassis.step(c: any, dt: number, k: number, go: number, pull: number, limp: boolean): Vector3?
@@ -175,6 +179,10 @@ function Chassis.step(c: any, dt: number, k: number, go: number, pull: number, l
 	if limp then
 		c.front.Force = locked(vf, half, SLIDE * soft)
 		c.back.Force = locked(vb, half, SLIDE * soft)
+	elseif pull < 0 then
+		local fdir = CFrame.fromAxisAngle(UP, k > 0 and 0.65 or -0.65):VectorToWorldSpace(f)
+		c.front.Force = tire(vf, fdir, fdir:Cross(UP), 0, half, c.grip * soft)
+		c.back.Force = locked(vb, half, SLIDE * 0.7 * soft)
 	else
 		local need = (go - vl) * 3.5
 		if go < 0 then

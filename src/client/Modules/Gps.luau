@@ -1,7 +1,6 @@
 --[[
 	Gps: decides where the player should go next, paints arrows on the road to it and draws the small map.
 ]]
-local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -402,7 +401,6 @@ end
 
 local goalNow: any = nil
 local routeAt = 0
-local routeFor: Vector3? = nil
 
 local function rebuild(pos: Vector3)
 	local g = Gps.goal()
@@ -421,7 +419,6 @@ local function rebuild(pos: Vector3)
 	else
 		Gps.route = plan(pos, g.pos)
 	end
-	routeFor = g.pos
 	Gps.left = Roads.length(Gps.route)
 end
 

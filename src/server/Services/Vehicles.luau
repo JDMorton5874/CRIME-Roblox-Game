@@ -584,7 +584,7 @@ overlap.FilterType = Enum.RaycastFilterType.Include
 
 -- A free stretch of kerb near a point, facing along the road
 function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
-	local e, k, d = Roads.nearest(pos, 420)
+	local e, k = Roads.nearest(pos, 420)
 	if not e then
 		return nil
 	end

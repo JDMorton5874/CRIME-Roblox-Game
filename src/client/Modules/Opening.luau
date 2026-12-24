@@ -2,7 +2,6 @@
 	Opening: the first minute. The title falls away, you are already rolling down Route 18 with two cruisers behind you, the
 	sea on your right and a ramp at the end of the beach. The car steers itself until you touch a key.
 ]]
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -12,7 +11,6 @@ local Jumps = require(Shared.StuntJumps)
 local Net = require(Shared.Net)
 local Roads = require(Shared.Roads)
 local Util = require(Shared.Util)
-local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
 local Hud = require(script.Parent.Hud)
 local Missions = require(script.Parent.Missions)
@@ -22,7 +20,6 @@ local Ui = require(script.Parent.Ui)
 local new, C = Ui.new, Ui.color
 local V3 = Vector3.new
 local rgb = Color3.fromRGB
-local me = Players.LocalPlayer
 local Opening = {}
 local SELF = 5.5 -- seconds the car drives on its own at most
 local keysOf = { [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true, [Enum.KeyCode.Up] = true, [Enum.KeyCode.Down] = true, [Enum.KeyCode.Left] = true, [Enum.KeyCode.Right] = true, [Enum.KeyCode.Space] = true }

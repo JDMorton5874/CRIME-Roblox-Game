@@ -12,7 +12,6 @@ local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
 local Gps = require(script.Parent.Gps)
 local Hud = require(script.Parent.Hud)
-local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local new, C = Ui.new, Ui.color

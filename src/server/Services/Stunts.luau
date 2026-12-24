@@ -10,6 +10,7 @@ local Jumps = require(Shared.StuntJumps)
 local Net = require(Shared.Net)
 local Data = require(script.Parent.Data)
 local Dailies = require(script.Parent.Dailies)
+local Mastery = require(script.Parent.Mastery)
 local Economy = require(script.Parent.Economy)
 local Vehicles = require(script.Parent.Vehicles)
 

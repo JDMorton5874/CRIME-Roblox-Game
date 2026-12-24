@@ -170,7 +170,6 @@ local function build(id: string, cf: CFrame, o: any)
 		Vehicles.lightBar(model, o.bar)
 	end
 	local at = root:FindFirstChild("Mass") :: Attachment
-	local mass = root.AssemblyMass
 	local lv = Instance.new("LinearVelocity")
 	lv.Attachment0 = at
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World

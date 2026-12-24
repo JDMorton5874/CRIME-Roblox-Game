@@ -60,7 +60,8 @@ local function call(player: Player)
 	return true, cost
 end
 
-local function help(worker: Player, model: Model)
+-- somebody from County Works fixes the car of another player
+function Mechanic.help(worker: Player, model: Model)
 	local owner = Players:GetPlayerByUserId(model:GetAttribute("OwnerId") or 0)
 	local pos = Vehicles.position(worker)
 	if worker:GetAttribute("Team") ~= "Tow" or not owner or owner == worker or not broken(model) or not pos then
@@ -95,7 +96,7 @@ function Mechanic.start()
 		p.UIOffset = Vector2.new(0, 70)
 		p:AddTag("HelpPrompt") -- only people from County Works get to see it
 		p.Triggered:Connect(function(worker)
-			help(worker, model)
+			Mechanic.help(worker, model)
 		end)
 		p.Parent = model.PrimaryPart
 		local function look()

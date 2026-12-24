@@ -115,11 +115,11 @@ local function onCharacter(char: Model)
 end
 
 function Oof.start()
-	-- bodies touch the ground, walls and cars, but not each other, people or small loose things
+	-- bodies touch the ground, walls, cars and their own limbs, but not people or small loose things
 	if not PhysicsService:IsCollisionGroupRegistered("Body") then
 		PhysicsService:RegisterCollisionGroup("Body")
 	end
-	for _, other in { "Body", "People", "Npc", "NoCars" } do
+	for _, other in { "People", "Npc", "NoCars" } do
 		PhysicsService:CollisionGroupSetCollidable("Body", other, false)
 	end
 	local function join(player: Player)

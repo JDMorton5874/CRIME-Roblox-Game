@@ -26,10 +26,11 @@ local Limp = {}
 local MOST = 150 -- studs per second a body can have
 local FAR = 500 -- studs from which it is worth showing
 
--- older bodies have stiff joints: how far each of them bends, to the sides, then backwards and forwards
+-- how far a joint gives way when nobody holds it any more: to the sides, then backwards and forwards. The joints newer
+-- bodies come with are made for standing up, with their ankles somebody lying down looks like a table
 local bends = {
-	Neck = { 30, -40, 40 }, Waist = { 18, -25, 35 }, Shoulder = { 80, -60, 165 }, Elbow = { 8, 0, 130 }, Wrist = { 20, -30, 30 },
-	Hip = { 35, -20, 95 }, Knee = { 6, -125, 0 }, Ankle = { 12, -25, 25 },
+	Neck = { 45, -50, 50 }, Waist = { 28, -45, 35 }, Shoulder = { 110, -85, 85 }, Elbow = { 18, -2, 132 }, Wrist = { 45, -40, 40 },
+	Hip = { 48, -28, 98 }, Knee = { 7, -134, 2 }, Ankle = { 42, -45, 45 },
 }
 -- somebody flying through a windshield: arms in front of the head, legs trailing
 local dive = { Shoulder = 150, Elbow = 35, Hip = 18, Knee = -32, Waist = -8, Neck = 12, Ankle = -20 }
@@ -92,6 +93,15 @@ local function jointsOf(double: Model, root: BasePart?)
 	return list
 end
 
+-- two parts of a body that sit next to each other do not push each other away
+local function apart(a: Instance?, b: Instance?)
+	if a and b then
+		local n = Instance.new("NoCollisionConstraint")
+		n.Part0, n.Part1 = a :: BasePart, b :: BasePart
+		n.Parent = a
+	end
+end
+
 -- vel: the speed it flies off with. at: where it starts and which way it faces, nil for right where the character is
 function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model?
 	if bodies[char] or not char.Parent then
@@ -152,15 +162,25 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 			-- the ball bends around its own x axis, people bend around theirs, which points sideways
 			a.CFrame, b.CFrame = j.c0, j.c1
 			a.Parent, b.Parent = j.p0, j.p1
-			local limit = lookup(bends, j.name) or { 40, -45, 45 }
 			local s = Instance.new("BallSocketConstraint")
+			s.Name = j.name
 			s.Attachment0, s.Attachment1 = a, b
-			s.LimitsEnabled, s.TwistLimitsEnabled = true, true
-			s.UpperAngle, s.TwistLowerAngle, s.TwistUpperAngle = limit[1], limit[2], limit[3]
-			s.MaxFrictionTorque = 20
 			s.Parent = j.p0
 		end
+		apart(j.p0, j.p1)
 		j.joint:Destroy()
+	end
+	for _, s in double:GetDescendants() do
+		if s:IsA("BallSocketConstraint") then
+			local limit = lookup(bends, s.Name) or { 40, -45, 45 }
+			s.LimitsEnabled, s.TwistLimitsEnabled = true, true
+			s.UpperAngle, s.TwistLowerAngle, s.TwistUpperAngle = limit[1], limit[2], limit[3]
+			s.MaxFrictionTorque = 5
+			s.Restitution = 0
+		end
+	end
+	for _, pair in { { "LeftUpperLeg", "RightUpperLeg" }, { "UpperTorso", "LeftUpperLeg" }, { "UpperTorso", "RightUpperLeg" }, { "LowerTorso", "LeftLowerLeg" }, { "LowerTorso", "RightLowerLeg" }, { "Head", "LowerTorso" } } do
+		apart(double:FindFirstChild(pair[1]), double:FindFirstChild(pair[2]))
 	end
 	for _, p in double:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -169,7 +189,7 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 			p.CollisionGroup = "Body"
 			p.CanCollide, p.CanTouch, p.CanQuery = limb, false, false
 			p.Massless = not limb
-			p.CustomPhysicalProperties = PhysicalProperties.new(1, 0.9, 0.02, 2, 1)
+			p.CustomPhysicalProperties = PhysicalProperties.new(1, 0.42, 0.02, 3, 1) -- cloth on asphalt slides quite far
 			p.LocalTransparencyModifier = 0
 			if limb then
 				table.insert(limbs, p)
@@ -305,7 +325,8 @@ function Limp.out(char: Model, model: Model, vel: Vector3)
 	-- glass, wheel and dashboard take almost half of the speed
 	local fly = dir * speed * 0.56 + V3(0, 11, 0)
 	local side = dir:Cross(V3(0, 1, 0))
-	Limp.body(char, fly, side * -2.4 + V3(0, math.random(-10, 10) / 14, 0), CFrame.lookAt(at, at + dir) * CFrame.Angles(-math.rad(68), 0, 0))
+	local tumble = dir * (math.random() < 0.5 and -1 or 1) * (1.5 + math.random() * 2)
+	Limp.body(char, fly, side * -2.4 + tumble + V3(0, math.random(-10, 10) / 14, 0), CFrame.lookAt(at, at + dir) * CFrame.Angles(-math.rad(68), 0, 0))
 	State.fire("windshield", { model = model, at = at, vel = fly })
 end
 

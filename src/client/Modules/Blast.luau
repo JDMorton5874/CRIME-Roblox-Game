@@ -124,9 +124,9 @@ end
 
 -- the burnt out shell: black, no glass, no lamps
 local function char(model: Model)
-	local visual = model:FindFirstChild("Visual")
-	for _, p in visual and visual:GetDescendants() or {} do
-		if p:IsA("BasePart") then
+	for _, p in model:GetDescendants() do
+		-- wheels and all, but nobody who still sits in it
+		if p:IsA("BasePart") and p.Transparency < 1 and not p:IsA("Seat") and p.Parent and not p.Parent:FindFirstChildOfClass("Humanoid") then
 			if p.Name:find("Glass") or p.Name:find("Light") or p.Name:find("Lens") or p.Name:find("Blink") then
 				p.LocalTransparencyModifier = 1
 			else

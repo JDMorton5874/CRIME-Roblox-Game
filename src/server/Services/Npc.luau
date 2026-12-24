@@ -834,8 +834,17 @@ local function manage()
 					id = "Warden"
 				end
 				local pts = Roads.edges[e].pts
-				local near = pts[math.min(k + 1, #pts)]
-				local forward = Util.dist2(near, pos) < Util.dist2(pts[k], pos)
+				-- it starts in the direction the way to you begins, not just roughly towards you
+				local way = Roads.route(pts[k], pos)
+				local ahead_ = way[#way]
+				for _, q in way do
+					if Util.dist2(q, pts[k]) > 24 then
+						ahead_ = q
+						break
+					end
+				end
+				local along = pts[math.min(k + 1, #pts)] - pts[math.max(k - 1, 1)]
+				local forward = along:Dot(ahead_ - pts[k]) >= 0
 				local look = Teams.list.Police.look
 				local u = startOnRoad(id, e, k, forward, { role = "cop", look = { paint = look.paint, plate = "COUNTY" }, livery = true, bar = "police" })
 				if u then

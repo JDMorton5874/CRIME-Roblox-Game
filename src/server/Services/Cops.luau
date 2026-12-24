@@ -115,7 +115,7 @@ local function chase(u, dt, m, goal, vel, top)
 		kit.steer(u, goal, math.min(want, 40), dt, 34, { road = m.road })
 		return
 	end
-	kit.steer(u, slot + f * (16 + pace * 0.42), want, dt, 40, { road = m.road })
+	kit.steer(u, slot + f * (16 + pace * 0.42), want, dt, 48, { road = m.road })
 end
 
 function Cops.step(u, dt: number, now_: number)
@@ -139,11 +139,17 @@ function Cops.step(u, dt: number, now_: number)
 		u.sees = far < Config.SightRange and (far < 45 or u.dir:Dot(to.Unit) > -0.3) and not Smoke.covers(real) and kit.clearView(pos + V3(0, 3, 0), real + V3(0, 2.5, 0))
 	end
 	if u.sees then
-		m.pos, m.vel, m.at = real, vel, now
+		m.pos, m.vel, m.at, m.met = real, vel, now, true
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
 		elseif root and not m.face then
 			m.face = Util.flat(root.CFrame.LookVector).Unit
+		end
+	elseif not m.met then
+		-- until the first of them sees you, the dispatcher knows where you are
+		m.pos, m.vel, m.at = real, vel, now
+		if vel.Magnitude > 12 then
+			m.face = vel.Unit
 		end
 	elseif now - m.call > REPORT[math.clamp(u.stars or 1, 1, 5)] and now - m.at > 3 then
 		-- somebody calls: he was here a moment ago
@@ -187,8 +193,8 @@ function Cops.step(u, dt: number, now_: number)
 			route(u, pos, goal, now)
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
-			local want = math.min(kit.bendSpeed(u, pos, top) * (1 + hurry * 0.4), top * 1.15)
-			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 38 + hurry * 22, { road = true })
+			local want = math.min(kit.bendSpeed(u, pos, top) * (1.2 + hurry * 0.35), top * 1.15)
+			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 46 + hurry * 20, { road = true })
 		end
 	else
 		-- lost: each one searches somewhere else, first where you were going, then around it

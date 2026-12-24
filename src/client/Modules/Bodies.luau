@@ -100,25 +100,27 @@ end
 -- ------------------------------------------------------------ parked cars
 
 local MOST = 6
-local idOf: { [string]: string } = {} -- mesh of a body = which car it is
-local scenery: { any } = {} -- { model, box, id, color }
+local scenery: { [Instance]: any } = {} -- [the model in the map] = { model, box, car = the real one }
 local awake: { any } = {}
 
 local function addScenery(model: Instance)
-	if model.Name ~= "Parked" or not model:IsA("Model") then
-		return
+	if model.Name == "Parked" and model:IsA("Model") and not scenery[model] then
+		scenery[model] = { model = model }
 	end
-	local box, body = model:FindFirstChild("Box"), model:FindFirstChild("Body")
-	local id = body and body:IsA("MeshPart") and idOf[body.MeshId]
-	if not id or not box then
-		return
-	end
-	for _, s in scenery do
-		if s.model == model then
-			return
+end
+-- which car is it? Its bodywork tells
+local function identify(s): Model?
+	local body = s.model:FindFirstChild("Body")
+	if body and body:IsA("MeshPart") then
+		for _, m in ReplicatedStorage.Assets.Cars:GetChildren() do
+			local b = m:FindFirstChild("Visual") and m.Visual:FindFirstChild("Body")
+			if b and b.MeshId == body.MeshId then
+				s.color = body.Color
+				return m
+			end
 		end
 	end
-	table.insert(scenery, { model = model, box = box, id = id, color = (body :: MeshPart).Color })
+	return nil
 end
 
 local function hide(s, on: boolean)
@@ -127,11 +129,19 @@ local function hide(s, on: boolean)
 			p.LocalTransparencyModifier = on and 1 or 0
 		end
 	end
+	-- gone for everything: nothing bumps into it, and no wheel looks for the road on its roof
 	s.box.CanCollide = not on
+	s.box.CanQuery = not on
 end
 
 local function wake(s)
-	local model = ReplicatedStorage.Assets.Cars[s.id]:Clone()
+	local source = identify(s)
+	if not source then
+		s.never = true
+		return
+	end
+	local id = source.Name
+	local model = source:Clone()
 	local root = model.PrimaryPart
 	for _, n in { "DriverSeat", "PassengerSeat" } do
 		local seat = model:FindFirstChild(n)
@@ -139,14 +149,14 @@ local function wake(s)
 			seat:Destroy()
 		end
 	end
-	Cars.paint(model, s.id, { paint = s.color, finish = "Gloss" })
+	Cars.paint(model, id, { paint = s.color, finish = "Gloss" })
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.CollisionGroup = p.CanCollide and "Cars" or "Npc"
 			p.Anchored = false
 		end
 	end
-	model:SetAttribute("CarId", s.id)
+	model:SetAttribute("CarId", id)
 	model:SetAttribute("Kind", "parked")
 	model:SetAttribute("Hp", 100)
 	model:PivotTo(s.box.CFrame)
@@ -209,11 +219,11 @@ local function parked()
 	local vel = Util.flat(root.AssemblyLinearVelocity)
 	local reach = 30 + vel.Magnitude * 0.6
 	local best, bd = nil, reach
-	for i = #scenery, 1, -1 do
-		local s = scenery[i]
-		if not s.model.Parent or not s.box.Parent then
-			table.remove(scenery, i)
-		elseif not s.car then
+	for model, s in scenery do
+		s.box = s.box or model:FindFirstChild("Box")
+		if not model.Parent then
+			scenery[model] = nil
+		elseif s.box and not s.car and not s.never then
 			local to = Util.flat(s.box.Position - pos)
 			local d = to.Magnitude
 			if d < bd and math.abs(s.box.Position.Y - pos.Y) < 14 and (d < 26 or to:Dot(vel) > 0) then
@@ -270,12 +280,6 @@ function Bodies.start()
 	loose = Instance.new("Folder")
 	loose.Name = "Loose"
 	loose.Parent = workspace
-	for _, m in ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Cars"):GetChildren() do
-		local body = m:FindFirstChild("Visual") and m.Visual:FindFirstChild("Body")
-		if body and body:IsA("MeshPart") then
-			idOf[body.MeshId] = idOf[body.MeshId] or m.Name
-		end
-	end
 	for _, m in CollectionService:GetTagged("Car") do
 		watch(m :: Model)
 	end
@@ -285,11 +289,7 @@ function Bodies.start()
 	for _, d in map:GetDescendants() do
 		addScenery(d)
 	end
-	map.DescendantAdded:Connect(function(d)
-		if d.Name == "Parked" then
-			task.delay(0.5, addScenery, d)
-		end
-	end)
+	map.DescendantAdded:Connect(addScenery)
 	RunService.PreSimulation:Connect(step)
 	task.spawn(function()
 		while true do

@@ -10,7 +10,7 @@ local V3 = Vector3.new
 local UP = V3(0, 1, 0)
 local Pilot = {}
 
-Pilot.Grip = 74 -- studs per second squared a car holds in a corner
+Pilot.Grip = 80 -- studs per second squared a car holds in a corner
 Pilot.Radius = 15 -- the tightest circle
 Pilot.Brakes = 58
 local WIDE = 8.4 -- two cars closer than this touch

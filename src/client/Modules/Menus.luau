@@ -487,7 +487,7 @@ function open.team()
 		Ui.list(4).Parent = s
 		for _, u in t.unlocks do
 			local got = level >= u[1]
-			Ui.label((got and utf8.char(0x2714) or "LV " .. u[1]) .. "  " .. u[2], 15, { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, -8, 0, 18), TextColor3 = got and C.text or C.dim, Parent = s })
+			Ui.label((got and utf8.char(0x2705) or "LV " .. u[1]) .. "  " .. u[2], 15, { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, -8, 0, 18), TextColor3 = got and C.text or C.dim, Parent = s })
 		end
 		local b = Ui.button(mine and "ON DUTY" or "JOIN", { Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 1, -60), Color = t.color, TextSize = 22, Parent = f }, function()
 			if ask("Team", id) then

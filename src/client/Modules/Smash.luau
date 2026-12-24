@@ -2,7 +2,7 @@
 	Smash: street furniture that gives way. Lamps, cacti, benches, bins and beach umbrellas break off when a car hits
 	them and fly away, a hydrant leaves a fountain. Everything stands again a little later. It only happens on this
 	device: the county itself never changes, so nobody can leave a mess for others.
-	Things too heavy for this (trees, rocks) are solid in the map.
+	The thin street trees downtown snap too, but only with some speed. Forest trees and rocks are solid in the map.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -23,6 +23,7 @@ local kinds = {
 	Cactus = { 0.06, 1.8, 0.35, soft = true }, Umbrella = { 0.01, 1.4, 0.2, soft = true }, Bush = { 0.02, 1.8, 0.12, soft = true },
 	Bench = { 0.06, 2.8, 0.5 }, Bin = { 0.03, 1.2, 0.5 }, Hydrant = { 0.06, 1, 0.6 }, Cone = { 0, 1, 0.12, soft = true }, PicketFence = { 0.02, 3.4, 0.35 },
 	Crate = { 0.05, 2.2, 0.5 }, Planter = { 0.1, 3, 0.5 }, Vending = { 0.1, 2, 0.6 }, Charger = { 0.08, 1.6, 0.5 }, Pump = { 0.1, 2.2, 0.6 }, Barrier = { 0.06, 3.4, 0.45 },
+	TreeA = { 0.16, 1.7, 0.8, from = 48 }, TreeB = { 0.16, 1.9, 0.8, from = 48 }, TreeRed = { 0.16, 1.7, 0.8, from = 48 }, Palm = { 0.16, 1.5, 0.8, from = 48 },
 }
 local BACK = 22 -- seconds until it stands again
 local CELL = 32
@@ -38,15 +39,20 @@ local function foot(p: MeshPart): Vector3
 	return o and (p.CFrame * CFrame.new(-o)).Position or p.Position - V3(0, p.Size.Y / 2, 0)
 end
 
-local function add(p: Instance)
-	if p:IsA("MeshPart") and kinds[p.Name] and p.Anchored then
+local function gives(p: Instance): boolean
+	local kind = p:IsA("MeshPart") and kinds[p.Name]
+	return kind and (not kind.from or p:FindFirstAncestor("Downtown") ~= nil) or false
+end
+
+local function add(p: any)
+	if gives(p) and p.Anchored then
 		local at = foot(p)
 		local k = key(at.X, at.Z)
 		grid[k] = grid[k] or {}
 		table.insert(grid[k], p)
 	end
 end
-local function drop(p: Instance)
+local function drop(p: any)
 	if p:IsA("MeshPart") and kinds[p.Name] then
 		local at = foot(p)
 		local list = grid[key(at.X, at.Z)]
@@ -63,6 +69,17 @@ local function pieces(p: MeshPart): { Instance }
 	local m = p.Parent
 	if m and m:IsA("Model") and m.Name == "Lamp" then
 		return m:GetDescendants()
+	end
+	local trunks = kinds[p.Name].from and workspace.Map:FindFirstChild("Trunks")
+	if trunks then
+		-- what stops you at a tree is an unseen post where its trunk is
+		local at = foot(p)
+		for _, t in trunks:GetChildren() do
+			local d = (t :: BasePart).Position - at
+			if math.abs(d.X) < 1.5 and math.abs(d.Z) < 1.5 then
+				return { p, t }
+			end
+		end
 	end
 	return { p }
 end
@@ -166,8 +183,8 @@ local function check(car: Model, own: boolean)
 			local list = grid[(cx + ox) * 4096 + cz + oz]
 			if list then
 				for _, p in list do
-					if not down[p] then
-						local kind = kinds[p.Name]
+					local kind = kinds[p.Name]
+					if not down[p] and vel.Magnitude > (kind.from or 0) then
 						local at = foot(p)
 						local rel = cf:PointToObjectSpace(at + V3(0, 1.5, 0))
 						if math.abs(rel.X) < halfW + kind[2] * 0.6 and math.abs(rel.Z) < halfL + kind[2] * 0.6 + vel.Magnitude * 0.016 and math.abs(rel.Y) < 4.5 then

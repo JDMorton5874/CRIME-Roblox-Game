@@ -206,7 +206,7 @@ local function drawDuty()
 		if q then
 			local done = q[2] == true
 			nowAt = nowAt or not done and i or nil
-			l.Text = (done and utf8.char(0x2714) or i == nowAt and utf8.char(0x25B8) or utf8.char(0x2022)) .. "  " .. q[1]
+			l.Text = (done and utf8.char(0x2705) or i == nowAt and ">" or utf8.char(0x2022)) .. "  " .. q[1]
 			l.TextColor3 = done and C.good or i == nowAt and C.text or C.dim
 			l.FontFace = i == nowAt and Ui.bodyBold or Ui.body
 		end
@@ -368,14 +368,14 @@ pages.kit = {
 		for i, g in team.gear do
 			local info = Gear.list[g[1]]
 			local got = mine >= g[2]
-			local r = rowButton(s, got and utf8.char(0x2714) or utf8.char(0x1F512), info.name, got and info.text or "Level " .. g[2], nil, nil, i)
+			local r = rowButton(s, got and utf8.char(0x2705) or utf8.char(0x1F512), info.name, got and info.text or "Level " .. g[2], nil, nil, i)
 			r.BackgroundTransparency = got and 0 or 0.5
 		end
 		if State.team() == "Street" then
 			for i, id in Gear.shop do
 				local info = Gear.list[id]
 				local got = State.data.guns[id]
-				rowButton(s, got and utf8.char(0x2714) or utf8.char(0x1F52B), info.name, got and info.text or Util.short(info.price) .. " at The Loadout, level " .. info.level, nil, nil, 20 + i)
+				rowButton(s, got and utf8.char(0x2705) or utf8.char(0x1F52B), info.name, got and info.text or Util.short(info.price) .. " at The Loadout, level " .. info.level, nil, nil, 20 + i)
 			end
 		end
 		for i, u in team.unlocks do
@@ -498,7 +498,7 @@ local function spot(): UDim2
 	body.Size, body.AnchorPoint = UDim2.fromOffset(300, 520), Vector2.new(1, 0)
 	-- next to the dashboard while driving
 	local x = State.driving and -268 or -20
-	return isOpen and UDim2.new(1, State.driving and -20 or x, 1, State.driving and -736 or -544) or UDim2.new(1, x, 1, -PEEK)
+	return UDim2.new(1, x, 1, isOpen and -544 or -PEEK)
 end
 
 local function show()

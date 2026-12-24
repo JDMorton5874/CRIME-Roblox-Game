@@ -31,8 +31,9 @@ Working title only. The name lives in one place (`Config.GameName`) so it can ch
 | Time | Player sees | Player does | Player wins |
 |---|---|---|---|
 | 0:00 | Three starter cars on turntables | Picks one | A car |
-| 0:15 | Garage Row, road arrows to the first pickup | Drives. Cash ticks up | First dollars |
-| 0:45 | A glowing hot car in the Old Town lot | Boosts it (3 easy taps) | A faster car |
+| 0:03 | Already on the coast highway at 80 mph, two police cars behind | Steers, full gas | |
+| 0:15 | A ramp on the road | Jumps, slow motion | "Clean getaway", $2,500 |
+| 0:25 | Marlow calls, arrows to a glowing hot car in Old Town | Boosts it (3 easy taps) | A faster car |
 | 1:00 | Alarm, one star, one cop behind | Runs, breaks line of sight | "Heat lost" |
 | 1:50 | The Chop Dock | Delivers | $25,000 and blueprint 1 of 3 |
 | 2:20 | Own garage with empty bays | Parks a car on display | Rent starts, also offline |
@@ -138,4 +139,30 @@ The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for
 - Slow motion on stunt jumps scales speed by the pace and gravity by its square, so the flight path stays the same.
 - Speed protects from being caught: above 80 mph the bust bar fills at a quarter of the rate.
 - Every mission stage is a checkpoint. Stars belong to the checkpoint, so failing does not clear them.
+- Drifts start above 42 mph and end below 27. The car keeps sliding the way it was going (momentum) while the nose points
+  into the corner, and tyre friction eats speed the whole time. A drift cannot start from standing.
+- Weight shows: the body leans in corners, dives under braking and squats under power, the camera lags a little.
+- Kerbs, steps up to 2 studs, sand ramps and flat rocks can be driven over. Steps of 3 studs and more stop the car.
 
+## Crashes
+
+- The speed both cars had along the line of impact is shared out by mass, like two billiard balls that lose some energy.
+  A hit off the centre turns into spin. A scrape along a wall costs little speed.
+- Dents bend the body mesh (`Crash.luau`, EditableMesh). They need "Allow Mesh / Image APIs" and are skipped without it.
+- Street furniture and the thin trees downtown give way (`Smash.luau`), on the player's own device only. Forest trees,
+  palms outside downtown and rocks are solid.
+
+## Coming back
+
+- Events (`Events.luau`): the first after 100 seconds, then every 150 to 230 seconds. Nobody signs up, driving is
+  taking part. Medals alone, places on top of that with two or more. Hold the Lot needs two drivers.
+- Today (`Goals.luau`, `Dailies.luau`): three goals per day and a bonus.
+- Missions: after two failures at the same stage every further try gives 12 percent more time, one star and one rival
+  less, and more patience from the bomb, three times at most.
+- Mission cars and target cars never share a parking spot: `room()` in `Missions.luau`, `HotList.clear`.
+
+## The coast
+
+- `tools/MapCoast.luau` builds the beach, the pier with its ferris wheel and the line of buoys. The invisible barrier
+  is at the buoys, the sea goes on far behind it.
+- `tools/MapCheck.luau` looks for floorless spots, places without a way out and anything reachable below the ground.

@@ -80,6 +80,7 @@ local function chase(u, dt, m, goal, vel, top)
 	local r = f:Cross(UP)
 	local dist = Util.dist2(pos, goal)
 
+	u.doing = m.halted and "stop" or "chase"
 	if m.halted then
 		-- you stopped: one behind you, a little to the side. The others keep back
 		local across = rank == 2 and u.stars >= 3
@@ -112,6 +113,7 @@ local function chase(u, dt, m, goal, vel, top)
 	local want = math.clamp(pace + along * 0.8, 0, top)
 	if u.dir:Dot(f) < -0.1 then
 		-- pointing the wrong way: turns round first
+		u.doing = "turn"
 		kit.steer(u, goal, math.min(want, 40), dt, 34, { road = m.road })
 		return
 	end
@@ -190,6 +192,7 @@ function Cops.step(u, dt: number, now_: number)
 			u.nextRoute = 0
 			chase(u, dt, m, goal, m.vel, top)
 		else
+			u.doing = "come"
 			route(u, pos, goal, now)
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
@@ -197,6 +200,7 @@ function Cops.step(u, dt: number, now_: number)
 			kit.steer(u, kit.ahead(u, pos, 18 + u.speed * 0.42), want, dt, 46 + hurry * 20, { road = true })
 		end
 	else
+		u.doing = "search"
 		-- lost: each one searches somewhere else, first where you were going, then around it
 		if not u.hunt or u.huntOf ~= m.call or Util.dist2(pos, u.hunt) < 34 or now > (u.huntEnd or 0) then
 			local first = u.huntOf ~= m.call and (u.rank or 1) == 1

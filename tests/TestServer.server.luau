@@ -286,6 +286,44 @@ function cmd.watch(p, secs)
 	end
 	return string.format("cops %.1f | nearest pair %.0f, overlapping %d, touching me %d, 3+ around me %d, off road %d of %d, backing %d, dead stops %d, cop rises %.0f, I rise %.0f, seeing %.0f%%\n%s", sum / n, minGap, over, touch, around, off, sum, back, stops, vy, pvy, seen / math.max(sum, 1) * 100, table.concat(log, "\n"))
 end
+-- what a cop was up to whenever it was slow although you were not there: trace <seconds>
+function cmd.trace(p, secs)
+	local V, Npc = R.Vehicles, R.Npc
+	local t0, out, state = os.clock(), {}, {}
+	local total, slow, close, why = 0, 0, 0, {}
+	while os.clock() - t0 < tonumber(secs) do
+		task.wait(0.25)
+		local pos, m = V.position(p), V.of(p)
+		if pos then
+			for _, u in Npc.units do
+				if u.kind == "cop" and u.hp > 0 and u.target == p then
+					local q = u.root.Position
+					local d = (q - pos).Magnitude
+					total += 1
+					if d < 70 then close += 1 end
+					if math.abs(u.speed) < 14 and d > 45 and not u.held then
+						slow += 1
+						local key = (u.doing or "?") .. (u.back and u.back > 0 and " backing" or u.blocked and " blocked" or os.clock() < u.limp and " limp" or "")
+						why[key] = (why[key] or 0) + 1
+						if not state[u] and #out < 26 then
+							local g = u.goal and (u.goal - q) or Vector3.zero
+							local side = u.dir:Cross(Vector3.new(g.X, 0, g.Z))
+							table.insert(out, string.format("%.0fs cop%d at %.0f,%.0f,%.0f dir %.1f,%.1f v %.0f %s far %.0f goal ahead %.0f left %.0f k %.3f go %.0f free %.0f queue %d", os.clock() - t0, u.rank or 0, q.X, q.Y, q.Z, u.dir.X, u.dir.Z, u.speed, key, d,
+								g.X * u.dir.X + g.Z * u.dir.Z, side.Y, u.k or 0, u.go or 0, u.free or -1, #u.queue))
+						end
+						state[u] = true
+					else
+						state[u] = nil
+					end
+				end
+			end
+		end
+	end
+	local w = {}
+	for k, n in why do table.insert(w, k .. " " .. n) end
+	table.sort(w)
+	return string.format("cops looked at %d times: slow for no good reason %d, close to you %d\n%s\n%s", total, slow, close, table.concat(w, ", "), table.concat(out, "\n"))
+end
 -- a car of the county for crash tests, brakes on: dummy <car or any> <x> <z> <yaw> [mph]
 function cmd.dummy(p, id, x, z, yaw, mph)
 	local best

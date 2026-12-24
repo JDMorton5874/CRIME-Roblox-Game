@@ -372,6 +372,7 @@ end
 
 -- Drives towards a point with open eyes (see Pilot): around what is in the way, and backs out where it is stuck
 local function steer(u, goal: Vector3, want: number, dt: number, accel: number, o: any?)
+	u.goal = goal
 	if shocked(u) then
 		return
 	end

@@ -32,7 +32,7 @@ Gps.route = {} :: { Vector3 }
 Gps.left = 0 -- distance along the road to the goal
 
 -- the county from above: six pictures, three across and two down
-local PICTURE = { x = -1560, z = -1560, w = 4600, h = 3040, cols = 3, rows = 2, tiles = { 105592251399986, 92220036276549, 101329499281509, 133368888619144, 94551921599522, 108200418028305 } }
+local PICTURE = { x = -1560, z = -1560, w = 4600, h = 3040, cols = 3, rows = 2, tiles = { 109324719542228, 92220036276549, 101329499281509, 124530903054722, 94551921599522, 108200418028305 } }
 Gps.picture = PICTURE
 -- Fills a frame with the whole county
 function Gps.paint(parent: GuiObject)

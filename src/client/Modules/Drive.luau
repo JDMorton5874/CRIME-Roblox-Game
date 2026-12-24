@@ -993,6 +993,10 @@ local function step(dt: number)
 	Drive.ratio = ratio
 
 	-- style
+	if c.broke and c.broke > 0 then
+		addStyle(90 * c.broke, "SMASHED", "smash")
+		c.broke = 0
+	end
 	if grounded >= 3 and math.abs(slip) > 0.24 and speed > 40 and v > 0 then
 		addStyle(speed * math.min(math.abs(slip), 1) * dt * 5.4, "DRIFT", "drift")
 		Drive.nitro = math.min(100, Drive.nitro + dt * 13)
@@ -1216,6 +1220,14 @@ local function watchCharacter(char: Model)
 	check()
 end
 
+-- the next change of speed is no crash: something small broke off
+function Drive.calm(seconds: number)
+	if car then
+		car.quiet = math.max(car.quiet or 0, os.clock() + seconds)
+		car.lastVel = car.root.AssemblyLinearVelocity
+	end
+end
+
 function Drive.exit()
 	Net.send("Exit")
 end
@@ -1256,6 +1268,11 @@ function Drive.unstick()
 end
 
 function Drive.start()
+	State.on("smash", function()
+		if car then
+			car.broke = (car.broke or 0) + 1
+		end
+	end)
 	RunService.PreSimulation:Connect(function(dt)
 		if car then
 			step(math.min(dt, 0.1))

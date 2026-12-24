@@ -194,6 +194,7 @@ local function run(code)
 		return string.format("%.0f,%.1f,%.0f mph %d", r.Position.X, r.Position.Y, r.Position.Z, Drive.mph)
 	end
 	if word == "feel" then require(RS.Shared.Config).Feel[args[1]] = args[2] return args[1] .. "=" .. args[2] end
+	if word == "scrap" then local n = 0 for _, p in workspace:GetChildren() do if p:IsA("MeshPart") then n += 1 end end return n .. " flying" end
 	-- hit <mph> <seconds>: drives into the car called Target and writes down what both do
 	if word == "hit" then
 		local r, k = State.driving.PrimaryPart, Drive.touch

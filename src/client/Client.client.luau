@@ -3,7 +3,7 @@
 ]]
 local Modules = script:WaitForChild("Modules")
 
-local order = { "State", "Audio", "Ui", "Sky", "CarFx", "Drive", "Crash", "Gps", "Hud", "Menus", "Boost", "Stunts", "Belt", "Guns", "Scenes", "Puzzle", "Phone", "Missions", "Welcome" }
+local order = { "State", "Audio", "Ui", "Sky", "CarFx", "Drive", "Crash", "Smash", "Gps", "Hud", "Menus", "Boost", "Stunts", "Belt", "Guns", "Scenes", "Puzzle", "Phone", "Missions", "Welcome" }
 for _, name in order do
 	local m = Modules:WaitForChild(name)
 	local ok, err = pcall(function()

@@ -932,6 +932,53 @@ function County.settle()
 	return moved .. " moved, " .. gone .. " removed"
 end
 
+-- Trees and rocks stop a car. A tree is only solid where its trunk is, a rock has its real shape, so with some speed
+-- you can drive up on the flat ones.
+function County.solid()
+	local f = fresh("Trunks")
+	local wide = { TreeA = 2, TreeB = 2.3, TreeRed = 2, Pine = 1.7, Palm = 1.6 }
+	local ways = RaycastParams.new()
+	ways.FilterType = Enum.RaycastFilterType.Include
+	ways.FilterDescendantsInstances = { workspace.Map.RoadCollision, workspace.Map.Driveways }
+	local function blocks(at: Vector3): boolean
+		for _, o in { V3(0, 0, 0), V3(1.5, 0, 0), V3(-1.5, 0, 0), V3(0, 0, 1.5), V3(0, 0, -1.5) } do
+			if workspace:Raycast(at + o + V3(0, 4, 0), V3(0, -9, 0), ways) then
+				return true
+			end
+		end
+		return false
+	end
+	-- big things with their own shape. The second word: does the camera and the traffic see them as a wall?
+	local shaped = {
+		RockA = "Hull", RockRed = "Hull", Bones = "Hull", Tank = "Hull", ContainerRed = "Box", ContainerBlue = "Box", ContainerTeal = "Box", ContainerSand = "Box", Dumpster = "Box",
+		Wrecks = "PreciseConvexDecomposition", Plane = "PreciseConvexDecomposition", Watchtower = "PreciseConvexDecomposition", Generator = "Box", AcUnit = "Box",
+		Billboard = "PreciseConvexDecomposition", Turbine = "PreciseConvexDecomposition", Lifeguard = "PreciseConvexDecomposition", WaterTower = "PreciseConvexDecomposition", FerrisBase = "PreciseConvexDecomposition",
+	}
+	local seen = { RockA = true, RockRed = true, Bones = true, Tank = true, ContainerRed = true, ContainerBlue = true, ContainerTeal = true, ContainerSand = true, Dumpster = true, Wrecks = true }
+	local trunks, rocks, gone = 0, 0, 0
+	for _, p in workspace.Map:GetDescendants() do
+		if p:IsA("MeshPart") then
+			if wide[p.Name] and p.Anchored then
+				local s = p.Size.Y / Props.size(p.Name).Y
+				local w = wide[p.Name] * s
+				local cf = p.CFrame * CFrame.new(-(p:GetAttribute("Offset") * s)) * CFrame.new(0, 5 * s, 0)
+				if blocks((cf * CFrame.new(0, -5 * s, 0)).Position) then
+					p:Destroy() -- it stood on a road or in a driveway
+					gone += 1
+				else
+					B.part(f, cf, V3(w, 12 * s, w), rgb(90, 70, 50), Mat.Wood, nil, { Transparency = 1, CanQuery = false, CastShadow = false, Name = "Trunk", CustomPhysicalProperties = PhysicalProperties.new(1, 0.2, 0.1, 1, 1) })
+					trunks += 1
+				end
+			elseif shaped[p.Name] then
+				p.CollisionFidelity = (Enum.CollisionFidelity :: any)[shaped[p.Name]]
+				p.CanCollide, p.CanQuery = true, seen[p.Name] == true
+				rocks += 1
+			end
+		end
+	end
+	return trunks .. " trunks, " .. rocks .. " rocks and big things, " .. gone .. " trees taken off the road"
+end
+
 -- Walls nobody can see around everything you can reach, with a fence and signs where the mountains go on
 County.edge = { { -1572, -1486 }, { 1486, -1486 }, { 1486, -360 }, { 1700, -236 }, { 3052, -236 }, { 3052, 1492 }, { -1572, 1492 } }
 function County.border()
@@ -1006,6 +1053,14 @@ function County.highway()
 					local ad = ads[adAt]
 					local spot = cf * CFrame.new(78, 0, 0)
 					local gx, gz = spot.X, spot.Z
+					-- a billboard never stands on a side road
+					for step = 0, 12 do
+						if Terrain.roadGap(gx, gz) > 26 then
+							break
+						end
+						spot *= CFrame.new(step % 2 == 0 and 14 or 0, 0, step % 2 == 0 and 0 or -14)
+						gx, gz = spot.X, spot.Z
+					end
 					if Terrain.waterDepth(gx, gz) < -20 then
 						local y = ground(gx, gz) - 1
 						local bcf = CFrame.lookAt(V3(gx, y, gz), V3(p.X, y, p.Z) - V3(d.X, 0, d.Z) * 120)

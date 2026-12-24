@@ -31,7 +31,7 @@ local cars: { any } = {}
 function Pilot.refresh(units: { any }, folder: Instance)
 	table.clear(cars)
 	for _, u in units do
-		table.insert(cars, { root = u.root, pos = u.root.Position, vel = Util.flat(u.root.AssemblyLinearVelocity), dir = u.dir, model = u.model })
+		table.insert(cars, { root = u.root, pos = u.root.Position, vel = Util.flat(u.root.AssemblyLinearVelocity), dir = u.dir, model = u.model, unit = u })
 	end
 	for _, m in folder:GetChildren() do
 		local root = m:IsA("Model") and m.PrimaryPart
@@ -40,6 +40,19 @@ function Pilot.refresh(units: { any }, folder: Instance)
 			table.insert(cars, { root = root, pos = root.Position, vel = Util.flat(root.AssemblyLinearVelocity), dir = look.Magnitude > 0.1 and look.Unit or V3(0, 0, -1), model = m })
 		end
 	end
+end
+
+-- Right of way between two cars that stop each other: cops, then rivals, then everybody else. After that whoever is
+-- further ahead in the line, and then the one who was there first
+local importance = { cop = 1, runner = 2, hunter = 3, traffic = 4 }
+function Pilot.first(a: any, b: any): boolean
+	local x, y = importance[a.kind] or 5, importance[b.kind] or 5
+	if x ~= y then
+		return x < y
+	elseif (a.rank or 9) ~= (b.rank or 9) then
+		return (a.rank or 9) < (b.rank or 9)
+	end
+	return a.born < b.born
 end
 
 -- a point on the circle the car drives when it turns k radians per stud
@@ -192,13 +205,18 @@ end
 
 --[[
 	Down the road. The fan above sees what is right in front of the car, this looks along the line it is going to drive, as
-	far as it takes to brake: who is in my lane, how fast are they, and is the other lane better?
+	far as it takes to brake: who is in my lane, how fast are they, is the other lane better, and does somebody cross?
 	p and s: the points of the line and how far each is from the start, at: where the car is. Returns the point to steer to
 	and the speed, both changed for the cars ahead.
 ]]
-local GAP = 19 -- from the middle of one car to the middle of the next
+local GAP = 17 -- from the middle of one car to the middle of the next
 local LANES = { 0, 11, -10 } -- its own, the one to the left, the edge of the road
 local EASY = 50 -- studs per second squared it plans to brake with
+local AHEAD = { 0.35, 0.7, 1.05, 1.4, 1.8, 2.2 } -- seconds
+-- How fast you can come up behind somebody: slow enough to stop when he does. (Peter Gipps, 1981)
+local function behindOf(gap: number, his: number): number
+	return math.max(0, math.sqrt(math.max(0, 56 + 2 * EASY * (gap - GAP) + his * his * 0.83)) - 7.5)
+end
 function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number, to: Vector3, want: number): (Vector3, number)
 	local now = os.clock()
 	local pos, speed = u.root.Position, math.max(u.speed, 0)
@@ -219,6 +237,27 @@ function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number
 						best, j = d, i
 					end
 				end
+				-- somebody from the side: where will he be when I get there?
+				local v = c.vel.Magnitude
+				if v > 8 and math.abs(c.vel:Dot(u.dir)) < v * 0.75 and speed > 14 and not (c.unit and Pilot.first(u, c.unit) and v < 40) then
+					local i = at
+					for _, t in AHEAD do
+						local far = speed * t
+						while i < n and s[i] - s[at] < far do
+							i += 1
+						end
+						if s[i] - s[at] < far - 8 or far > range then
+							break
+						end
+						if Util.dist2(p[i], c.pos + c.vel * t) < 9.5 then
+							local stop = math.sqrt(2 * EASY * math.max(far - 18, 0))
+							for l in limit do
+								limit[l] = math.min(limit[l], stop)
+							end
+							break
+						end
+					end
+				end
 				if j and j > at then
 					local way = Util.flat(p[math.min(j + 1, n)] - p[j - 1])
 					way = way.Magnitude > 0.1 and way.Unit or u.dir
@@ -226,11 +265,9 @@ function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number
 					local gap, with = s[j] - s[at], c.vel:Dot(way)
 					for l, shift in LANES do
 						if math.abs(aside - shift) < 7 then
-							local room = gap - GAP
-							if with < -4 then
-								room = gap * speed / (speed - with) - GAP - 12 -- it comes towards us
-							end
-							limit[l] = math.min(limit[l], math.sqrt(math.max(with, 0) ^ 2 + 2 * EASY * math.max(room, 0)))
+							-- a car that comes towards us leaves less room
+							local room = with < -4 and gap * speed / (speed - with) - 12 or gap
+							limit[l] = math.min(limit[l], behindOf(room, math.max(with, 0)))
 						end
 					end
 				end

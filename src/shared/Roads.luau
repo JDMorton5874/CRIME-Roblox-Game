@@ -201,6 +201,16 @@ function Roads.route(a: Vector3, b: Vector3): { Vector3 }
 	return pts
 end
 
+-- in the middle of an intersection?
+function Roads.atNode(pos: Vector3, reach: number): boolean
+	for id, n in Map.Nodes do
+		if (pos.X - n[1]) ^ 2 + (pos.Z - n[2]) ^ 2 < reach * reach and #(Map.EdgesAt[id] or {}) > 2 then
+			return true
+		end
+	end
+	return false
+end
+
 function Roads.length(pts: { Vector3 }): number
 	local d = 0
 	for i = 2, #pts do

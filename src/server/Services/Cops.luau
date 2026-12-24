@@ -297,7 +297,8 @@ function Cops.step(u, dt: number, now_: number)
 			u.doing = "come"
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
-			local to, want = route(u, pos, goal, now, top * 1.15)
+			-- fast enough to catch up, but not three times as fast as you through the middle of town
+			local to, want = route(u, pos, goal, now, math.min(top * 1.15, math.max(vel.Magnitude * 1.45, 95 + stars * 6)))
 			kit.steer(u, to, want, dt, u.pullBest + hurry * 16, { road = true })
 		end
 	else

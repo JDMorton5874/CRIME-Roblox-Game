@@ -371,18 +371,7 @@ local function clash(u, change: Vector3, dent: string?, by: Player?)
 	end
 end
 
--- Right of way between two cars that stop each other: cops, then rivals, then everybody else. After that whoever is
--- further ahead in the line, and then the one who was there first
-local importance = { cop = 1, runner = 2, hunter = 3, traffic = 4 }
-local function goesFirst(a, b): boolean
-	local x, y = importance[a.kind] or 5, importance[b.kind] or 5
-	if x ~= y then
-		return x < y
-	elseif (a.rank or 9) ~= (b.rank or 9) then
-		return (a.rank or 9) < (b.rank or 9)
-	end
-	return a.born < b.born
-end
+local goesFirst = Pilot.first
 
 -- backs up for a moment, with its nose swinging to where it wants to go. False if something is behind it
 local function backUp(u, goal: Vector3, time: number): boolean
@@ -483,13 +472,22 @@ local function trafficStep(u, dt, now)
 	local kind = Roads.edges[u.edge].data.kind
 	local top = Map.RoadTypes[kind].limit * MPH * limitShare[kind] * (u.pace or 1)
 	local want = bendSpeed(u, pos, top)
+	-- A siren that gets here soon. Whoever is still in front of the intersection stops there, whoever is in it gets out of it,
+	-- everybody else pulls over to the right
+	for _, o in units do
+		if o.kind == "cop" and o.target and math.abs(o.root.Position.Y - pos.Y) < 14 and Util.dist2(o.root.Position, pos) < 60 + o.speed * 1.3 then
+			u.yield = os.clock() + 1.4
+			break
+		end
+	end
+	local siren = os.clock() < (u.yield or 0)
 	-- red lights
 	local walked, last = 0, pos
 	for i, q in u.queue do
 		walked += Util.dist2(q.p, last)
 		last = q.p
 		if q.stop then
-			if walked < 14 + u.speed * u.speed / 110 and walked > 5 and Util.signal(q.stop, now) ~= "green" then
+			if walked < 14 + u.speed * u.speed / 110 and walked > 5 and (siren or Util.signal(q.stop, now) ~= "green") then
 				want = math.min(want, math.max(0, (walked - 9) * 1.4))
 				u.waiting = true
 			end
@@ -555,13 +553,6 @@ local function trafficStep(u, dt, now)
 		u.stuck = 0
 	end
 	u.waiting = false
-	-- a siren close by: over to the right and slowly, until it is gone
-	for _, o in units do
-		if o.kind == "cop" and o.target and Util.dist2(o.root.Position, pos) < 105 and math.abs(o.root.Position.Y - pos.Y) < 14 then
-			u.yield = os.clock() + 1.4
-			break
-		end
-	end
 	-- somebody comes at it much too fast, from behind or head-on: out of the way, and tells him what it thinks of that
 	for _, m in Vehicles.folder:GetChildren() do
 		local r = m:IsA("Model") and m:GetAttribute("Driver") and m.PrimaryPart
@@ -581,7 +572,7 @@ local function trafficStep(u, dt, now)
 			end
 		end
 	end
-	if os.clock() < (u.yield or 0) then
+	if os.clock() < (u.yield or 0) and not Roads.atNode(pos, 30) then
 		local to = ahead(u, pos, 16 + u.speed * 0.3)
 		local way = Util.flat(to - pos)
 		if way.Magnitude > 1 then

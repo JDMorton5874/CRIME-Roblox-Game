@@ -224,6 +224,24 @@ local function countdown(at: number)
 	gui:Destroy()
 end
 
+function Boost.race(r)
+	if Gps.race then
+		return
+	end
+	local ok, at = Net.ask("RaceStart", r.id)
+	if ok then
+		Drive.frozen, Drive.counting = true, true
+		Gps.race = { race = r, i = 1, at = at }
+		if r.id == "QuarterMile" then
+			Sky.dragStart = at
+		end
+		State.fire("race")
+		countdown(at)
+	elseif type(at) == "string" then
+		Hud.toast(at, "warn")
+	end
+end
+
 local function raceStarts()
 	local holder = Instance.new("Folder")
 	holder.Name = "RaceStarts"
@@ -250,21 +268,7 @@ local function raceStarts()
 		local g = new("BillboardGui", { Adornee = p, Size = UDim2.fromScale(26, 7), StudsOffsetWorldSpace = V3(0, 15, 0), MaxDistance = 420, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
 		Ui.label(string.upper(r.name) .. "\nTIME TRIAL", 20, { FontFace = Ui.head, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.amber, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Parent = g })
 		prompt.Triggered:Connect(function()
-			if Gps.race then
-				return
-			end
-			local ok, at = Net.ask("RaceStart", r.id)
-			if ok then
-				Drive.frozen, Drive.counting = true, true
-				Gps.race = { race = r, i = 1, at = at }
-				if r.id == "QuarterMile" then
-					Sky.dragStart = at
-				end
-				State.fire("race")
-				countdown(at)
-			elseif type(at) == "string" then
-				Hud.toast(at, "warn")
-			end
+			Boost.race(r)
 		end)
 	end
 	Net.on("RaceAt", function(i)

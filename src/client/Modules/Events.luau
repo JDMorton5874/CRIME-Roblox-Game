@@ -89,7 +89,7 @@ local function build()
 end
 
 local function slide(on: boolean)
-	Ui.tween(board.frame, { Position = UDim2.new(1, on and -18 or 280, 0, 62) }, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+	Ui.tween(board.frame, { Position = UDim2.new(1, on and -18 or 280, 0, Ui.isTouch() and 138 or 62) }, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
 end
 
 local function showScore(top: { any }, mine: number, fight: boolean?)
@@ -115,6 +115,8 @@ local function showScore(top: { any }, mine: number, fight: boolean?)
 		Audio.play("win", 0.5, 1.3)
 	end
 	board.had = nextOne or 0
+	local rows = math.min(#top, 3)
+	board.frame.Size = UDim2.fromOffset(250, rows > 0 and 112 + rows * 22 or 112)
 	for i = 1, 3 do
 		local q = top[i]
 		board.top[i][1].Text = q and i .. "  " .. q[1] or ""

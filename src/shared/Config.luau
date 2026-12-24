@@ -98,19 +98,19 @@ Config.SupplyFlareWait = 240
 -- -------------------------------------------------------------- store
 -- An id of 0 means: not for sale yet. Prices here are only shown until Roblox reports the real one.
 Config.Passes = {
-	Vip = { id = 2128939576, order = 1, price = 199, name = "VIP", text = "25% more cash from everything you do: jobs, missions, races, events, even drifting. Plus a gold sign on your garage" },
-	Custom = { id = 2132768109, order = 2, price = 199, name = "Custom Shop", text = "Chrome, Gold, Neon and Holo paint for every car. Colored tire smoke and nitro flames. All paint jobs free" },
-	Rent = { id = 2130470035, order = 3, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
-	Mastery = { id = 2132312074, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
-	Valet = { id = 2133168663, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
-	Radio = { id = 2130356164, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },
+	Vip = { id = 2128939576, icon = 117992749688033, order = 1, price = 199, name = "VIP", text = "25% more cash from everything you do, even drifting. Plus a gold garage sign" },
+	Custom = { id = 2132768109, icon = 139785852154489, order = 2, price = 199, name = "Custom Shop", text = "Chrome, Gold, Neon and Holo paint. Colored smoke and nitro flames. Free paint jobs" },
+	Rent = { id = 2130470035, icon = 117605155349350, order = 3, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
+	Mastery = { id = 2132312074, icon = 134396381308694, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
+	Valet = { id = 2133168663, icon = 122148314063700, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
+	Radio = { id = 2130356164, icon = 112286273459193, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },
 }
 Config.Products = {
 	{ id = 3750842788, icon = 76542392149678, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
 	{ id = 3750842958, icon = 106721643030075, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
 	{ id = 3750842965, icon = 77915809126383, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
-	{ id = 0, key = "Cash4", price = 799, cash = 5000000, name = "Bank Vault" },
-	{ id = 3751129852, icon = 119089775194023, key = "Party", price = 99, party = 900, name = "Party Time", text = "Double cash from every job for everybody on this server, 15 minutes long" },
+	{ id = 3751153754, icon = 98290429374336, key = "Cash4", price = 799, cash = 5000000, name = "Bank Vault" },
+	{ id = 3751129852, icon = 119089775194023, key = "Party", price = 99, party = 900, name = "Party Time", text = "Double cash for everybody on this server, 15 minutes long" },
 	{ id = 3751129870, icon = 71251011634067, key = "Starter", price = 99, cash = 250000, finish = "Chrome", once = true, name = "Starter Bundle", text = "$250K and the Chrome paint. Once per player" },
 }
 Config.Badges = { Welcome = 1568785750020870, FirstBoost = 1245729219287640, FiveStar = 2576664786898252, OnDuty = 1065739055320198, ClassS = 3126681535658169 }

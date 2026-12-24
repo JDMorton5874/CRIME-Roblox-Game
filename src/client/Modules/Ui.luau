@@ -178,6 +178,11 @@ function Ui.screen(name: string, order: number, inset: boolean?): ScreenGui
 	return g
 end
 Ui.scale = 1
+Ui.fitted = {} :: { () -> () } -- called whenever the size of everything changes
+-- how far down Roblox's own buttons reach, in our units
+function Ui.top(): number
+	return math.max(62, GuiService.TopbarInset.Max.Y / Ui.scale + 4)
+end
 function Ui.fit()
 	local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 	if v.X < 10 then
@@ -192,6 +197,9 @@ function Ui.fit()
 	Ui.scale = s
 	for _, u in screens do
 		u.Scale = s
+	end
+	for _, fn in Ui.fitted do
+		task.spawn(fn)
 	end
 end
 
@@ -231,14 +239,22 @@ function Ui.panel(name: string, title: string, w: number, h: number, o: any?): F
 	local opt = o or {}
 	local shade = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Selectable = false, Parent = layer })
 	local box = new("Frame", { BackgroundColor3 = C.ink, BackgroundTransparency = 0.04, Size = UDim2.fromOffset(w, h), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Active = true, Parent = shade }, { Ui.corner(16), Ui.stroke(rgb(255, 255, 255), 1, 0.86) })
-	local scale = new("UIScale", { Scale = 0.9, Parent = box })
+	local bar, room = GuiService.TopbarInset, layer.AbsoluteSize
+	local fit = math.min(1, (room.X / Ui.scale - 16) / w, (room.Y / Ui.scale - 8) / h) -- never bigger than the screen
+	local size = Ui.scale * fit
+	local scale = new("UIScale", { Scale = 0.9 * fit, Parent = box })
 	local header = new("Frame", { BackgroundColor3 = opt.color or C.sign, Size = UDim2.new(1, -20, 0, 50), Position = UDim2.fromOffset(10, 10), Parent = box }, { Ui.corner(10), Ui.stroke(rgb(255, 255, 255), 2, 0.1) })
-	Ui.label(title, 26, { FontFace = Ui.head, Size = UDim2.new(1, -80, 1, 0), Position = UDim2.fromOffset(16, 0), Parent = header })
+	-- on small screens Roblox's own buttons lie on top of the header, so the title starts next to them
+	local pad = 16
+	if (room.Y - h * size) / 2 + 10 * size < bar.Max.Y - 6 then
+		pad = math.max(16, (bar.Min.X - layer.AbsolutePosition.X - (room.X - w * size) / 2) / size)
+	end
+	Ui.label(title, 26, { FontFace = Ui.head, Size = UDim2.new(1, -pad - 64, 1, 0), Position = UDim2.fromOffset(pad, 0), Parent = header })
 	local x = Ui.button("X", { Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -6, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Color = rgb(255, 255, 255), TextColor3 = C.ink, TextSize = 20, Parent = header, Name = "Close" }, Ui.close)
 	local body = new("Frame", { Name = "Body", Size = UDim2.new(1, -20, 1, -80), Position = UDim2.fromOffset(10, 70), Parent = box })
 	current = { name = name, shade = shade, scale = scale, onClose = opt.onClose }
 	Ui.tween(shade, { BackgroundTransparency = opt.shade or 0.5 })
-	Ui.tween(scale, { Scale = 1 }, pop)
+	Ui.tween(scale, { Scale = fit }, pop)
 	shade.Activated:Connect(function()
 		if not opt.stay and not opt.firm and current and current.shade == shade then
 			Ui.close()
@@ -335,6 +351,7 @@ function Ui.start()
 	layer = Ui.screen("Panels", 20)
 	local cam = workspace.CurrentCamera
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(Ui.fit)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(Ui.fit)
 	UserInputService.InputBegan:Connect(function(i)
 		if i.KeyCode == Enum.KeyCode.ButtonB and current then
 			Ui.close()

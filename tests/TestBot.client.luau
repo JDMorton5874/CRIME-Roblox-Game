@@ -183,6 +183,7 @@ local function run(code)
 	if word == "mark" then State.set("waypoint", Vector3.new(args[1], args[2], args[3])) return "marked" end
 	if word == "drive" then local r = Drive[args[1]](table.unpack(args, 2)) return "ok " .. tostring(r) end
 	if word == "open" then require(M.Hud).open[args[1]]() return "opened" end
+	if word == "paint" then for uid, c in State.data.cars do if c.id == args[1] then require(M.Menus).paint(uid) return "paint" end end return "no such car" end
 	if word == "phone" then require(M.Phone).page(args[1]) return "page" end
 	if word == "close" then require(M.Ui).close() return "closed" end
 	if word == "gas" then
@@ -459,7 +460,9 @@ local function run(code)
 		local g = Gps.goal()
 		local pad = workspace.RaceStarts[args[1]]
 		pad.ProximityPrompt:InputHoldBegin() task.wait(0.5) pad.ProximityPrompt:InputHoldEnd()
-		while not Gps.race and os.clock() - t0 < 6 do task.wait() end
+		while not Gps.race and os.clock() - t0 < 2 do task.wait() end
+		if not Gps.race then task.spawn(require(M.Boost).race, require(RS.Shared.Races)[args[1]]) end -- no picture, no prompt
+		while not Gps.race and os.clock() - t0 < 8 do task.wait() end
 		if not Gps.race then return "did not start" end
 		local r = Gps.race
 		while workspace:GetServerTimeNow() < r.at do task.wait() end

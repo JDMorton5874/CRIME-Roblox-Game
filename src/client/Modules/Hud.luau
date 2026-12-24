@@ -291,16 +291,17 @@ local function layout()
 	local touch = Ui.isTouch()
 	local small = touch
 	local map = small and 138 or 200
+	local top = Ui.top()
 	E.map.Size = UDim2.fromOffset(map, map)
 	if small then
-		E.corner.Position, E.corner.AnchorPoint = UDim2.fromOffset(12, 62), Vector2.zero
+		E.corner.Position, E.corner.AnchorPoint = UDim2.fromOffset(12, top), Vector2.zero
 		E.map.Position = UDim2.fromOffset(0, 0)
 		E.plate.Position, E.plate.Size = UDim2.fromOffset(map + 8, 0), UDim2.fromOffset(150, 40)
 		E.level.Position, E.level.Size = UDim2.fromOffset(map + 8, 44), UDim2.fromOffset(150, 24)
 		E.party.Position, E.party.Size = UDim2.fromOffset(map + 8, 72), UDim2.fromOffset(150, 22)
-		E.pops.Position, E.pops.AnchorPoint = UDim2.fromOffset(12 + map + 10, 134), Vector2.zero
+		E.pops.Position, E.pops.AnchorPoint = UDim2.fromOffset(12 + map + 10, top + (E.party.Visible and 98 or 72)), Vector2.zero
 		E.pops.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(12, 62 + map + 8), Vector2.zero
+		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(12, top + map + 8), Vector2.zero
 		E.goal.Size = UDim2.fromOffset(270, 88)
 		E.dash.Position, E.dash.AnchorPoint = UDim2.new(0.5, -20, 1, -8), Vector2.new(0.5, 1)
 	else
@@ -309,7 +310,7 @@ local function layout()
 		E.plate.Position, E.plate.Size = UDim2.fromOffset(0, 36), UDim2.fromOffset(200, 46)
 		E.level.Position, E.level.Size = UDim2.fromOffset(0, 88), UDim2.fromOffset(200, 26)
 		E.party.Position, E.party.Size = UDim2.fromOffset(0, 5), UDim2.fromOffset(200, 26)
-		E.pops.Position, E.pops.AnchorPoint = UDim2.new(0, 20, 1, -304), Vector2.new(0, 1)
+		E.pops.Position, E.pops.AnchorPoint = UDim2.new(0, 20, 1, E.party.Visible and -336 or -304), Vector2.new(0, 1)
 		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(18, 66), Vector2.zero
 		E.dash.Position, E.dash.AnchorPoint = UDim2.new(1, -20, 1, -20), Vector2.new(1, 1)
 	end
@@ -467,7 +468,10 @@ local function update(dt: number)
 	end
 	slow = 0
 	local left = Perks.party()
-	E.party.Visible = left > 0
+	if E.party.Visible ~= (left > 0) then
+		E.party.Visible = left > 0
+		layout() -- money text moves out of the way
+	end
 	if left > 0 then
 		E.partyText.Text = string.format("PARTY TIME  CASH x2  %d:%02d", left // 60, left % 60)
 	end
@@ -544,6 +548,7 @@ function Hud.start()
 	buildPedals()
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	table.insert(Ui.fitted, layout)
 	local function driving()
 		E.dash.Visible = State.driving ~= nil
 		E.pedals.Visible = Ui.isTouch() and State.driving ~= nil

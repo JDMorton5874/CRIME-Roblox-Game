@@ -297,6 +297,8 @@ function open.cars()
 		classTag(f, info.class, UDim2.fromOffset(10, 10))
 		Ui.label(info.full, 20, { FontFace = Ui.head, Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 26), Parent = f })
 		local note = Ui.label(shown[uid] and "On show in bay " .. shown[uid] or "In storage", 14, { TextColor3 = shown[uid] and C.good or C.dim, Position = UDim2.fromOffset(12, 134), Size = UDim2.new(1, -24, 0, 18), Parent = f })
+		local level = Mastery.of(State.data, car.id)
+		Ui.label(level >= Mastery.Max and "MASTERED" or "LEVEL " .. level, 15, { FontFace = Ui.head, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(12, 134), Size = UDim2.new(1, -24, 0, 18), Parent = f })
 		Ui.button("DRIVE", { Size = UDim2.fromOffset(100, 40), Position = UDim2.new(0, 12, 1, -52), Parent = f }, function()
 			if ask("Summon", uid) then
 				Ui.close()
@@ -593,15 +595,18 @@ function open.shop()
 			return
 		end
 		do
-			local image = item.icon and "rbxassetid://" .. item.icon or "rbxthumb://type=GamePass&id=" .. item.id .. "&w=150&h=150"
+			local image = "rbxassetid://" .. item.icon
 			new("ImageLabel", { Image = image, BackgroundTransparency = 1, Size = UDim2.fromOffset(62, 62), Position = UDim2.fromOffset(12, 12), Parent = f }, { Ui.corner(12) })
 		end
 		local x = 84
 		Ui.label(item.name, 24, { FontFace = Ui.head, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 10, 0, 30), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
-		Ui.label(item.text or Util.short(item.cash) .. " in game cash", 15, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(x, 40), Size = UDim2.new(1, -x - 10, 0, 74), Parent = f })
+		if not item.text then
+			Ui.label("$" .. Util.commas(item.cash), 27, { FontFace = Ui.head, TextColor3 = C.good, Position = UDim2.fromOffset(x, 42), Size = UDim2.new(1, -x - 10, 0, 32), Parent = f })
+		end
+		Ui.label(item.text or "", 18, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(x, 40), Size = UDim2.new(1, -x - 8, 0, 82), Parent = f })
 		local say = not owned and offers[key] and offers[key]()
 		if say then
-			Ui.label(say, 14, { FontFace = Ui.bodyBold, TextColor3 = C.good, Position = UDim2.fromOffset(16, 122), Size = UDim2.new(1, -28, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
+			Ui.label(say, 16, { FontFace = Ui.bodyBold, TextColor3 = C.good, Position = UDim2.fromOffset(16, 122), Size = UDim2.new(1, -28, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
 		end
 		local _, l = Ui.plate(item.price .. " ROBUX", { Size = UDim2.new(0.5, -18, 0, 44), Height = 44, Position = UDim2.new(0, 12, 1, -56), Parent = f })
 		price(l, item.id, kind)

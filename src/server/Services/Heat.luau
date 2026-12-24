@@ -72,6 +72,14 @@ function Heat.atLeast(player: Player, stars: number)
 		state[player].unseen = 0
 	end
 end
+-- a fresh start for the bust bar, the stars stay
+function Heat.breathe(player: Player)
+	local s = state[player]
+	if s then
+		s.bust = 0
+		player:SetAttribute("Bust", nil)
+	end
+end
 function Heat.clear(player: Player)
 	apply(player, 0)
 end
@@ -247,13 +255,15 @@ local function step(dt: number)
 				local speed = model and Vehicles.speed(player) or onFootSpeed(player)
 				local data = Data.get(player)
 				local safe = data and data.stats.boosted == 0 and Economy.level(player, "Street") == 1 -- the first run never ends in a cell
-				-- a cop inside your circle fills the bar fast, being watched fills it slowly, getting away empties it
+				-- a cop inside your circle fills the bar fast, being watched fills it slowly, getting away empties it.
+				-- Speed keeps you safe: nobody is pulled out of a car that does eighty
+				local rush = Util.lerp(1, 0.25, math.clamp((speed - 30) / 50, 0, 1))
 				if safe then
 					s.bust = 0
 				elseif npcNear > 0 or #close > 0 then
-					s.bust += dt * (speed < Config.BustSpeed and 1 or 0.35)
+					s.bust += dt * (speed < Config.BustSpeed and 1 or 0.35 * rush)
 				elseif seen then
-					s.bust += dt * Config.BustTime / Config.WatchTime
+					s.bust += dt * Config.BustTime / Config.WatchTime * rush
 				else
 					s.bust = math.max(0, s.bust - dt * 0.9)
 				end

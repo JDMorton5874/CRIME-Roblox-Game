@@ -285,8 +285,8 @@ local function run(code)
 				local pos = State.position()
 				if st.kind == "steal" then
 					local d = job.x and Util.dist2(pos, Vector3.new(job.x, 0, job.z)) or 999
-					bot.on = d > 16
-					if d <= 17 then
+					bot.on = d > 21
+					if d <= 21 then
 						for k in Drive.touch do Drive.touch[k] = false end
 						Drive.touch.brake = Drive.mph > 3
 						for _, c in workspace.Vehicles:GetChildren() do
@@ -302,7 +302,7 @@ local function run(code)
 						State.set("waypoint", best)
 					end
 					bot.on = true
-					if os.clock() - from > 75 then say("  helped out of %d stars", State.heat()) ask:InvokeServer("heat 0") task.wait(1) end
+					if os.clock() - from > 16 then say("  helped out of %d stars", State.heat()) ask:InvokeServer("heat 0") task.wait(1) end
 				elseif st.kind == "bomb" then
 					if not State.waypoint or Util.dist2(State.waypoint, pos) < 160 then
 						bot.lap = (bot.lap or 0) % 4 + 1
@@ -312,6 +312,7 @@ local function run(code)
 					bot.on = true
 				elseif st.kind == "jump" then
 					bot.on = false
+					for k in Drive.touch do Drive.touch[k] = false end
 					local j = Jumps[st.id]
 					local a = j.base * CFrame.new(0, 3, 165)
 					local h = workspace:Raycast(a.Position + Vector3.new(0, 14, 0), Vector3.new(0, -40, 0), groundOnly)
@@ -335,6 +336,7 @@ local function run(code)
 		stop()
 		State.set("waypoint", nil)
 		local d = bot.ears.pass
+		if not d then Net.send("MissionQuit") task.wait(4) end
 		say("%d %s %.1fs", cur, m.stages[cur] and m.stages[cur].kind or "?", os.clock() - from)
 		return m.name .. (d and string.format(": PASSED in %.1fs, %s, $%d", d.time, Story.medals[d.medal], d.pay) or ": NOT DONE, stage " .. cur) .. "\n" .. table.concat(log, "\n")
 	end

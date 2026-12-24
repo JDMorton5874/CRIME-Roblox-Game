@@ -190,9 +190,12 @@ local function enter(player: Player, s, i: number)
 	elseif st.kind == "chase" then
 		chaseCar(player, s, st)
 	end
-	if st.heat then
-		Heat.atLeast(player, st.heat)
+	-- the stars belong to the checkpoint: failing is not a way to get rid of them
+	s.stars = math.max(st.heat or 0, s.again and s.stars or Heat.get(player))
+	if s.stars > 0 then
+		Heat.atLeast(player, s.stars)
 	end
+	Heat.breathe(player)
 	tell(player, s, true)
 end
 
@@ -442,7 +445,7 @@ function play.chase(player, s, st, dt, pos)
 	end
 end
 
-local needsCar = { escape = true, deliver = true, points = true, bomb = true }
+local needsCar = { escape = true, deliver = true, points = true, bomb = true, jump = true }
 local function step(dt: number)
 	for player, s in active do
 		if not player.Parent then

@@ -576,7 +576,7 @@ function County.fort()
 		Props.put(f, "Crate", CFrame.new(1540 + (k % 3) * 4.6, y + math.floor(k / 3) * 4, 214))
 	end
 	for k = 0, 2 do
-		Props.put(f, "Barrier", CFrame.new(x0 - 14, y - 0.4, 284 + k * 16) * CFrame.Angles(0, rad(90), 0), 1, { CanCollide = k ~= 1, Transparency = k == 1 and 1 or 0 })
+		Props.put(f, "Barrier", CFrame.new(x0 - 14, y - 0.4, 277 + k * 23) * CFrame.Angles(0, rad(90), 0), 1, { CanCollide = k ~= 1, Transparency = k == 1 and 1 or 0 })
 	end
 	B.sign(f, CFrame.new(x0 - 2, y + 17, 300) * B.dirs.W, 48, 8, "FORT 18", { color = rgb(255, 214, 120), back = rgb(58, 62, 48), far = 900 })
 	for _, z in { 276, 324 } do

@@ -34,7 +34,7 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (23 December 2026, place version 28)
+## Where it stands (23 December 2026, place version 31)
 
 Played through from start to finish in Studio, by a test bot driving with the real controls: the first mission with a
 knock-out in the middle, deliveries, a police chase with spikes and a bust, a car fire, a patient to the clinic, a tow

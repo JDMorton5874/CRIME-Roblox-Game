@@ -26,7 +26,7 @@ local BONEYARD = { 2080, 6, 1312, "Plane Boneyard" }
 
 Story.list = {
 	{
-		id = "cold", name = "Cold Start", from = "MARLOW", at = { -612, 0.7, 150, "Old Town Lot" }, pay = 15000, gold = 75,
+		id = "cold", name = "Cold Start", from = "MARLOW", at = { -612, 0.7, 150, "Old Town Lot" }, pay = 15000, gold = 100,
 		hook = "Real work this time. Old Town, come and see me.",
 		stages = {
 			{ kind = "steal", text = "Steal the Takt from the shop car park", car = "Takt", at = { -675.5, 0.7, -378, 0 }, say = {
@@ -36,7 +36,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "leap", name = "Leap of Faith", from = "DEX", at = { 430, 0.6, 300, "Redline Park" }, pay = 18000, gold = 80,
+		id = "leap", name = "Leap of Faith", from = "DEX", at = { 430, 0.6, 300, "Redline Park" }, pay = 18000, gold = 90,
 		hook = "I film cars that shouldn't fly. You in? Redline Park.",
 		stages = {
 			{ kind = "jump", text = "Jump the river", id = "river", say = {
@@ -46,7 +46,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "fifty", name = "Fifty-Five", from = "MARLOW", at = { -400, 0.6, 183, "Eighteen Plaza" }, pay = 25000, gold = 95,
+		id = "fifty", name = "Fifty-Five", from = "MARLOW", at = { -400, 0.6, 183, "Eighteen Plaza" }, pay = 25000, gold = 115,
 		hook = "Easy one. In and out. Meet me at the Plaza.",
 		stages = {
 			{ kind = "steal", text = "Steal the Vandal behind the hospital", car = "Vandal", at = { 80, 0.6, -354, 90 }, say = {
@@ -58,7 +58,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "repo", name = "Repo", from = "MRS. CALLOWAY", at = { -1077, 0.6, 359, "Beach car park" }, pay = 30000, gold = 120,
+		id = "repo", name = "Repo", from = "MRS. CALLOWAY", at = { -1077, 0.6, 359, "Beach car park" }, pay = 30000, gold = 130,
 		hook = "A young man has my car. I'd like it back. The beach car park, please.",
 		stages = {
 			{ kind = "chase", text = "Ram him until he stops", car = "Raiju", top = 104, say = {
@@ -69,7 +69,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "down", name = "Downhill", from = "DEX", at = { 405, 30, -960, "Switchback Pass" }, pay = 40000, gold = 150,
+		id = "down", name = "Downhill", from = "DEX", at = { 405, 30, -960, "Switchback Pass" }, pay = 40000, gold = 120,
 		hook = "Mountain. Sunset. Somebody else's Tangent. Bottom of Switchback Pass.",
 		stages = {
 			{ kind = "points", text = "Race up the mountain", list = { "M1", "M2", "M3", "M4", "M5" }, time = 60, say = {
@@ -81,7 +81,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "rush", name = "Rush Hour", from = "MARLOW", at = { -560, 0.6, -60, "Downtown" }, pay = 60000, gold = 140,
+		id = "rush", name = "Rush Hour", from = "MARLOW", at = { -560, 0.6, -60, "Downtown" }, pay = 60000, gold = 110,
 		hook = "Nine drops, one minute, no questions. Downtown.",
 		stages = {
 			{ kind = "steal", text = "Steal the Hush next to the bank", car = "Hush", at = { -474, 0.6, -83, 0 }, say = { { "MARLOW", "It's electric. Nobody hears you coming." }, { "MARLOW", "They'll hear you leaving, though." } } },
@@ -92,7 +92,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "sand", name = "Sandstorm", from = "MRS. CALLOWAY", at = { 1818, 6.4, 1147, "Dry Creek" }, pay = 90000, gold = 170,
+		id = "sand", name = "Sandstorm", from = "MRS. CALLOWAY", at = { 1818, 6.4, 1147, "Dry Creek" }, pay = 90000, gold = 140,
 		hook = "I have found something in the desert. Dry Creek. Bring sunglasses.",
 		stages = {
 			{ kind = "steal", text = "Take the Dune", car = "Dune", at = { 1822, 6.5, 1178, 0 }, say = { { "MRS. CALLOWAY", "Take the Dune. Yours would only sulk in the sand." } } },
@@ -103,7 +103,7 @@ Story.list = {
 		},
 	},
 	{
-		id = "fort", name = "Eighteen", from = "MARLOW", at = { 1130, 5.8, 262, "Dustbowl" }, pay = 250000, gold = 190,
+		id = "fort", name = "Eighteen", from = "MARLOW", at = { 1130, 5.8, 262, "Dustbowl" }, pay = 250000, gold = 170,
 		hook = "This is it. The big one. Everybody is waiting in the Dustbowl.",
 		stages = {
 			{ kind = "steal", text = "Steal the Bulwark out of Fort 18", car = "Bulwark", at = { 1530, 5.3, 262, 90 }, say = {

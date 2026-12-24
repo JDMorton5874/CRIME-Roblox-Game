@@ -12,7 +12,9 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
+local Mastery = require(Shared.Mastery)
 local Net = require(Shared.Net)
+local Perks = require(Shared.Perks)
 local Roads = require(Shared.Roads)
 local Teams = require(Shared.Teams)
 local Util = require(Shared.Util)
@@ -130,6 +132,8 @@ local function buildCorner()
 	E.arrow = Ui.label(utf8.char(0x25B2), 22, center({ Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), TextColor3 = rgb(255, 255, 255), TextStrokeTransparency = 0.2, ZIndex = 5, Parent = E.map }))
 	E.street = new("Frame", { BackgroundColor3 = C.sign, Size = UDim2.new(1, -12, 0, 24), Position = UDim2.new(0, 6, 1, -30), ZIndex = 6, Parent = E.map }, { Ui.corner(6), Ui.stroke(rgb(255, 255, 255), 1, 0.2) })
 	E.streetText = Ui.label("", 15, center({ FontFace = Ui.headLight, Size = UDim2.fromScale(1, 1), ZIndex = 7, TextTruncate = Enum.TextTruncate.AtEnd, Parent = E.street }))
+	E.party = new("Frame", { BackgroundColor3 = rgb(255, 90, 160), Size = UDim2.fromOffset(200, 26), Visible = false, Parent = E.corner }, { Ui.corner(7) })
+	E.partyText = Ui.label("", 15, center({ FontFace = Ui.head, Size = UDim2.fromScale(1, 1), Parent = E.party }))
 	E.pops = new("Frame", { Size = UDim2.fromOffset(200, 120), Parent = gui }, { Ui.list(2, false, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
 	local open = new("TextButton", { Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = E.map, Selectable = false })
 	open.Activated:Connect(function()
@@ -293,6 +297,7 @@ local function layout()
 		E.map.Position = UDim2.fromOffset(0, 0)
 		E.plate.Position, E.plate.Size = UDim2.fromOffset(map + 8, 0), UDim2.fromOffset(150, 40)
 		E.level.Position, E.level.Size = UDim2.fromOffset(map + 8, 44), UDim2.fromOffset(150, 24)
+		E.party.Position, E.party.Size = UDim2.fromOffset(map + 8, 72), UDim2.fromOffset(150, 22)
 		E.pops.Position, E.pops.AnchorPoint = UDim2.fromOffset(12 + map + 10, 134), Vector2.zero
 		E.pops.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(12, 62 + map + 8), Vector2.zero
@@ -303,6 +308,7 @@ local function layout()
 		E.map.Position = UDim2.fromOffset(0, 120)
 		E.plate.Position, E.plate.Size = UDim2.fromOffset(0, 36), UDim2.fromOffset(200, 46)
 		E.level.Position, E.level.Size = UDim2.fromOffset(0, 88), UDim2.fromOffset(200, 26)
+		E.party.Position, E.party.Size = UDim2.fromOffset(0, 5), UDim2.fromOffset(200, 26)
 		E.pops.Position, E.pops.AnchorPoint = UDim2.new(0, 20, 1, -304), Vector2.new(0, 1)
 		E.goal.Position, E.goal.AnchorPoint = UDim2.fromOffset(18, 66), Vector2.zero
 		E.dash.Position, E.dash.AnchorPoint = UDim2.new(1, -20, 1, -20), Vector2.new(1, 1)
@@ -460,6 +466,11 @@ local function update(dt: number)
 		return
 	end
 	slow = 0
+	local left = Perks.party()
+	E.party.Visible = left > 0
+	if left > 0 then
+		E.partyText.Text = string.format("PARTY TIME  CASH x2  %d:%02d", left // 60, left % 60)
+	end
 	local pos = State.position()
 	if not pos then
 		return
@@ -573,7 +584,7 @@ function Hud.start()
 		Hud.toast(text, "warn")
 	end)
 	Net.on("CallDone", function(title, pay, xp)
-		pay = math.floor(pay * (me:GetAttribute("PassVip") and Config.VipBonus or 1)) -- what really arrived
+		pay, xp = math.floor(pay * Perks.cash(me)), math.floor(xp * Perks.xp(me)) -- what really arrived
 		Hud.banner(string.upper(title), { Util.short(pay) .. "    +" .. xp .. " XP" }, C.sign, "win")
 	end)
 	Net.on("Busted", function(fine, by, stars)
@@ -602,6 +613,26 @@ function Hud.start()
 			table.insert(lines, "Late: half pay")
 		end
 		Hud.banner("DELIVERED", lines, C.sign, "win")
+	end)
+	Net.on("Mastered", function(id, level, cash)
+		local lines = {}
+		local r = Mastery.rewards[level]
+		if cash > 0 then
+			table.insert(lines, "+" .. Util.short(cash))
+		end
+		if r and r.text then
+			table.insert(lines, r.text)
+		end
+		Hud.banner(string.upper(Cars.get(id).name) .. (level >= Mastery.Max and " MASTERED" or " MASTERY " .. level), lines, rgb(120, 84, 20), "win")
+	end)
+	Net.on("Bought", function(key)
+		local what = Config.Passes[key]
+		for _, p in Config.Products do
+			what = what or p.key == key and p or nil
+		end
+		if what then
+			Hud.banner("THANK YOU!", { what.name .. " is yours", what.cash and "+" .. Util.short(what.cash) or what.party and "Double job cash for the whole server" or "It works right now, and for good" }, rgb(36, 92, 140), "win")
+		end
 	end)
 	Net.on("NewCar", function(id)
 		Hud.banner("IT'S YOURS", { Cars.get(id).full }, C.sign, "win")

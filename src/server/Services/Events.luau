@@ -16,6 +16,7 @@ local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Extras = require(script.Parent.Extras)
 local Missions = require(script.Parent.Missions)
+local Mastery = require(script.Parent.Mastery)
 local Opening = require(script.Parent.Opening)
 local Vehicles = require(script.Parent.Vehicles)
 
@@ -212,6 +213,7 @@ local function finish(e)
 			end
 			if medal then
 				Dailies.add(p, "event")
+				Mastery.add(p, Mastery.points.event[medal])
 			end
 			if i == 1 and #list >= 2 then
 				data.stats.wins = (data.stats.wins or 0) + 1

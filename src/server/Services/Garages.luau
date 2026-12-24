@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
+local Mastery = require(Shared.Mastery)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Data = require(script.Parent.Data)
@@ -68,23 +69,9 @@ local function clear(n: number, b: number?)
 	end
 end
 
-local function rentOf(car): number
-	local info = Cars.get(car.id)
-	local finish = Cars.finishes[car.finish or "Gloss"]
-	return math.floor(info.rent * (finish and finish.rent or 1))
-end
-
 function Garages.rent(player: Player): number
 	local data = Data.get(player)
-	local sum = 0
-	if data then
-		for _, uid in data.display do
-			if data.cars[uid] then
-				sum += rentOf(data.cars[uid])
-			end
-		end
-	end
-	return sum * (player:GetAttribute("PassRent") and 2 or 1)
+	return (data and Mastery.rents(data) or 0) * (player:GetAttribute("PassRent") and 2 or 1)
 end
 
 function Garages.redraw(player: Player)
@@ -236,7 +223,7 @@ local function outModel(player, uid): Model?
 	return m and m:GetAttribute("Uid") == uid and m or nil
 end
 
-local lookPrice = { paint = 300, finish = 1500, rim = 500, glow = 2500, plate = 1000 }
+local lookPrice = { paint = 300, finish = 1500, rim = 500, glow = 2500, plate = 1000, smoke = 0, flame = 0 }
 
 local function setLook(player, uid, field, value)
 	local data = Data.get(player)
@@ -244,8 +231,13 @@ local function setLook(player, uid, field, value)
 	if not car or not lookPrice[field] then
 		return false, "That did not work."
 	end
+	local custom = player:GetAttribute("PassCustom") == true
+	local price = (custom and field ~= "plate") and 0 or lookPrice[field]
+	if (field == "smoke" or field == "flame") and not custom then
+		return false, "That comes with the Custom Shop pass."
+	end
 	if field == "finish" then
-		if not Cars.finishes[value] or not data.finishes[value] then
+		if not Cars.finishes[value] or not (data.finishes[value] or custom) then
 			return false, "Deliver a hot car with this finish to unlock it."
 		end
 	elseif field == "plate" then
@@ -253,7 +245,7 @@ local function setLook(player, uid, field, value)
 		if #value < 1 then
 			return false, "Use letters and numbers."
 		end
-	elseif value == "" and field == "glow" then
+	elseif value == "" and (field == "glow" or field == "smoke" or field == "flame") then
 		value = nil
 	elseif not value:match("^%x%x%x%x%x%x$") then
 		return false, "That did not work."
@@ -261,8 +253,8 @@ local function setLook(player, uid, field, value)
 	if car[field] == value then
 		return true
 	end
-	if data.cash < lookPrice[field] then
-		return false, "You need " .. Util.short(lookPrice[field]) .. "."
+	if data.cash < price then
+		return false, "You need " .. Util.short(price) .. "."
 	end
 	if field == "plate" then
 		local ok, clean = pcall(function()
@@ -280,7 +272,7 @@ local function setLook(player, uid, field, value)
 			return false, "That did not work."
 		end
 	end
-	if not Economy.spend(player, lookPrice[field]) then
+	if not Economy.spend(player, price) then
 		return false, "Not enough cash."
 	end
 	car[field] = value
@@ -304,6 +296,8 @@ local function tune(player, uid, part)
 	local stage = (car[part] or 0) + 1
 	if stage > #Config.TuneCost then
 		return false, "Already as good as it gets."
+	elseif stage == #Config.TuneCost and Mastery.of(data, car.id) < Mastery.RaceParts then
+		return false, "Race parts need mastery level " .. Mastery.RaceParts .. " with this car."
 	end
 	local cost = math.floor(Cars.get(car.id).price * Config.TuneCost[stage])
 	if not Economy.spend(player, cost) then

@@ -22,6 +22,7 @@ local Garages = require(script.Parent.Garages)
 local Heat = require(script.Parent.Heat)
 local HotList = require(script.Parent.HotList)
 local Dailies = require(script.Parent.Dailies)
+local Mastery = require(script.Parent.Mastery)
 local Opening = require(script.Parent.Opening)
 local Vehicles = require(script.Parent.Vehicles)
 
@@ -164,6 +165,7 @@ local function raceFinish(player: Player, r: any, t: number)
 	end
 	if medal then
 		Dailies.add(player, "race")
+		Mastery.add(player, Mastery.points.race[medal])
 	end
 	Net.send(player, "RaceDone", { id = r.race.id, time = t, medal = medal, record = record, pay = pay })
 end
@@ -358,18 +360,11 @@ local function code(player: Player, text: string)
 	return true, amount
 end
 
-local ownsRadio = {}
 local function radio(player: Player, text: string)
 	if Config.RadioPass == 0 then
 		return false, "The radio opens in a later update."
 	end
-	if ownsRadio[player] == nil then
-		local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, Config.RadioPass)
-		if ok then
-			ownsRadio[player] = has
-		end
-	end
-	if not ownsRadio[player] then
+	if not player:GetAttribute("PassRadio") then
 		MarketplaceService:PromptGamePassPurchase(player, Config.RadioPass)
 		return false, "You need the Radio pass."
 	end
@@ -431,6 +426,7 @@ function Extras.start()
 		Economy.give(player, math.min(score * 0.4, gap * 55), "Style")
 		local fair = math.min(score, gap * 900)
 		Dailies.add(player, "style", math.floor(fair))
+		Mastery.add(player, fair * Mastery.points.style)
 		for _, fn in styleHooks do
 			task.spawn(fn, player, math.floor(fair))
 		end
@@ -440,13 +436,8 @@ function Extras.start()
 			Net.send(player, "Crate", crateNow[1], crateNow[2], crateNow[3])
 		end
 	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, pass, bought)
-		if bought and pass == Config.RadioPass then
-			ownsRadio[player] = true
-		end
-	end)
 	Players.PlayerRemoving:Connect(function(player)
-		racing[player], courier[player], ownsRadio[player], lastStyle[player] = nil, nil, nil, nil
+		racing[player], courier[player], lastStyle[player] = nil, nil, nil
 	end)
 	RunService.Heartbeat:Connect(raceStep)
 	task.spawn(function()

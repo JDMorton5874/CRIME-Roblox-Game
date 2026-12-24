@@ -219,7 +219,7 @@ local function stripStep()
 				if where[model] and crossed(s, where[model], root.Position) and catches(s, model) and Vehicles.flat(model, 14) then
 					Net.near(root.Position, 200, "Pop", root.Position)
 					if s.by.Parent then
-						Net.send(s.by, "Toast", "Got their tyres!", "good")
+						Net.send(s.by, "Toast", "Got their tires!", "good")
 					end
 				end
 			end
@@ -239,7 +239,7 @@ local function stripStep()
 					end
 					Net.near(u.root.Position, 200, "Pop", u.root.Position)
 					if s.by.Parent then
-						Net.send(s.by, "Toast", "Got their tyres!", "good")
+						Net.send(s.by, "Toast", "Got their tires!", "good")
 					end
 				end
 			end

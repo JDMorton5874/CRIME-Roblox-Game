@@ -132,6 +132,9 @@ function Cars.paint(model: Model, id: string, look: any?)
 			light.Color = pick(l.glow)
 		end
 	end
+	-- the driver's extras from the Custom Shop, read by the effects on every device
+	model:SetAttribute("SmokeColor", pick(l.smoke))
+	model:SetAttribute("FlameColor", pick(l.flame))
 	if l.plate and visual then
 		local plate = visual:FindFirstChild("Plate")
 		local text = plate and plate:FindFirstChild("Text", true) :: TextLabel?

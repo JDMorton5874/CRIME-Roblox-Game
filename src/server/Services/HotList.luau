@@ -325,8 +325,7 @@ local function deliver(e)
 	data.stats.best = math.max(data.stats.best, e.tier)
 	Data.touch(player, "prints", "finishes", "stats")
 	local paid = Economy.give(player, pay, "Delivery", true)
-	local xp = 80 + e.tier * 90
-	Economy.xp(player, "Street", xp)
+	local xp = Economy.xp(player, "Street", 80 + e.tier * 90)
 	Heat.clear(player)
 	Net.send(player, "Delivered", { car = e.car, pay = paid, tier = e.tier, xp = xp, print = gotPrint, have = have, need = need, finish = newFinish, late = e.late, shape = math.floor(shape * 100) })
 	local d = e.drop

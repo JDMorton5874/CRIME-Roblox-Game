@@ -28,7 +28,7 @@ local mine: { [Player]: Model } = {} -- the car a player has out right now
 local driving: { [Player]: Model } = {}
 local watch = {} -- [model] = last known good place, speed and so on
 local roadTime = {} -- [player] = { [road cell] = time it last paid }
-local driveHooks, exitHooks = {}, {}
+local driveHooks, exitHooks, spawnHooks, roadHooks = {}, {}, {}, {}
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
@@ -82,6 +82,14 @@ function Vehicles.onDrive(fn)
 end
 function Vehicles.onExit(fn)
 	table.insert(exitHooks, fn)
+end
+-- fn(player, model) when one of a player's own cars is brought out
+function Vehicles.onSpawn(fn)
+	table.insert(spawnHooks, fn)
+end
+-- fn(player) for every bit of fresh road somebody drives
+function Vehicles.onRoad(fn)
+	table.insert(roadHooks, fn)
 end
 
 -- ----------------------------------------------------------- building
@@ -617,7 +625,7 @@ function Vehicles.summon(player: Player, uid: string, where: CFrame?): (Model?, 
 	if not pos then
 		return nil, "Not right now."
 	end
-	local wait = Config.SummonWait - (os.clock() - (lastCall[player] or -99))
+	local wait = (player:GetAttribute("PassValet") and 1 or Config.SummonWait) - (os.clock() - (lastCall[player] or -99))
 	if not where and wait > 0 then
 		return nil, "Your car is on its way. " .. math.ceil(wait) .. "s"
 	end
@@ -632,6 +640,9 @@ function Vehicles.summon(player: Player, uid: string, where: CFrame?): (Model?, 
 	local model = Vehicles.spawn({ id = car.id, cf = cf, kind = "own", owner = player, look = car, tune = car })
 	model:SetAttribute("Uid", uid)
 	mine[player] = model
+	for _, fn in spawnHooks do
+		task.spawn(fn, player, model)
+	end
 	if data.current ~= uid then
 		data.current = uid
 		Data.touch(player, "current")
@@ -663,7 +674,7 @@ function Vehicles.hurt(model: Model, amount: number)
 		end
 		local d = Vehicles.driver(model)
 		if d then
-			Net.send(d, "Toast", "Engine's done. Limp to a respray shop, or wait for it to cool down.", "warn")
+			Net.send(d, "Toast", "Engine's done. Call the mechanic on your phone, or wait for it to cool down.", "warn")
 		end
 	end
 end
@@ -699,7 +710,7 @@ function Vehicles.flat(model: Model, seconds: number): boolean
 	model:SetAttribute("Flat", now + seconds)
 	local d = Vehicles.driver(model)
 	if d then
-		Net.send(d, "Toast", "Flat tyres! They pump themselves up again in " .. seconds .. "s.", "warn")
+		Net.send(d, "Toast", "Flat tires! They pump themselves up again in " .. seconds .. "s.", "warn")
 	end
 	return true
 end
@@ -784,6 +795,13 @@ local function watchCars()
 					if w.pay >= 40 then
 						Economy.give(player, w.pay, "Driving", true)
 						w.pay = 0
+					end
+					w.road = (w.road or 0) + speed * dt
+					if w.road > 400 then
+						w.road -= 400
+						for _, fn in roadHooks do
+							task.spawn(fn, player)
+						end
 					end
 				end
 				w.cf, w.t, w.speed, w.vel = root.CFrame, now, speed, vel

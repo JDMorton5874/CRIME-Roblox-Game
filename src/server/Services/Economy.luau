@@ -5,13 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Perks = require(Shared.Perks)
 local Teams = require(Shared.Teams)
 local Data = require(script.Parent.Data)
 
 local Economy = {}
-
--- the kinds of pay that count as a job for VIP
-local jobs = { ["Delivery"] = true, ["Runner busted"] = true, ["Fire out"] = true, ["Patient treated"] = true, ["Towed"] = true, ["Parcel delivered"] = true, ["All delivered"] = true, ["Safe and on time"] = true, ["Late, but safe"] = true, ["Repair done"] = true, ["Supplies delivered"] = true, ["ATM cracked"] = true, ["First on scene"] = true, ["Backup"] = true, ["Bust"] = true, ["Mission"] = true }
 
 local function stat(player, name, value)
 	local folder = player:FindFirstChild("leaderstats")
@@ -24,9 +22,14 @@ end
 -- why is a short label the player sees next to the amount. quiet skips the pop-up.
 function Economy.give(player: Player, amount: number, why: string?, quiet: boolean?)
 	local data = Data.get(player)
-	local n = math.floor(amount * (jobs[(why or ""):match("^[^:]*")] and player:GetAttribute("PassVip") and Config.VipBonus or 1))
+	local earned = Perks.earned(why)
+	local n = math.floor(amount * (earned and Perks.cash(player) or 1))
 	if not data or n <= 0 then
 		return 0
+	end
+	if earned and not player:GetAttribute("PassVip") then
+		-- what VIP would have added so far. The shop shows it
+		data.stats.vipMissed = (data.stats.vipMissed or 0) + math.floor(n * (Config.VipBonus - 1))
 	end
 	data.cash += n
 	data.earned += n
@@ -71,13 +74,15 @@ function Economy.level(player: Player, team: string): number
 	return data and (Teams.level(data.xp[team] or 0)) or 1
 end
 
-function Economy.xp(player: Player, team: string, amount: number)
+-- returns what really arrived
+function Economy.xp(player: Player, team: string, amount: number): number
 	local data = Data.get(player)
 	if not data or not data.xp[team] then
-		return
+		return 0
 	end
 	local before = Teams.level(data.xp[team])
-	data.xp[team] += math.floor(amount)
+	local n = math.floor(amount * Perks.xp(player))
+	data.xp[team] += n
 	local after = Teams.level(data.xp[team])
 	Data.touch(player, "xp")
 	if player:GetAttribute("Team") == team then
@@ -93,6 +98,7 @@ function Economy.xp(player: Player, team: string, amount: number)
 		end
 		Net.send(player, "LevelUp", team, after, news)
 	end
+	return n
 end
 
 function Economy.start()

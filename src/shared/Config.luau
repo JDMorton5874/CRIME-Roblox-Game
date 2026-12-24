@@ -17,7 +17,7 @@ Config.Classes = {
 	C = { order = 2, price = 75000, rent = 100, payout = 18000, prints = 3, drive = 2400, color = Color3.fromRGB(80, 200, 120) },
 	B = { order = 3, price = 250000, rent = 200, payout = 35000, prints = 4, drive = 3000, color = Color3.fromRGB(60, 160, 255) },
 	A = { order = 4, price = 2000000, rent = 400, payout = 70000, prints = 5, drive = 3600, color = Color3.fromRGB(190, 100, 255) },
-	S = { order = 5, price = 17000000, rent = 800, payout = 140000, prints = 5, drive = 4400, color = Color3.fromRGB(255, 176, 32) },
+	S = { order = 5, price = 12000000, rent = 800, payout = 140000, prints = 5, drive = 4400, color = Color3.fromRGB(255, 176, 32) },
 }
 Config.ClassOrder = { "D", "C", "B", "A", "S" }
 
@@ -50,9 +50,15 @@ Config.OfflineShare = 0.5
 Config.OfflineHours = 8
 
 -- ------------------------------------------------------------ driving
-Config.TuneCost = { 0.1, 0.2, 0.35 } -- share of the car's price per stage
+Config.TuneCost = { 0.06, 0.12, 0.2, 0.3 } -- share of the car's price per stage. The last one needs mastery
 Config.TuneGain = { engine = 0.05, grip = 0.06, brakes = 0.1 } -- per stage
 Config.SummonWait = 12
+Config.Repair = { D = 600, C = 1200, B = 2500, A = 5000, S = 9000 } -- what the mechanic asks for a wreck
+Config.RepairTime = 3
+Config.HelpPay = 900 -- County Works fixing somebody else's car, plus the price of the damage
+Config.HelpWait = 150 -- seconds between two payments for the same driver
+Config.SetRent = 0.25 -- more rent for a brand's cars when you own all of them
+Config.PartyBonus = 2
 Config.ExitSpeed = 22 -- mph
 -- The county drives like the big open-world crime games of 2008 and 2013, not like a simulator: cars bite, turn in at
 -- once, stop hard, fly far and forgive. Every number here works on top of what each car brings along itself.
@@ -69,6 +75,9 @@ Config.Feel = {
 	Press = 0.0009, -- downforce: how hard the air presses the car onto the road, times speed squared
 	PressMax = 70,
 	Climb = 2.6, -- studs: things this high are a ramp and not a wall
+	Landing = 0.4, -- seconds until the tyres have their full grip back after a flight
+	Band = 0.16, -- how much stronger the engine is in the middle of a gear than at its ends
+	Hurt = 0.25, -- power a badly damaged engine loses
 	AirGravity = 0.42, -- gravity while flying, 1 is the normal pull
 	Roll = 6.6, Flip = 5, Spin = 4.6, -- tricks in the air, radians per second
 	Draft = { range = 90, build = 0.9, fade = 1.6, pull = 0.5, top = 0.12 }, -- slipstream: seconds to build up and to fade
@@ -89,14 +98,20 @@ Config.SupplyFlareWait = 240
 -- -------------------------------------------------------------- store
 -- An id of 0 means: not for sale yet. Prices here are only shown until Roblox reports the real one.
 Config.Passes = {
-	Vip = { id = 2128939576, order = 1, price = 199, name = "VIP", text = "25% more cash from every job, and a gold sign on your garage" },
-	Rent = { id = 2130470035, order = 2, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
-	Radio = { id = 2130356164, order = 3, price = 99, name = "Car Radio", text = "Play your own song from your car" },
+	Vip = { id = 2128939576, order = 1, price = 199, name = "VIP", text = "25% more cash from everything you do: jobs, missions, races, events, even drifting. Plus a gold sign on your garage" },
+	Custom = { id = 2132768109, order = 2, price = 199, name = "Custom Shop", text = "Chrome, Gold, Neon and Holo paint for every car. Colored tire smoke and nitro flames. All paint jobs free" },
+	Rent = { id = 2130470035, order = 3, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
+	Mastery = { id = 2132312074, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
+	Valet = { id = 2133168663, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
+	Radio = { id = 2130356164, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },
 }
 Config.Products = {
-	{ id = 3750842788, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
-	{ id = 3750842958, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
-	{ id = 3750842965, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
+	{ id = 3750842788, icon = 76542392149678, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },
+	{ id = 3750842958, icon = 106721643030075, key = "Cash2", price = 79, cash = 200000, name = "Trunk of Cash" },
+	{ id = 3750842965, icon = 77915809126383, key = "Cash3", price = 249, cash = 1000000, name = "Armored Van" },
+	{ id = 0, key = "Cash4", price = 799, cash = 5000000, name = "Bank Vault" },
+	{ id = 3751129852, icon = 119089775194023, key = "Party", price = 99, party = 900, name = "Party Time", text = "Double cash from every job for everybody on this server, 15 minutes long" },
+	{ id = 3751129870, icon = 71251011634067, key = "Starter", price = 99, cash = 250000, finish = "Chrome", once = true, name = "Starter Bundle", text = "$250K and the Chrome paint. Once per player" },
 }
 Config.Badges = { Welcome = 1568785750020870, FirstBoost = 1245729219287640, FiveStar = 2576664786898252, OnDuty = 1065739055320198, ClassS = 3126681535658169 }
 Config.VipBonus = 1.25

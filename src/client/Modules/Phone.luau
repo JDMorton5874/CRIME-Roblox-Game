@@ -12,7 +12,9 @@ local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Gear = require(Shared.Gear)
 local Map = require(Shared.MapData)
+local Mastery = require(Shared.Mastery)
 local Net = require(Shared.Net)
+local Perks = require(Shared.Perks)
 local Races = require(Shared.Races)
 local Spots = require(Shared.MapSpots)
 local Story = require(Shared.Story)
@@ -218,7 +220,7 @@ local function apps(): { any }
 	local list
 	if team == "Street" then
 		list = {
-			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F3AC, "Missions", "story" }, { 0x1F4C5, "Today", "today" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
+			{ 0x1F525, "Hot List", Hud.open.hot, "T", "hot" }, { 0x1F3AC, "Missions", "story" }, { 0x1F4C5, "Today", "today" }, { 0x1F697, "Garage", Hud.open.cars, "G", "cars" }, { 0x1F4B0, "Jobs", "jobs" }, { 0x1F527, "Mechanic", "fix" }, { 0x1F3C5, "Mastery", "mastery" }, { 0x1F3A8, "Lay low", "low" }, { 0x1F392, "My kit", "kit" }, { 0x1F5FA, "Map", Hud.open.map, "M", "map" },
 		}
 	else
 		list = {
@@ -242,7 +244,7 @@ pages.home = {
 		end
 		drawDuty()
 		local grid = new("Frame", { Size = UDim2.new(1, 0, 1, -168), Position = UDim2.fromOffset(0, 168), Parent = f })
-		new("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 0, 72), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+		new("UIGridLayout", { CellSize = UDim2.new(Ui.isTouch() and 1 / 5 or 1 / 4, -7, 0, 61), CellPadding = UDim2.fromOffset(8, 7), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 		for i, a in apps() do
 			local b = Ui.button("", { Name = a[2], Color = C.slate, Corner = 14, LayoutOrder = i, Parent = grid }, function()
 				if type(a[3]) == "string" then
@@ -252,8 +254,8 @@ pages.home = {
 					a[3]()
 				end
 			end)
-			Ui.label(utf8.char(a[1]), 25, mid({ Size = UDim2.new(1, 0, 0, 42), Position = UDim2.fromOffset(0, 7), Parent = b }))
-			Ui.label(a[2], 12, mid({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -23), Parent = b }))
+			Ui.label(utf8.char(a[1]), 25, mid({ Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 3), Parent = b }))
+			Ui.label(a[2], 12, mid({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -20), Parent = b }))
 			if a[4] and not Ui.isTouch() then
 				Ui.label(a[4], 12, { FontFace = Ui.head, TextColor3 = C.dim, Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(8, 4), Parent = b })
 			end
@@ -420,6 +422,89 @@ pages.jobs = {
 	end,
 }
 
+-- your own car, when it is out
+local function myCar(): Model?
+	for _, m in workspace.Vehicles:GetChildren() do
+		if m:GetAttribute("OwnerId") == me.UserId and m:GetAttribute("Kind") == "own" then
+			return m
+		end
+	end
+	return nil
+end
+
+pages.fix = {
+	title = "MECHANIC",
+	draw = function(f)
+		local m = myCar()
+		if not m then
+			empty(f, "Bring out one of your own cars first.")
+			return
+		end
+		local hp = m:GetAttribute("Hp") or 100
+		local card = new("Frame", { BackgroundColor3 = C.slate, Size = UDim2.new(1, 0, 0, 104), Parent = f }, { Ui.corner(14) })
+		Ui.label(m:GetAttribute("Title"), 20, { FontFace = Ui.head, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd, Parent = card })
+		Ui.label(hp <= 0 and "Wrecked. It only limps." or hp < 60 and "Hurt. The engine is losing power." or hp < 99.5 and "A few scratches." or "Runs like new.", 14, { TextColor3 = C.dim, Position = UDim2.fromOffset(14, 38), Size = UDim2.new(1, -28, 0, 20), Parent = card })
+		local _, set = Ui.bar(card, { Size = UDim2.new(1, -28, 0, 12), Position = UDim2.fromOffset(14, 72), Color = hp < 40 and C.red or hp < 75 and C.amber or C.good })
+		set(hp / 100)
+		local need = hp < 99.5 or m:GetAttribute("Dents") ~= nil
+		local cost = me:GetAttribute("PassValet") and 0 or math.max(100, Perks.repair(m:GetAttribute("CarId"), hp))
+		local b
+		b = Ui.button(not need and "NOTHING TO FIX" or cost == 0 and "FIX IT, FREE" or "FIX IT  " .. Util.short(cost), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 116), TextSize = 20, Parent = f }, function()
+			Ui.enable(b, false, "ON IT...")
+			local ok, why = Net.ask("Repair")
+			if ok then
+				Audio.play("good")
+				Hud.toast("Good as new.", "good")
+			else
+				Hud.toast(why or "Not right now.", "warn")
+			end
+			if isOpen and page == "fix" then
+				Phone.page("fix")
+			end
+		end)
+		Ui.enable(b, need)
+		Ui.label("Free ways: drive into your garage, or meet somebody from County Works.", 14, mid({ TextColor3 = C.dim, TextWrapped = true, Position = UDim2.fromOffset(0, 182), Size = UDim2.new(1, 0, 0, 44), Parent = f }))
+	end,
+}
+
+pages.mastery = {
+	title = "CAR MASTERY",
+	draw = function(f)
+		local s = Ui.scroll(f)
+		Ui.list(7).Parent = s
+		local seen, list = {}, {}
+		for _, car in State.data.cars do
+			if not seen[car.id] then
+				seen[car.id] = true
+				table.insert(list, car.id)
+			end
+		end
+		local points = State.data.mastery or {}
+		table.sort(list, function(a, b)
+			return (points[a] or 0) > (points[b] or 0)
+		end)
+		for i, id in list do
+			local level, have, need = Mastery.level(points[id])
+			local card = new("Frame", { BackgroundColor3 = C.slate, Size = UDim2.new(1, -8, 0, 68), LayoutOrder = i, Parent = s }, { Ui.corner(10) })
+			Ui.label(Cars.get(id).full, 16, { FontFace = Ui.head, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -90, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd, Parent = card })
+			Ui.label("LEVEL " .. level, 15, { FontFace = Ui.head, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -92, 0, 6), Size = UDim2.fromOffset(80, 22), Parent = card })
+			local r = Mastery.rewards[level + 1]
+			local cash = r and Mastery.cash(id, level + 1) or 0
+			local what = level >= Mastery.Max and "Mastered" or "Next: " .. (cash > 0 and Util.short(cash) or "") .. (cash > 0 and r.text and " and " or "") .. (r.text or "")
+			Ui.label(what, 13, { TextColor3 = C.dim, Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, Parent = card })
+			local _, set = Ui.bar(card, { Size = UDim2.new(1, -24, 0, 7), Position = UDim2.fromOffset(12, 52) })
+			set(level >= Mastery.Max and 1 or have / need)
+		end
+		for i, brand in Cars.brands do
+			local have, all = Mastery.set(State.data, brand)
+			if all > 0 then
+				rowButton(s, utf8.char(have >= all and 0x2705 or 0x1F9E9), brand .. " set: " .. have .. " of " .. all, "Own them all: 25% more rent for them", nil, nil, 100 + i)
+			end
+		end
+		empty(s, "Drive, drift, jump, race and win events in your own cars.")
+	end,
+}
+
 pages.radio = {
 	title = "RADIO",
 	draw = function(f)
@@ -492,7 +577,7 @@ local slide = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.O
 -- where the phone is: pulled up, or in the pocket at the bottom of the screen
 local function spot(): UDim2
 	if Ui.isTouch() then
-		body.Size, body.AnchorPoint = UDim2.fromOffset(300, 452), Vector2.new(0.5, 0)
+		body.Size, body.AnchorPoint = UDim2.fromOffset(390, 460), Vector2.new(0.5, 0)
 		return isOpen and UDim2.new(0.5, 0, 0, 46) or UDim2.new(0.5, 0, 1, 40)
 	end
 	body.Size, body.AnchorPoint = UDim2.fromOffset(300, 520), Vector2.new(1, 0)

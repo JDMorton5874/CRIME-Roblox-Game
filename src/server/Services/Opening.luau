@@ -29,8 +29,16 @@ function Opening.place(): CFrame
 	local a, b = pts[k], pts[k + 1] or pts[k - 1]
 	local d = (b - a) * V3(1, 0, 1)
 	d = d.Z + d.X * -0.4 < 0 and -d.Unit or d.Unit
-	local p = a + d:Cross(V3(0, 1, 0)) * 20
-	return CFrame.lookAt(V3(p.X, a.Y + 0.2, p.Z), V3(p.X, a.Y + 0.2, p.Z) + d)
+	-- somebody else may have picked their car a second ago: then this one starts a lane over or further back
+	local at
+	for try = 0, 11 do
+		local p = a + d:Cross(V3(0, 1, 0)) * (try % 2 == 0 and 20 or 7) - d * (try // 2 * 30)
+		at = CFrame.lookAt(V3(p.X, a.Y + 0.2, p.Z), V3(p.X, a.Y + 0.2, p.Z) + d)
+		if not Vehicles.near(at.Position, 13) then
+			break
+		end
+	end
+	return at
 end
 
 local function finish(player: Player, landed: boolean)

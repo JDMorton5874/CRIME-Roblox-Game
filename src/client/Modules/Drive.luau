@@ -55,6 +55,12 @@ local function hold(angle: number, sporty: number): number
 	local t = math.clamp((angle - PEAK) / (LOOSE - PEAK), 0, 1)
 	return 1 - t * t * (3 - 2 * t) * sporty
 end
+-- Loose ground: grip, and how much it drags on the wheels. Cars made for dirt feel little of it
+local ground_ = {
+	[Enum.Material.Sand] = { 0.74, 0.27 }, [Enum.Material.Sandstone] = { 0.88, 0.1 }, [Enum.Material.Rock] = { 0.88, 0.08 }, [Enum.Material.Ground] = { 0.84, 0.16 },
+	[Enum.Material.Mud] = { 0.68, 0.32 }, [Enum.Material.Grass] = { 0.82, 0.19 }, [Enum.Material.LeafyGrass] = { 0.8, 0.21 }, [Enum.Material.Snow] = { 0.6, 0.2 },
+}
+local other = { 0.8, 0.22 }
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.IgnoreWater = true
@@ -131,6 +137,26 @@ local function readInput()
 	return gas, brake, math.clamp(steer, -1, 1), hand or t.hand, nitro or t.nitro, lean
 end
 
+-- ----------------------------------------------------------- order
+
+-- The car is worked out inside Roblox's fixed physics step. Reading keys, playing sounds and talking to the server is not
+-- allowed in there: the keys are read before it, and the rest waits in line until the step is over.
+local input = { 0, 0, 0, false, false, 0 }
+local line = {}
+local function later(fn: any, ...)
+	table.insert(line, table.pack(fn, ...))
+end
+local function afterwards()
+	if #line == 0 then
+		return
+	end
+	local todo = line
+	line = {}
+	for _, q in todo do
+		task.spawn(q[1], table.unpack(q, 2, q.n))
+	end
+end
+
 -- ------------------------------------------------------------ style
 
 local combo = Drive.combo
@@ -156,15 +182,15 @@ end
 local function bank()
 	local total = combo.score * combo.mult
 	if total >= 250 then
-		Net.send("Style", math.floor(total))
-		State.fire("styleBank", math.floor(total))
+		later(Net.send, "Style", math.floor(total))
+		later(State.fire, "styleBank", math.floor(total))
 	end
 	combo.score, combo.mult, combo.kinds, combo.label = 0, 1, nil, ""
 end
 
 function Drive.dropCombo()
 	if combo.score > 300 then
-		State.fire("styleLost")
+		later(State.fire, "styleLost")
 	end
 	combo.score, combo.mult, combo.kinds, combo.left, combo.label = 0, 1, nil, 0, ""
 end
@@ -253,14 +279,14 @@ local function launch(c)
 		if Drive.gasAt and now - Drive.gasAt > FEEL.Launch.window then
 			Drive.counting = false
 			c.burn = now + 0.9
-			State.fire("start", false)
+			later(State.fire, "start", false)
 			return
 		end
 	end
 	if Drive.gasAt then
 		Drive.counting = false
 		c.leap = now + FEEL.Launch.time
-		State.fire("start", true)
+		later(State.fire, "start", true)
 	elseif now - c.go > FEEL.Launch.window then
 		Drive.counting = false
 	end
@@ -290,8 +316,8 @@ local function land(c, up: Vector3)
 		end
 		if rolls + flips + spin > 0 then
 			Drive.nitro = math.min(100, Drive.nitro + 30)
-			Audio.play("good", 0.7)
-			State.fire("trick", rolls, flips, spin)
+			later(Audio.play, "good", 0.7)
+			later(State.fire, "trick", rolls, flips, spin)
 		end
 	elseif t.down > 1 then
 		c.trick = nil -- landed on something else than its wheels
@@ -346,10 +372,10 @@ end
 -- corners, swings wide when it is pushed, shoves the truck under braking and holds it back when you speed up.
 local function uncouple(c)
 	for _, w in c.tow and c.tow.wheels or {} do
-		w.force:Destroy()
+		later(w.force.Destroy, w.force)
 	end
 	if c.tow then
-		c.tow.stiff:Destroy()
+		later(c.tow.stiff.Destroy, c.tow.stiff)
 	end
 	c.tow = nil
 end
@@ -545,7 +571,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		c.stun = c.stunFor
 		c.loose, c.throw = 0, 0
 	end
-	State.fire("impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin })
+	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin })
 	c.lastVel = root.AssemblyLinearVelocity
 	return true
 end
@@ -573,7 +599,7 @@ local function step(dt: number)
 		return
 	end
 	local root, model = c.root, c.model
-	local gas, brake, steerIn, hand, nitro, lean = readInput()
+	local gas, brake, steerIn, hand, nitro, lean = table.unpack(input, 1, 6)
 	launch(c)
 	if root.Anchored then
 		for _, w in c.wheels do
@@ -613,6 +639,9 @@ local function step(dt: number)
 	local axle = model:GetAttribute("Drive") or "R"
 	if wrecked then
 		top, pull = 32 * MPH, pull * 0.4
+	else
+		-- below 60 percent the engine gets weaker, so a repair is worth its money
+		pull *= 1 - FEEL.Hurt * math.clamp((60 - (model:GetAttribute("Hp") or 100)) / 60, 0, 1)
 	end
 	local popped = (model:GetAttribute("Flat") or 0) > workspace:GetServerTimeNow()
 	if popped then
@@ -640,7 +669,7 @@ local function step(dt: number)
 		pull *= 1.7
 		top *= 1.13
 	else
-		Drive.nitro = math.min(100, Drive.nitro + dt * 3.5)
+		Drive.nitro = math.min(100, Drive.nitro + dt * ((model:GetAttribute("Mastery") or 0) >= 7 and 4.55 or 3.5))
 	end
 	local draft = slipstream(c, cf, vel, dt)
 	pull *= 1 + FEEL.Draft.pull * draft
@@ -653,11 +682,11 @@ local function step(dt: number)
 	end
 	if Drive.boosting ~= c.wasBoosting then
 		c.wasBoosting = Drive.boosting
-		Net.send("Nitro", Drive.boosting)
+		later(Net.send, "Nitro", Drive.boosting)
 		if Drive.boosting then
 			if now > (c.roar or 0) then
 				c.roar = now + 1.5
-				Audio.play("nitro", 0.6)
+				later(Audio.play, "nitro", 0.6)
 			end
 		end
 	end
@@ -713,14 +742,20 @@ local function step(dt: number)
 	local weight = mass * g / 4
 	local k = weight / SAG
 	local damp = 2 * math.sqrt(k * mass / 4) * 0.62
-	-- slow devices take bigger steps, stiff springs would shake there
-	local soft = math.clamp(1 / 50 / dt, 0.45, 1)
-	damp *= soft
 	-- between two gears the engine lets go for a moment
 	c.shift = math.max(0, (c.shift or 0) - dt)
 	if c.shift > 0 then
 		pull *= 0.75
 	end
+	-- an engine has a power band: it pulls best in the middle of a gear and runs out of breath at the end of it.
+	-- An electric motor pulls the same all the way
+	if model:GetAttribute("Engine") ~= "volt" and c.box then
+		pull *= 1 - FEEL.Band * 0.5 + FEEL.Band * math.sin(math.pi * math.clamp(c.box.rpm * 1.12 - 0.06, 0, 1))
+	end
+	-- The tyres of a car that comes down from a flight are light and scrambling for a moment. Without this a car that
+	-- lands a little sideways bites at once and is thrown over
+	c.settle = math.max(0, (c.settle or 0) - dt)
+	local bite = 1 - 0.55 * c.settle / FEEL.Landing
 	local spinning = now < (c.burn or 0) and gas > 0.5
 	-- feet off the pedals and stopped: it stays put, also on a slope
 	local parked = gas < 0.05 and not reverse and speed < 3
@@ -751,10 +786,12 @@ local function step(dt: number)
 			dir = (dir - n * dir:Dot(n)).Unit
 			local side = dir:Cross(n)
 			local vl, vs = pv:Dot(dir), pv:Dot(side)
-			local mu = grip * (w.front and 1.12 or rearGrip)
+			local mu = grip * bite * (w.front and 1.12 or rearGrip)
+			local soil = nil
 			if hit.Instance == workspace.Terrain then
 				offroad += 1
-				mu *= Util.lerp(0.8, 1, dirt)
+				soil = ground_[hit.Material] or other
+				mu *= Util.lerp(soil[1], 1, dirt)
 			end
 			-- twice the weight on a tyre is a bit less than twice the grip, so the outside wheels give up first
 			local most = mu * math.max(load, weight * 0.35) * math.clamp(1.09 - 0.09 * load / weight, 0.8, 1.06)
@@ -762,9 +799,9 @@ local function step(dt: number)
 			local side_ = most * hold(angle, (1 - FEEL.Skid) * (w.front and 0.7 or drifting and Util.lerp(0.8, 1.25, slide) or 0.3))
 			local fy = math.clamp(-vs * mass / 4 * 13, -side_, side_)
 			local fx = 0
-			if hit.Instance == workspace.Terrain then
+			if soil then
 				-- loose ground drags on the wheels
-				fx -= vl * mass / 4 * Util.lerp(0.22, 0.05, dirt)
+				fx -= vl * mass / 4 * Util.lerp(soil[2], soil[2] * 0.22, dirt)
 			end
 			local pulls = axle == "A" or (axle == "F") == w.front
 			if gas > 0.05 and pulls then
@@ -780,7 +817,8 @@ local function step(dt: number)
 				-- more brake at the front, where the weight goes
 				fx -= math.sign(vl) * math.min(math.abs(vl) * mass / 4 * 10, brake * mass / 4 * (w.front and 124 or 84) * FEEL.Brakes * (model:GetAttribute("Brake") or 1))
 			elseif gas < 0.05 and not reverse then
-				fx -= math.sign(vl) * math.min(math.abs(vl) * mass / 4 * (parked and 24 or 4), mass / 4 * (parked and 30 or 9))
+				-- off the gas the engine brakes, harder at high revs
+				fx -= math.sign(vl) * math.min(math.abs(vl) * mass / 4 * (parked and 24 or 4), mass / 4 * (parked and 30 or 6 + 8 * Drive.rpm))
 			end
 			if hand and not w.front then
 				fx = -math.sign(vl) * math.min(math.abs(vl) * mass / 4 * 8, mass / 4 * (gas > 0.5 and drifting and Util.lerp(14, 52, math.clamp((c.pulled - 0.5) / 1.2, 0, 1)) or 62))
@@ -830,6 +868,9 @@ local function step(dt: number)
 	-- a helping hand: turns the nose the way you steer
 	local assist = Vector3.zero
 	if grounded >= 2 then
+		if c.air > 0.35 then
+			c.settle = FEEL.Landing
+		end
 		c.air = 0
 		c.lift.Force = Vector3.zero
 		if c.trick then
@@ -916,7 +957,7 @@ local function step(dt: number)
 		c.pinned = (c.pinned or 0) + dt
 		if c.pinned > 2 then
 			c.pinned = -4
-			State.fire("stuck")
+			later(State.fire, "stuck")
 		end
 	else
 		c.pinned = math.max(0, (c.pinned or 0) - dt * 2)
@@ -951,7 +992,7 @@ local function step(dt: number)
 			c.turned = signal
 		elseif c.turned == signal and math.abs(steer) < 0.05 then
 			c.turned = nil
-			Net.send("Blinker", "")
+			later(Net.send, "Blinker", "")
 		end
 	else
 		c.turned = nil
@@ -966,7 +1007,7 @@ local function step(dt: number)
 	local hitBy = shock.Magnitude
 	if hitBy > 34 and c.lastVel.Magnitude > 24 and os.clock() > (c.quiet or 0) then
 		c.quiet = os.clock() + 0.35
-		State.fire("crash", hitBy)
+		later(State.fire, "crash", hitBy)
 		Drive.shake = math.min(hitBy / 60, 1.4)
 		if smash(c, cf, vel, shock) then
 			vel = c.lastVel
@@ -1029,7 +1070,7 @@ local function step(dt: number)
 						c.near[m] = os.clock()
 						addStyle(320, "NEAR MISS", "near")
 						Drive.nitro = math.min(100, Drive.nitro + 9)
-						Audio.play("whoosh", 0.8, 1.2)
+						later(Audio.play, "whoosh", 0.8, 1.2)
 					elseif d > 60 and c.near[m] and os.clock() - c.near[m] > 4 then
 						c.near[m] = nil
 					end
@@ -1281,11 +1322,20 @@ function Drive.start()
 			car.broke = (car.broke or 0) + 1
 		end
 	end)
-	RunService.PreSimulation:Connect(function(dt)
+	-- A force stays the same until it is set again. On a phone that draws 20 pictures a second that would be long enough
+	-- for the springs to push far past their goal, and the car would hop. So the car is worked out 60 times for every
+	-- second of physics, no matter how many pictures the device manages.
+	RunService.PreSimulation:Connect(function()
+		if car then
+			input = table.pack(readInput())
+		end
+	end)
+	RunService.PostSimulation:Connect(afterwards)
+	RunService:BindToSimulation(function(dt)
 		if car then
 			step(math.min(dt, 0.1))
 		end
-	end)
+	end, Enum.StepFrequency.Hz60)
 	RunService:BindToRenderStep("CarCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		if car then
 			cameraStep(math.min(dt, 0.1))

@@ -1,0 +1,128 @@
+-- Multi: three players on one server, played by a script. Started with StudioTestService:ExecuteMultiplayerTestAsync(3, "multi").
+local STS = game:GetService("StudioTestService")
+local ok, args = pcall(function() return STS:GetTestArgs() end)
+if not ok or args ~= "multi" then return end
+local Players, RS, SS = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
+local log = {}
+local function say(...) table.insert(log, table.concat({ ... }, " ")) print("[MULTI]", ...) end
+local function check(what, good, more) say(good and "ok     " or "FAILED ", what, tostring(more == nil and "" or more)) end
+local go = Instance.new("RemoteFunction") go.Name = "MultiDo" go.Parent = RS
+local t0 = os.clock()
+while #Players:GetPlayers() < 3 and os.clock() - t0 < 90 do task.wait(0.5) end
+local list = Players:GetPlayers()
+check("players joined", #list == 3, #list)
+local S = game:GetService("ServerScriptService").Services
+local R = {} for _, m in S:GetChildren() do R[m.Name] = require(m) end
+local Teams, Config = require(RS.Shared.Teams), require(RS.Shared.Config)
+local tests = SS:WaitForChild("_Tests")
+local helper = tests.TestServer:Clone() helper.Parent = game:GetService("ServerScriptService") helper.Enabled = true
+task.wait(6)
+for _, p in list do for _, n in { "TestBot", "MultiClient" } do local b = tests[n]:Clone() b.Parent = p.PlayerGui b.Enabled = true end end
+task.wait(5)
+local function on(p, code) -- a command for the test driver on that player's device
+	local r, done = "no answer", false
+	task.spawn(function() local good, v = pcall(go.InvokeClient, go, p, code) r, done = good and tostring(v) or "error " .. tostring(v), true end)
+	local t = os.clock() while not done and os.clock() - t < 40 do task.wait(0.05) end
+	return r
+end
+local function all(fn) local n = 0 for i, p in list do task.spawn(function() local good, e = pcall(fn, p, i) if not good then say("ERROR", e) end n += 1 end) end while n < #list do task.wait(0.1) end end
+local function level(p, team, n) local x = 0 for i = 1, n - 1 do x += Teams.need(i) end R.Data.get(p).xp[team] = x if p:GetAttribute("Team") == team then p:SetAttribute("Level", n) end end
+local function own(p, id, x, z, yaw) -- a car of their own at a place
+	local uid = R.Garages.addCar(p, id)
+	pcall(function() p:RequestStreamAroundAsync(Vector3.new(x, 8, z), 5) end)
+	local m, why = R.Vehicles.summon(p, uid, CFrame.new(x, 6.4, z) * CFrame.Angles(0, math.rad(yaw or 0), 0))
+	if not m then say("FAILED  car", tostring(why)) return end
+	task.wait(0.4) R.Vehicles.sit(p, m, "DriverSeat") task.wait(1.2)
+	return m
+end
+local function done() for _, e in game:GetService("LogService"):GetLogHistory() do if e.messageType == Enum.MessageType.MessageError and not e.message:find("EditableMesh") then say("SERVER ERROR", e.message:sub(1, 200)) end end end
+local A, B, C = list[1], list[2], list[3]
+
+-- everybody picks a car in the same second
+local g = {}
+all(function(p, i) say("starter", p.Name, on(p, "ask Starter " .. ({ "Pocket", "Regent", "Grit" })[i])) end)
+task.wait(1)
+local close = 999
+for i, p in list do for j, q in list do if i < j then local a, b = R.Vehicles.position(p), R.Vehicles.position(q) if a and b then close = math.min(close, (a - b).Magnitude) end end end g[p:GetAttribute("Garage") or 0] = true end
+local n = 0 for _ in g do n += 1 end
+check("three different garages", n == 3 and not g[0], n)
+check("nobody starts inside somebody else", close > 12, string.format("%.0f studs", close))
+all(function(p) on(p, "pad 85 4 gas") end)
+local w = os.clock() while os.clock() - w < 60 do local any = false for _, p in list do any = any or p:GetAttribute("Opening") end if not any then break end task.wait(0.5) end
+for _, p in list do check("opening finished for " .. p.Name, R.Data.get(p).tut >= 1, "tut " .. R.Data.get(p).tut .. " cash " .. R.Data.get(p).cash) end
+for _, p in list do R.Data.get(p).tut = 99 R.Data.touch(p, "tut") R.Heat.clear(p) R.Data.get(p).stats.boosted = 2 end
+
+-- two players' cars crash
+local a, b = own(A, "Vandal", 1440, 1300), own(B, "Pocket", 1440, 1180)
+if a and b then
+	local at = b.PrimaryPart.Position
+	say("ram:", on(A, "pad 95 1.6 gas"):sub(1, 120)) task.wait(0.6)
+	check("the parked player car was pushed", (b.PrimaryPart.Position - at).Magnitude > 6, string.format("%.0f studs", (b.PrimaryPart.Position - at).Magnitude))
+	check("both cars took damage", a:GetAttribute("Hp") < 100 and b:GetAttribute("Hp") < 100, a:GetAttribute("Hp") .. " and " .. b:GetAttribute("Hp"))
+end
+-- a friend in the passenger seat
+if a then
+	R.Vehicles.eject(C) task.wait(0.3)
+	check("a friend can ride along", R.Vehicles.sit(C, a, "PassengerSeat"))
+	task.wait(1) on(A, "pad 60 1.5 gas") task.wait(0.3)
+	check("and stays in the seat while driving", a.PassengerSeat.Occupant ~= nil and R.Vehicles.position(C) and (C.Character.PrimaryPart.Position - a.PrimaryPart.Position).Magnitude < 8)
+	R.Vehicles.eject(C) task.wait(0.5)
+end
+-- county works fixes somebody else's car
+say("team", on(C, "ask Team Tow")) task.wait(1)
+if b then
+	b:SetAttribute("Hp", 30) task.wait(0.3)
+	C.Character:PivotTo(b.PrimaryPart.CFrame * CFrame.new(8, 1, 0)) task.wait(1.5)
+	local before, p = R.Data.get(C).cash, b.PrimaryPart:FindFirstChild("HelpPrompt")
+	say("prompt:", on(C, "hold HelpPrompt")) task.wait(0.6)
+	check("County Works fixed it by hand", b:GetAttribute("Hp") == 100, b:GetAttribute("Hp"))
+	check("and got paid by the county", R.Data.get(C).cash > before, R.Data.get(C).cash - before)
+	b:SetAttribute("Hp", 30) task.wait(0.3) before = R.Data.get(C).cash
+	on(C, "hold HelpPrompt") task.wait(0.6)
+	check("but not twice in a row for the same driver", R.Data.get(C).cash == before, R.Data.get(C).cash - before)
+	check("the owner cannot do it to his own car", on(B, "sees HelpPrompt") == "false", on(B, "sees HelpPrompt"))
+end
+-- a player cop
+say("team", on(B, "ask Team Police")) task.wait(1.5)
+level(A, "Street", 3) level(B, "Police", 3) A:SetAttribute("Level", 3)
+local function chase(expect, what)
+	R.Heat.clear(A) if R.Vehicles.out(A) then R.Vehicles.remove(R.Vehicles.out(A)) end task.wait(0.5)
+	A.Character:PivotTo(CFrame.new(1440, 9, 900)) B.Character:PivotTo(CFrame.new(1446, 9, 900)) task.wait(1)
+	local arrests, cash = R.Data.get(B).stats.busts, R.Data.get(B).cash
+	R.Heat.atLeast(A, 2) task.wait(1)
+	local t = os.clock() while os.clock() - t < 9 and R.Data.get(B).stats.busts == arrests and R.Heat.get(A) > 0 do B.Character:PivotTo(A.Character.PrimaryPart.CFrame * CFrame.new(6, 0, 0)) task.wait(0.4) end
+	check(what, (R.Data.get(B).stats.busts > arrests) == expect, "busts +" .. R.Data.get(B).stats.busts - arrests .. " cash +" .. R.Data.get(B).cash - cash)
+	task.wait(4)
+end
+chase(false, "a police player cannot arrest a level 3 player")
+level(A, "Street", 9)
+chase(true, "but can arrest a level 9 player")
+R.Heat.clear(A)
+-- party time for the whole server
+local d0 = R.Data.get(C).cash
+say("party", tostring(R.Store.receipt({ PlayerId = A.UserId, ProductId = Config.Products[5].id, PurchaseId = "M1" })))
+local got = R.Economy.give(C, 1000, "Towed")
+check("one player buys Party Time, another one earns double", got == 2000, got)
+task.wait(1.5) for _, p in list do say("party on screen of " .. p.Name, on(p, "text PARTY TIME")) end
+-- everybody back on the street, same mission at once, and an event for all
+all(function(p) if p:GetAttribute("Team") ~= "Street" then on(p, "ask Team Street") end end) task.wait(1.5)
+local Story = require(RS.Shared.Story)
+local m = Story.list[1]
+for i, p in { A, B } do R.Heat.clear(p) own(p, "Takt", m.pos.X + i * 14, m.pos.Z) end
+all(function(p) if p ~= C then say("mission", p.Name, on(p, "ask Mission " .. m.id)) end end) task.wait(1)
+local mc = {} for _, c in workspace.Vehicles:GetChildren() do if c:GetAttribute("Mission") == m.id then table.insert(mc, c) end end
+check("two players on the same mission get a car each", #mc == 2 and (mc[1].PrimaryPart.Position - mc[2].PrimaryPart.Position).Magnitude > 9, #mc)
+for _, p in { A, B } do on(p, "send MissionQuit") end task.wait(2)
+own(A, "Takt", 1440, 1330) own(B, "Takt", 1455, 1330) own(C, "Takt", 1425, 1330)
+task.spawn(R.Events.run, "speed") task.wait(13)
+all(function(p, i) on(p, "pad " .. (90 + i * 20) .. " 3 gas") end) task.wait(1.5)
+for _, p in list do say("event board of " .. p.Name, on(p, "text mph")) end
+-- somebody leaves at full speed
+task.spawn(on, C, "pad 120 5 gas") task.wait(1)
+local cars = #workspace.Vehicles:GetChildren()
+on(C, "leave") task.wait(3)
+check("the car of somebody who left is gone", #Players:GetPlayers() == 2 and #workspace.Vehicles:GetChildren() < cars, #workspace.Vehicles:GetChildren() .. " of " .. cars)
+check("their garage is free again", R.Garages.number(C) == nil)
+for _, p in { A, B } do say("errors on the device of " .. p.Name .. ":", on(p, "errors")) end
+done()
+STS:EndTest(table.concat(log, "\n"))

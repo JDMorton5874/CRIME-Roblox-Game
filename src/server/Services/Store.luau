@@ -6,9 +6,11 @@ local BadgeService = game:GetService("BadgeService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Cars = require(ReplicatedStorage.Shared.Cars)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
 local Garages = require(script.Parent.Garages)
@@ -16,6 +18,43 @@ local Garages = require(script.Parent.Garages)
 local Store = {}
 local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
 local GRANTED = Enum.ProductPurchaseDecision.PurchaseGranted
+
+-- Party Time runs for the whole server, as long as the longest one that belongs to somebody here. It is also in the
+-- buyer's save, so it goes on after a restart or on another server
+local function party()
+	local left, by = 0, ""
+	for _, p in Players:GetPlayers() do
+		local data = Data.get(p)
+		local mine = data and data.party - os.time() or 0
+		if mine > left then
+			left, by = mine, p.DisplayName
+		end
+	end
+	local now = workspace:GetServerTimeNow()
+	if left > 0 and now + left > (workspace:GetAttribute("PartyUntil") or 0) + 2 then
+		workspace:SetAttribute("PartyBy", by)
+		workspace:SetAttribute("PartyUntil", now + left)
+	end
+end
+
+-- hands out what was bought. Nothing in here may yield: it goes into the same save as the receipt
+local function grant(player: Player, data: any, product: any)
+	if product.party then
+		data.party = math.max(os.time(), data.party) + product.party
+		Data.touch(player, "party")
+	end
+	if product.finish then
+		data.finishes[product.finish] = true
+		Data.touch(player, "finishes")
+	end
+	if product.once then
+		data.once[product.key] = true
+		Data.touch(player, "once")
+	end
+	if product.cash then
+		Economy.give(player, product.cash, product.name, true)
+	end
+end
 
 local function receipt(info): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(info.PlayerId)
@@ -43,11 +82,22 @@ local function receipt(info): Enum.ProductPurchaseDecision
 		while #data.receipts > 100 do
 			table.remove(data.receipts, 1)
 		end
-		Economy.give(player, product.cash, product.name)
+		grant(player, data, product)
+		Net.send(player, "Bought", product.key)
+		if product.party then
+			party()
+			Net.all("News", player.DisplayName .. " started PARTY TIME: double job cash for everybody!", player.UserId)
+		end
 	end
 	return Data.save(player) and GRANTED or NOT_YET
 end
 Store.receipt = receipt
+
+-- true, false, or nil when Roblox does not answer
+local function owns(player: Player, id: number): boolean?
+	local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
+	return if ok then has else nil
+end
 
 local function setPass(player: Player, key: string, owned: boolean)
 	player:SetAttribute("Pass" .. key, owned or nil)
@@ -124,19 +174,31 @@ end
 function Store.start()
 	MarketplaceService.ProcessReceipt = receipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
+		if not bought then
+			return
+		end
 		for key, pass in Config.Passes do
-			if bought and pass.id == id then
-				setPass(player, key, true)
+			if pass.id == id and pass.id ~= 0 and not player:GetAttribute("Pass" .. key) then
+				-- a cheater's device can send this message without paying, so Roblox has to confirm it
+				for try = 1, 6 do
+					if owns(player, pass.id) or RunService:IsStudio() then
+						setPass(player, key, true)
+						Net.send(player, "Bought", key)
+						break
+					end
+					task.wait(try)
+				end
 			end
 		end
 	end)
 	Data.onLoaded(function(player)
 		watchHeat(player)
+		party()
 		for key, pass in Config.Passes do
 			if pass.id ~= 0 then
 				for try = 1, 3 do
-					local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
-					if ok then
+					local has = owns(player, pass.id)
+					if has ~= nil then
 						if has then
 							setPass(player, key, true)
 						end

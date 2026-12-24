@@ -78,6 +78,7 @@ local function landed(player: Player, id: string)
 	end
 	Net.send(player, "Stunt", { id = id, far = math.floor(far), first = first, n = n, all = all })
 	Dailies.add(player, "jump")
+	Mastery.add(player, Mastery.points.jump)
 	for _, fn in hooks do
 		task.spawn(fn, player, id)
 	end

@@ -46,7 +46,10 @@ local function fresh()
 		finishes = { Gloss = true, Metallic = true, Satin = true, Matte = true },
 		xp = { Street = 0, Police = 0, Rescue = 0, Tow = 0 },
 		guns = {},
-		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0, wins = 0 },
+		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0, wins = 0, vipMissed = 0 },
+		mastery = {}, -- [car id] = points
+		party = 0, -- until when this player's Party Time runs, so a restart does not swallow it
+		once = {}, -- products that can only be had once
 		medals = {},
 		jumps = {}, -- [stunt jump id] = best distance
 		story = { at = 0, medals = {}, times = {} }, -- at is the number of the last mission that was passed
@@ -78,8 +81,10 @@ local function key(player)
 end
 
 local function open(player)
-	if not store then
+	if testing then
 		return true, nil
+	elseif not store then
+		return false, "no store" -- never let somebody play, or pay, on a save that cannot be written
 	end
 	for try = 1, 7 do
 		if not player.Parent then
@@ -112,8 +117,10 @@ local function open(player)
 end
 
 local function write(player, profile, release)
-	if testing or not store or not profile.loaded then
+	if testing or not profile.loaded then
 		return true
+	elseif not store then
+		return false
 	end
 	profile.data.seen = os.time()
 	local copy = profile.data

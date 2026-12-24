@@ -121,7 +121,7 @@ Story.list = {
 		hook = "This is it. The big one. Everybody is waiting in the Dustbowl.",
 		stages = {
 			{ kind = "steal", text = "Steal the Bulwark out of Fort 18", car = "Bulwark", at = { 1530, 5.3, 262, 90 }, say = {
-				{ "MARLOW", "Fort 18. One armoured truck. Zero ideas how you get out." }, { "DEX", "I'm filming either way." }, { "MRS. CALLOWAY", "Do be careful with the paint, dear." } } },
+				{ "MARLOW", "Fort 18. One armored truck. Zero ideas how you get out." }, { "DEX", "I'm filming either way." }, { "MRS. CALLOWAY", "Do be careful with the paint, dear." } } },
 			{ kind = "points", text = "Smash your way to the highway", list = { "E1", "R13", "R12", "G2" }, time = 60, heat = 5, say = {
 				{ "MARLOW", "FIVE stars! Go! Don't steer around them, steer through them!" }, { "DEX", "This is the best day of my life." } } },
 			{ kind = "bomb", text = "Outrun the helicopter", mph = 50, time = 32, crew = 2, crewTop = 106, say = { { "MARLOW", "They're tracking you. Keep it above fifty, I'm jamming the signal!" }, { "MARLOW", "Almost... almost..." } } },

@@ -14,7 +14,7 @@ Gear.list = {
 	Shield = { name = "Riot Shield", kind = "shield", hp = 260, mend = 25, walk = 14, text = "Stops everything from the front. Click to push" },
 	HeavyShield = { name = "Ballistic Shield", kind = "shield", hp = 520, mend = 35, walk = 11, text = "Twice as strong, a bit slower" },
 	Door = { name = "Car Door", kind = "shield", hp = 170, mend = 25, walk = 14, text = "Off some unlucky sedan. Stops bullets. Click to push" },
-	Spikes = { name = "Spike Strip", kind = "drop", wait = 24, car = true, text = "Drop it on the road. Pops the tyres of whoever you're up against" },
+	Spikes = { name = "Spike Strip", kind = "drop", wait = 24, car = true, text = "Drop it on the road. Pops the tires of whoever you're up against" },
 	Smoke = { name = "Smoke Can", kind = "drop", wait = 40, car = true, text = "Nobody sees you inside the cloud" },
 	Flare = { name = "Flare", kind = "drop", wait = 20, text = "Marks a place. From level 4 it calls in supplies in the desert" },
 	Cones = { name = "Road Cones", kind = "drop", wait = 2, text = "Keep traffic out of your work area" },

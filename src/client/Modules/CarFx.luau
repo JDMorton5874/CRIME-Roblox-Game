@@ -38,6 +38,7 @@ local function emitter(parent, o)
 	return e
 end
 
+local PALE = rgb(226, 228, 232)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
@@ -335,11 +336,22 @@ local function update(dt: number)
 					c["dust" .. s].Color = ColorSequence.new(root.Position.X > 1010 and root.Position.Z > -120 and rgb(222, 196, 152) or rgb(150, 138, 112))
 				end
 				c["smoke" .. s].Enabled = sliding == true and d < 260
+				local tint = model:GetAttribute("SmokeColor") or PALE
+				if c["tint" .. s] ~= tint then
+					c["tint" .. s] = tint
+					c["smoke" .. s].Color = ColorSequence.new(tint)
+					c["smoke" .. s].LightEmission = tint == PALE and 0 or 0.35 -- a color has to shine a little or it looks like dirt
+				end
 				c["skid" .. s].Enabled = sliding == true and d < 200
 			end
 		end
 		if c.flame then
 			c.flame.Enabled = own and Drive.boosting or not own and model:GetAttribute("Nitro") == true
+			local hot = model:GetAttribute("FlameColor")
+			if c.hot ~= hot then
+				c.hot = hot
+				c.flame.Color = hot and ColorSequence.new(hot:Lerp(WHITE, 0.45), hot) or ColorSequence.new(rgb(120, 200, 255), rgb(60, 90, 255))
+			end
 		end
 		if c.damage then
 			local hp = model:GetAttribute("Hp") or 100

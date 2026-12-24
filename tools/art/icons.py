@@ -1,4 +1,4 @@
-"""Icons for CRIME: 3 passes, 3 cash packs, 5 badges. One toy-like 3D style, one big object each, readable when small.
+"""Icons for CRIME: 6 passes, 6 products, 5 badges. One toy-like 3D style, one big object each, readable when small.
 Run in Blender: exec(compile(open(path).read(), path, "exec"), {"ONLY": ["Vip"], "HERE": folder})"""
 import bpy, math, json, os, random
 from mathutils import Vector, Matrix, Euler
@@ -356,6 +356,81 @@ def Cash3():
     bundle((-.5, 0, -.02), (0, 0, 12), .52, "FFFFFF"); bundle((-.46, .05, .12), (0, 0, -8), .52, "FF5A5A"); bundle((.32, -.2, -.02), (0, 0, -20), .52, "FFB52E")
     for i, (x, y, z, a) in enumerate(((.62, .1, 0, 6), (.76, .0, .0, 10), (.68, .06, .13, -6))):
         q = box((.12, .42, .13), (x, y, z), mat("FFC21F", .24, .5, .1), .02, (0, 0, a / 57))
+def Custom():
+    stage("B8FFF1", "0E8C9C", "FFFFFF", 16)
+    grp((-.06, 0, -.16), (10, 0, 0), 1.0); grp((0, 0, 0), (0, 14, 0), 1.0, group)
+    lathe([(0, -.62), (.3, -.62), (.33, -.59), (.33, .3), (.3, .36), (.2, .47), (.17, .5), (.17, .53), (0, .53)], STEEL())
+    for i, c in enumerate(("FF3B5C", "FF9F1C", "FFE03B", "35D07F", "35A8FF", "9B5CFF")):
+        z = -.5 + i * .125
+        lathe([(.337, z), (.342, z + .01), (.342, z + .115), (.337, z + .125)], mat(c, .22, coat=1))
+    cyl(.1, .14, (0, 0, .6), WHITE(), b=.02); cyl(.028, .05, (.1, 0, .62), INK(), (0, pi / 2, 0), .005, 20)
+    # what comes out of it: gold, chrome and neon
+    for x, z, r, m in ((.42, .66, .1, GOLD()), (.6, .78, .13, mat("FF4FB0", .2, 0, .5, 1)), (.62, .55, .11, STEEL()), (.8, .68, .12, mat("35C8FF", .2, 0, .5, 1)), (.52, .9, .07, mat("9B5CFF", .2, 0, .4, 1)), (.78, .9, .08, GOLD())): ball(r, (x, -.1, z), m)
+def Mastery():
+    stage("FFE59A", "D4650A", "FFFFFF", 20)
+    grp((0, 0, .02), (14, -16, 0), 1.0)
+    ring(.66, .095, (0, 0, 0), mat("1B1E27", .45, coat=.6), (pi / 2, 0, 0))
+    for a in (90, 210, 330):
+        t = math.radians(a); box((.48, .07, .15), (.36 * math.cos(t), 0, .36 * math.sin(t)), STEEL(), .025, (0, -t, 0))
+    cyl(.27, .16, (0, -.03, 0), mat("23262F", .35, coat=.8), (pi / 2, 0, 0), .04)
+    plate(star(.2, .5), .07, GOLD(), (0, -.14, 0), .02)
+    box((.12, .21, .21), (0, 0, .66), mat("FF3B4E", .3, coat=1), .03)
+    grp((.5, -.42, -.52), (0, 8, 0), 1.0)
+    text("x2", .62, .12, mat("FFFFFF", .3), (0, 0, 0), .025); text("x2", .62, .1, mat("B3123C", .4), (.03, .07, -.03), .03)
+def Valet():
+    stage("FFC9C9", "9E1030", "FFB81F", 18)
+    grp((0, .05, -.3), (16, 0, 0), 1.0)
+    cyl(.72, .1, (0, 0, -.3), mat("23262F", .35, coat=.6), b=.03); cyl(.66, .06, (0, 0, -.23), GOLD(), b=.02)
+    lathe([(.6 * math.sin(t), -.2 + .52 * math.cos(t)) for t in [i * pi / 2 / 20 for i in range(21)]], GOLD())
+    ring(.6, .03, (0, 0, -.19), mat("FFE07A", .3, .3, .12)); cyl(.05, .1, (0, 0, .35), STEEL(), b=.01, n=24); ball(.09, (0, 0, .43), STEEL(), .7)
+    grp((.02, -.72, .1), (0, 58, 0), .62)
+    fob = curve([(-.3, .82), (0, .88), (.3, .82), (.36, .5), (.31, .08), (0, .0), (-.31, .08), (-.36, .5)], 8)
+    plate(fob, .22, mat("FF3B4E", .28, coat=1), (0, 0, 0), .07)
+    for c, z in (("FFFFFF", .62), ("FFFFFF", .38)): plate([(x, q + z) for x, q in rounded(.32, .15, .06)], .07, mat(c, .3, coat=.8), (0, -.13, 0), .02)
+    box((.24, .16, .14), (0, 0, -.02), STEEL(), .03)
+    plate([(-.09, -.05), (-.09, -.72), (0, -.82), (.09, -.74), (.09, -.64), (.045, -.6), (.045, -.54), (.09, -.5), (.09, -.4), (.05, -.36), (.05, -.28), (.09, -.23), (.09, -.05)], .08, STEEL(), (0, 0, 0), .012)
+def Cash4():
+    stage("BFF7C8", "0F6B3A", "FFB81F", 20)
+    grp((.02, .1, .04), (8, 0, -20), .98)
+    grey, dark = mat("AEB7C4", .28, .85), mat("4A5160", .35, .7)
+    cyl(.8, .2, (0, 0, 0), grey, (pi / 2, 0, 0), .05, 96); ring(.7, .035, (0, -.1, 0), STEEL(), (pi / 2, 0, 0)); cyl(.58, .06, (0, -.11, 0), dark, (pi / 2, 0, 0), .02, 96)
+    for i in range(12):
+        a = 2 * pi * i / 12; cyl(.045, .06, (.7 * math.cos(a), -.12, .7 * math.sin(a)), GOLD(), (pi / 2, 0, 0), .012, 24)
+    ring(.3, .04, (0, -.26, 0), GOLD(), (pi / 2, 0, 0)); cyl(.1, .22, (0, -.2, 0), GOLD(), (pi / 2, 0, 0), .02, 32)
+    for i in range(5):
+        a = 2 * pi * i / 5 + pi / 2; box((.42, .055, .06), (.21 * math.cos(a), -.26, .21 * math.sin(a)), GOLD(), .02, (0, -a, 0)); ball(.065, (.43 * math.cos(a), -.26, .43 * math.sin(a)), GOLD())
+    grp((0, -.55, -.62), (20, 0, 0), 1)
+    bundle((-.44, 0, 0), (0, 0, 14), .56, "FFB52E"); bundle((.4, -.04, 0), (0, 0, -16), .56, "FFFFFF"); bundle((-.02, -.12, .12), (0, 0, 4), .56, "FF5A5A")
+    grp(); coin((-.72, -.75, -.42), .15, (76, 0, 14)); coin((.76, -.72, -.44), .17, (76, 0, -14))
+def Party():
+    stage("FFC4F2", "6A12B8", "FFFFFF", 24)
+    grp((-.08, 0, .1), (12, 0, 18), 1.0)
+    cyl(.012, .5, (0, 0, .82), STEEL(), b=.002, n=12); cyl(.1, .09, (0, 0, .62), GOLD(), b=.02, n=32); ball(.565, (0, 0, .03), mat("3A3F4C", .4, .6))
+    tints = [STEEL(), mat("E9EDF4", .12, .9), mat("FF7AD0", .12, .7, .15), mat("6FD6FF", .12, .7, .15), mat("FFE07A", .12, .7, .15)]
+    rng = random.Random(18)
+    for i in range(1, 15):
+        t = pi * i / 15; n = max(6, int(30 * math.sin(t)))
+        for k in range(n):
+            a = 2 * pi * k / n
+            if math.sin(a) > .35: continue                      # nobody sees the back
+            p = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
+            o = box((.105, .105, .02), p * .575 + Vector((0, 0, .03)), tints[0 if rng.random() < .45 else rng.randrange(5)], .006); o.rotation_euler = p.to_track_quat("Z", "Y").to_euler()
+    grp((.46, -.62, -.5), (0, 8, 0), 1.0)
+    text("x2", .66, .12, mat("FFE03B", .3, .1, .15), (0, 0, 0), .025); text("x2", .66, .1, mat("6A12B8", .4), (.03, .07, -.03), .03)
+def Starter():
+    stage("BDE3FF", "1B5FD0", "FFB81F", 18)
+    grp((0, .05, -.24), (18, 0, -26), .92)
+    red, gold = mat("FF3B4E", .3, coat=.9), GOLD()
+    box((1.0, 1.0, .72), (0, 0, -.16), red, .05); box((1.1, 1.1, .2), (0, 0, .28), mat("FF5566", .28, coat=1), .05)
+    for r in (0, pi / 2): box((.2, 1.02, .73), (0, 0, -.16), gold, .012, (0, 0, r)); box((.2, 1.12, .21), (0, 0, .28), gold, .012, (0, 0, r))
+    for s in (-1, 1):
+        o = ring(.17, .055, (s * .19, 0, .5), gold, (pi / 2, 0, 0), 48); o.scale = (1.25, 1, .85); o.rotation_euler = (pi / 2, 0, s * .5)
+    ball(.09, (0, 0, .42), gold)
+    grp((.44, -.72, -.34), (0, 38, 0), .5)
+    fob = curve([(-.3, .82), (0, .88), (.3, .82), (.36, .5), (.31, .08), (0, .0), (-.31, .08), (-.36, .5)], 8)
+    plate(fob, .22, mat("1B1E27", .3, coat=1), (0, 0, 0), .07); plate([(x, q + .62) for x, q in rounded(.32, .15, .06)], .07, mat("FFC21F", .3, coat=.8), (0, -.13, 0), .02)
+    box((.24, .16, .14), (0, 0, -.02), STEEL(), .03); plate([(-.09, -.05), (-.09, -.72), (0, -.82), (.09, -.74), (.09, -.6), (.045, -.55), (.09, -.5), (.09, -.36), (.05, -.3), (.09, -.23), (.09, -.05)], .08, STEEL(), (0, 0, 0), .012)
+    grp(); coin((-.62, -.7, -.6), .19, (72, 0, 16)); coin((-.3, -.85, -.7), .15, (68, 0, -8))
 def Welcome():
     stage("FFE9A8", "FF6B35", "FFFFFF", 22)
     grp((0, .25, -.78), (0, 0, 0), 1.0)
@@ -432,7 +507,7 @@ def ClassS():
     grp((0, -.35, -.36), (12, 0, 0), 1.0)
     nottu(.096, (0, 0, 34), (0, 0, 0), "8A2BFF")
 
-ALL = dict(Vip=Vip, Rent=Rent, Radio=Radio, Cash1=Cash1, Cash2=Cash2, Cash3=Cash3, Welcome=Welcome, FirstBoost=FirstBoost, FiveStar=FiveStar, OnDuty=OnDuty, ClassS=ClassS)
+ALL = dict(Vip=Vip, Custom=Custom, Rent=Rent, Mastery=Mastery, Valet=Valet, Radio=Radio, Cash1=Cash1, Cash2=Cash2, Cash3=Cash3, Cash4=Cash4, Party=Party, Starter=Starter, Welcome=Welcome, FirstBoost=FirstBoost, FiveStar=FiveStar, OnDuty=OnDuty, ClassS=ClassS)
 done = []
 for name, fn in ALL.items():
     if ONLY and name not in ONLY: continue

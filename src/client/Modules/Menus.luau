@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Gear = require(Shared.Gear)
+local Mastery = require(Shared.Mastery)
 local Net = require(Shared.Net)
 local Races = require(Shared.Races)
 local Jumps = require(Shared.StuntJumps)
@@ -51,14 +52,9 @@ local function classTag(parent, class: string, pos: UDim2)
 end
 
 local function rentText(): string
-	local sum, n = 0, 0
+	local sum, n = Mastery.rents(State.data), 0
 	for _, uid in State.data.display or {} do
-		local car = State.data.cars[uid]
-		if car then
-			local f = Cars.finishes[car.finish or "Gloss"]
-			sum += math.floor(Cars.get(car.id).rent * (f and f.rent or 1))
-			n += 1
-		end
+		n += State.data.cars[uid] and 1 or 0
 	end
 	sum *= me:GetAttribute("PassRent") and 2 or 1
 	return Util.short(sum) .. " rent a minute, " .. n .. " of " .. (State.data.bays or 4) .. " bays"
@@ -123,7 +119,7 @@ function Menus.paint(uid: string)
 	local info = Cars.get(car.id)
 	local body = Ui.panel("paint", string.upper(info.full), 980, 590)
 	local _, repaint = Ui.carView(car.id, car, { Size = UDim2.new(0, 420, 0, 300), Spin = true, Parent = body, Zoom = 2 })
-	Ui.label("Tap a colour to look, tap again to buy it.", 15, { TextColor3 = C.dim, Position = UDim2.fromOffset(4, 306), Size = UDim2.fromOffset(420, 20), Parent = body })
+	Ui.label("Tap a color to look, tap again to buy it.", 15, { TextColor3 = C.dim, Position = UDim2.fromOffset(4, 306), Size = UDim2.fromOffset(420, 20), Parent = body })
 
 	-- tuning under the picture
 	local tune = new("Frame", { Size = UDim2.fromOffset(420, 172), Position = UDim2.fromOffset(0, 334), Parent = body }, { Ui.list(8) })
@@ -132,18 +128,19 @@ function Menus.paint(uid: string)
 		for part, r in rows do
 			local st = State.data.cars[uid] and State.data.cars[uid][part] or 0
 			for i, p in r.pips do
-				p.BackgroundColor3 = i <= st and C.amber or C.soft
+				p.BackgroundColor3 = i <= st and (i == #Config.TuneCost and C.red or C.amber) or C.soft
 			end
 			local cost = Config.TuneCost[st + 1]
-			Ui.enable(r.button, cost ~= nil, cost and Util.short(math.floor(info.price * cost)) or "MAX")
+			local locked = st + 1 == #Config.TuneCost and Mastery.of(State.data, car.id) < Mastery.RaceParts
+			Ui.enable(r.button, cost ~= nil and not locked, locked and "MASTERY " .. Mastery.RaceParts or cost and Util.short(math.floor(info.price * cost)) or "MAX")
 		end
 	end
-	for _, t in { { "engine", "ENGINE" }, { "grip", "TYRES" }, { "brakes", "BRAKES" } } do
+	for _, t in { { "engine", "ENGINE" }, { "grip", "TIRES" }, { "brakes", "BRAKES" } } do
 		local f = Ui.card(tune, { Size = UDim2.new(1, 0, 0, 50) })
 		Ui.label(t[2], 19, { FontFace = Ui.head, Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(100, 26), Parent = f })
 		local pips = {}
-		for i = 1, 3 do
-			pips[i] = new("Frame", { BackgroundColor3 = C.soft, Size = UDim2.fromOffset(42, 14), Position = UDim2.fromOffset(74 + i * 48, 18), Parent = f }, { Ui.corner(4) })
+		for i = 1, #Config.TuneCost do
+			pips[i] = new("Frame", { BackgroundColor3 = C.soft, Size = UDim2.fromOffset(33, 14), Position = UDim2.fromOffset(80 + i * 38, 18), Parent = f }, { Ui.corner(4) })
 		end
 		rows[t[1]] = { pips = pips, button = Ui.button("", { Size = UDim2.fromOffset(118, 36), Position = UDim2.new(1, -8, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = f }, function()
 			if ask("Tune", uid, t[1]) then
@@ -199,25 +196,31 @@ function Menus.paint(uid: string)
 			Ui.stroke(rgb(255, 255, 255), 1.5, 0.6).Parent = b
 		end
 	end
-	swatches("PAINT", Util.short(300), "paint", Cars.palette, 172)
-	local g = section("FINISH", Util.short(1500), 128)
+	local custom = me:GetAttribute("PassCustom") == true
+	local function cost(n: number): string
+		return custom and "FREE" or Util.short(n)
+	end
+	swatches("PAINT", cost(300), "paint", Cars.palette, 172)
+	local g = section("FINISH", cost(1500), 128)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(112, 36), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder, Parent = g })
 	for name, f in Cars.finishes do
-		local has = State.data.finishes[name]
+		local has = State.data.finishes[name] or custom
 		local b
 		b = Ui.button(has and string.upper(name) or utf8.char(0x1F512) .. " " .. string.upper(name), { Color = has and C.amber or C.soft, TextSize = 15, LayoutOrder = f.order, Parent = g }, function()
 			if not has then
 				trying.finish = name
 				repaint(look())
 				trying.finish = nil
-				Hud.toast("Deliver a " .. name .. " car from the Hot List to unlock this.")
+				Hud.toast("Deliver a " .. name .. " car from the Hot List to unlock this, or get the Custom Shop.")
 				return
 			end
 			choose("finish", name, b)
 		end)
 	end
-	swatches("WHEELS", Util.short(500), "rim", Cars.rimColors, 84)
-	swatches("UNDERGLOW", Util.short(2500), "glow", Cars.glowColors, 84)
+	swatches("WHEELS", cost(500), "rim", Cars.rimColors, 84)
+	swatches("UNDERGLOW", cost(2500), "glow", Cars.glowColors, 84)
+	swatches("TIRE SMOKE", custom and "FREE" or "CUSTOM SHOP", "smoke", Cars.glowColors, 84)
+	swatches("NITRO FLAMES", custom and "FREE" or "CUSTOM SHOP", "flame", Cars.glowColors, 84)
 	local p = section("PLATE", Util.short(1000), 92)
 	local box = new("TextBox", { Text = car.plate or "", PlaceholderText = "8 letters", TextSize = 24, FontFace = Ui.head, TextColor3 = C.navy, BackgroundColor3 = C.plate, ClearTextOnFocus = false, Size = UDim2.fromOffset(220, 42), Parent = p }, { Ui.corner(7), Ui.stroke(C.navy, 2) })
 	Ui.button("SET", { Size = UDim2.fromOffset(90, 42), Position = UDim2.fromOffset(232, 0), Parent = p }, function()
@@ -297,7 +300,7 @@ function open.cars()
 		Ui.button("DRIVE", { Size = UDim2.fromOffset(100, 40), Position = UDim2.new(0, 12, 1, -52), Parent = f }, function()
 			if ask("Summon", uid) then
 				Ui.close()
-				Hud.toast(info.name .. " is parked at the kerb.", "good")
+				Hud.toast(info.name .. " is parked at the curb.", "good")
 			end
 		end)
 		Ui.button("TUNE", { Size = UDim2.fromOffset(76, 40), Position = UDim2.new(0, 118, 1, -52), Color = C.soft, Parent = f }, function()
@@ -538,11 +541,29 @@ end
 
 -- --------------------------------------------------------------- more
 
+-- what a pass or a pack means for this very player, in plain numbers
+local offers: { [string]: () -> string? } = {
+	Vip = function()
+		local n = State.data.stats.vipMissed or 0
+		return n >= 1000 and "Would have made you " .. Util.short(n) .. " more so far" or nil
+	end,
+	Rent = function()
+		local r = Mastery.rents(State.data)
+		return r > 0 and "Your garage: " .. Util.short(r) .. " a minute, then " .. Util.short(r * 2) or nil
+	end,
+	Party = function()
+		local n = #Players:GetPlayers()
+		return n > 1 and n .. " players here would get it" or nil
+	end,
+}
+
 function open.shop()
 	if not State.ready then
 		return
 	end
-	local body = Ui.panel("shop", "SHOP", 980, 520, { color = rgb(36, 92, 140) })
+	local body = Ui.panel("shop", "SHOP", 980, 590, { color = rgb(36, 92, 140) })
+	local s = Ui.scroll(body, {})
+	Ui.list(10).Parent = s
 	-- the real price comes from Roblox, so a changed price is right without an update
 	local function price(l: TextLabel, id: number, kind: Enum.InfoType)
 		if id ~= 0 then
@@ -554,26 +575,57 @@ function open.shop()
 			end)
 		end
 	end
-	local function card(i: number, row: number, title: string, text: string, cost: number, id: number, kind: Enum.InfoType, owned: boolean, buy: () -> ())
-		local f = Ui.card(body, { Size = UDim2.fromOffset(310, row == 0 and 232 or 190), Position = UDim2.fromOffset((i - 1) * 325, row == 0 and 0 or 246) })
-		Ui.label(title, 27, { FontFace = Ui.head, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 34), Parent = f })
-		Ui.label(text, 17, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 50), Size = UDim2.new(1, -32, 1, -150), Parent = f })
-		local _, l = Ui.plate(cost .. " ROBUX", { Size = UDim2.new(1, -32, 0, 36), Height = 36, Position = UDim2.new(0, 16, 1, -98), Parent = f })
-		price(l, id, kind)
-		local b = Ui.button(owned and "YOURS" or id == 0 and "COMING SOON" or "BUY", { Size = UDim2.new(1, -32, 0, 42), Position = UDim2.new(0, 16, 1, -54), Parent = f }, buy)
-		Ui.enable(b, not owned and id ~= 0)
+	local order = 0
+	local function section(title: string, text: string, rows: number): Frame
+		order += 1
+		local h = new("Frame", { Size = UDim2.new(1, -10, 0, 34), LayoutOrder = order, Parent = s })
+		Ui.label(title, 23, { FontFace = Ui.head, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(300, 34), Parent = h })
+		Ui.label(text, 15, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.new(1, -6, 1, 0), Parent = h })
+		order += 1
+		local g = new("Frame", { Size = UDim2.new(1, -10, 0, rows * 220 - 10), LayoutOrder = order, Parent = s })
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(308, 210), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = g })
+		return g
 	end
+	local function card(parent: Frame, i: number, key: string, item: any, kind: Enum.InfoType, owned: boolean, buy: () -> ())
+		local f = Ui.card(parent, { LayoutOrder = i })
+		if item.id == 0 then
+			f:Destroy() -- not for sale yet
+			return
+		end
+		do
+			local image = item.icon and "rbxassetid://" .. item.icon or "rbxthumb://type=GamePass&id=" .. item.id .. "&w=150&h=150"
+			new("ImageLabel", { Image = image, BackgroundTransparency = 1, Size = UDim2.fromOffset(62, 62), Position = UDim2.fromOffset(12, 12), Parent = f }, { Ui.corner(12) })
+		end
+		local x = 84
+		Ui.label(item.name, 24, { FontFace = Ui.head, Position = UDim2.fromOffset(x, 10), Size = UDim2.new(1, -x - 10, 0, 30), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
+		Ui.label(item.text or Util.short(item.cash) .. " in game cash", 15, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(x, 40), Size = UDim2.new(1, -x - 10, 0, 74), Parent = f })
+		local say = not owned and offers[key] and offers[key]()
+		if say then
+			Ui.label(say, 14, { FontFace = Ui.bodyBold, TextColor3 = C.good, Position = UDim2.fromOffset(16, 122), Size = UDim2.new(1, -28, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
+		end
+		local _, l = Ui.plate(item.price .. " ROBUX", { Size = UDim2.new(0.5, -18, 0, 44), Height = 44, Position = UDim2.new(0, 12, 1, -56), Parent = f })
+		price(l, item.id, kind)
+		local b = Ui.button(owned and "YOURS" or "BUY", { Size = UDim2.new(0.5, -18, 0, 44), Position = UDim2.new(0.5, 6, 1, -56), Parent = f }, buy)
+		Ui.enable(b, not owned)
+	end
+	local g = section("KEEP FOREVER", "Buy once, it's yours on every server", 2)
 	for key, p in Config.Passes do
-		card(p.order, 0, p.name, p.text, p.price, p.id, Enum.InfoType.GamePass, me:GetAttribute("Pass" .. key) == true, function()
+		card(g, p.order, key, p, Enum.InfoType.GamePass, me:GetAttribute("Pass" .. key) == true, function()
 			MarketplaceService:PromptGamePassPurchase(me, p.id)
 		end)
 	end
+	g = section("ONE TIME", "Cash for the garage, and a party for everybody", 2)
 	for i, p in Config.Products do
-		card(i, 1, p.name, Util.short(p.cash) .. " in game cash", p.price, p.id, Enum.InfoType.Product, false, function()
+		card(g, i, p.key, p, Enum.InfoType.Product, p.once == true and (State.data.once or {})[p.key] == true, function()
 			MarketplaceService:PromptProductPurchase(me, p.id)
 		end)
 	end
 end
+State.on("once", function()
+	if Ui.isOpen("shop") then
+		open.shop()
+	end
+end)
 
 local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" }, { "stuntcam", "Side camera on stunt jumps" } }
 
@@ -749,6 +801,19 @@ function Menus.start()
 		end)
 	end
 	task.spawn(padWatch)
+	-- fixing other people's cars is for County Works only, the server checks it again
+	local function helpPrompt(p: ProximityPrompt)
+		local mine = p:FindFirstAncestorOfClass("Model")
+		p.MaxActivationDistance = State.team() == "Tow" and mine and mine:GetAttribute("OwnerId") ~= me.UserId and 12 or 0
+	end
+	local function allHelp()
+		for _, p in CollectionService:GetTagged("HelpPrompt") do
+			helpPrompt(p)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("HelpPrompt"):Connect(helpPrompt)
+	allHelp()
+	State.on("team", allHelp)
 	State.on("ready", function()
 		Hud.dot("more", State.data.daily.day ~= os.time() // 86400)
 	end)

@@ -225,6 +225,25 @@ function cmd.want(_, kind)
 	return "none"
 end
 function cmd.story(p, n) R.Data.get(p).story.at = tonumber(n) R.Data.touch(p, "story") return "story " .. n end
+-- a purchase as Roblox would report it: buy <key> <purchase id>
+function cmd.buy(p, key, id)
+	for _, q in require(RS.Shared.Config).Products do
+		if q.key == key then return tostring(R.Store.receipt({ PlayerId = p.UserId, ProductId = q.id, PurchaseId = id or tostring(os.clock()) })) end
+	end
+	return "no such product"
+end
+function cmd.pass(p, key, on) p:SetAttribute("Pass" .. key, on == "on" or nil) return key .. " " .. tostring(p:GetAttribute("Pass" .. key)) end
+-- a car of your own, the way the dealer and the phone do it: own <id>
+function cmd.own(p, id)
+	local uid = R.Garages.addCar(p, id)
+	local at = R.Vehicles.position(p)
+	local m, why = R.Vehicles.summon(p, uid, CFrame.new(at.X + 9, 7, at.Z))
+	if not m then return "no: " .. tostring(why) end
+	task.wait(0.3)
+	R.Vehicles.sit(p, m, "DriverSeat")
+	return uid
+end
+function cmd.points(p, id, n) R.Data.get(p).mastery[id] = tonumber(n) R.Data.touch(p, "mastery") return "points" end
 function cmd.event(p, kind) task.spawn(R.Events.run, kind) return "event " .. kind end
 function cmd.crew(p, n, id, top) return tostring(R.Npc.hunters(p, tonumber(n), id or "Grit", tonumber(top or 112))) end
 function cmd.today(p) return game:GetService("HttpService"):JSONEncode(R.Data.get(p).today) end

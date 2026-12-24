@@ -57,10 +57,21 @@ local function covered(x, z)
 	return false
 end
 
+-- 1 where Palm Beach is, 0 where the highway runs right along the water
+function T.beach(z)
+	return smooth(-560, -430, z) * smooth(536, 436, z)
+end
+
+-- x of the waterline on the west side
+function T.coast(z)
+	local wobble = math.noise(z / 190, 3.7) * 26
+	local b = T.beach(z)
+	return (-1268 + wobble) * (1 - b) + (-1424 + wobble * 0.7 + math.noise(z / 74, 9.4) * 16) * b
+end
+
 -- How far into the water a point is. Negative on land.
 function T.waterDepth(x, z)
-	local wobble = math.noise(z / 190, 3.7) * 26
-	local west = -1268 + wobble - x
+	local west = T.coast(z) - x
 	local ch = Map.Water.channel
 	local channel = math.min(z - ch.z0, ch.z1 - z, ch.x1 - x)
 	local southWest = math.min(-700 - x, z - 700)
@@ -255,6 +266,20 @@ function T.heights()
 						h = math.max(h, math.min(near[3], low) - 0.3 - math.max(0, best - 5) * 0.36)
 					end
 				end
+				local wide = T.beach(z)
+				if wide > 0 and best > -1 and x < -1200 then
+					-- Palm Beach: almost level with the road, it only dips where the waves come in
+					local p
+					if depth < -58 then
+						p = -0.15 - 3.2 * math.clamp((depth + 172) / 114, 0, 1) ^ 1.3
+					elseif depth < 0 then
+						p = -3.35 - 5.2 * (depth + 58) / 58
+					else
+						p = -8.55 - math.min(depth * 0.2, 28)
+					end
+					p += (n2 * 0.5 + n3 * 0.25) * smooth(-165, -120, depth) * smooth(10, -20, depth)
+					h = h * (1 - wide) + p * wide
+				end
 			elseif depth > -3 then
 				h = -26 - math.min(math.max(depth, 0) * 0.1, 8)
 			end
@@ -340,7 +365,7 @@ end
 local M = Enum.Material
 local function surface(x, z, h, slope, depthWater, beach)
 	local n = math.noise(x / 46, z / 46, 4.4)
-	if beach and depthWater > -84 then
+	if beach and depthWater > -84 or x < -1216 and T.beach(z) > 0.02 then
 		return M.Sand
 	end
 	if h < -7 then
@@ -438,6 +463,22 @@ function T.write(i0, i1)
 	return cells
 end
 
+-- Real water carries on 500 studs past the wall, so nobody ever sees where it stops. It only needs to be thin there.
+function T.farWater()
+	local terrain = workspace.Terrain
+	local function sheet(x0, x1, z0, z1)
+		for x = x0, x1 - 1, 500 do
+			for z = z0, z1 - 1, 500 do
+				local a, b = Vector3.new(x, -16, z), Vector3.new(math.min(x + 500, x1), -8, math.min(z + 500, z1))
+				terrain:FillBlock(CFrame.new((a + b) / 2), b - a, M.Water)
+			end
+			task.wait()
+		end
+	end
+	sheet(-2100, -1600, -1600, 2040)
+	sheet(-1600, 1100, 1536, 2040)
+end
+
 function T.water()
 	local terrain = workspace.Terrain
 	-- fills every empty cell below y = -8 with water, in strips
@@ -450,6 +491,7 @@ function T.water()
 		end
 	end
 	fill(-1600, -1152, -1600, 1536)
+	T.farWater()
 	fill(-1152, 512, 544, 768)
 	fill(-1152, -640, 768, 1536)
 	fill(-640, 1088, 1072, 1536)

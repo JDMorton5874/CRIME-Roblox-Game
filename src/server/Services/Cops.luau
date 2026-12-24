@@ -159,7 +159,7 @@ local function chase(u, dt, m, goal, vel, top)
 			return
 		end
 		local left = math.min(Util.dist2(pos, slot), dist - stopAt + 4)
-		kit.steer(u, slot, math.clamp(left * 1.4, 7, 70), dt, 32, { road = m.road })
+		kit.steer(u, slot, Pilot.ahead(u, math.clamp(left * 1.4, 7, 70)), dt, 32, { road = m.road })
 		return
 	end
 	u.held = false
@@ -190,7 +190,7 @@ local function chase(u, dt, m, goal, vel, top)
 		local to = Util.flat(goal - pos)
 		if to:Dot(u.dir) > 24 and to:Dot(f) < 0 then
 			-- you come towards it: past you on its own side of the road, then around
-			kit.steer(u, goal - r * 9 + u.dir * 8, math.min(top, 45), dt, 34, { road = m.road })
+			kit.steer(u, goal - r * 9 + u.dir * 8, Pilot.ahead(u, math.min(top, 45)), dt, 34, { road = m.road })
 		else
 			kit.steer(u, goal, 45, dt, 40, { road = m.road })
 		end
@@ -199,7 +199,7 @@ local function chase(u, dt, m, goal, vel, top)
 	u.doing = "direct"
 	local slot = goal - f * back + r * side
 	local along = (slot - pos):Dot(f)
-	kit.steer(u, slot + f * (16 + pace * 0.42), math.clamp(pace + along * 0.8, 0, top), dt, u.pullBest, { road = m.road })
+	kit.steer(u, slot + f * (16 + pace * 0.42), Pilot.ahead(u, math.clamp(pace + along * 0.8, 0, top)), dt, u.pullBest, { road = m.road })
 end
 
 function Cops.step(u, dt: number, now_: number)
@@ -298,7 +298,7 @@ function Cops.step(u, dt: number, now_: number)
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
 			-- fast enough to catch up, but not three times as fast as you through the middle of town
-			local to, want = route(u, pos, goal, now, math.min(top * 1.15, math.max(vel.Magnitude * 1.45, 95 + stars * 6)))
+			local to, want = route(u, pos, goal, now, math.min(top * 1.15, math.max(vel.Magnitude * 1.6, 110 + stars * 9)))
 			kit.steer(u, to, want, dt, u.pullBest + hurry * 16, { road = true })
 		end
 	else

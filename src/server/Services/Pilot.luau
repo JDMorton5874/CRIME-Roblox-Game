@@ -212,6 +212,7 @@ end
 local GAP = 17 -- from the middle of one car to the middle of the next
 local LANES = { 0, 11, -10 } -- its own, the one to the left, the edge of the road
 local EASY = 50 -- studs per second squared it plans to brake with
+local CRAWL = 14
 local AHEAD = { 0.35, 0.7, 1.05, 1.4, 1.8, 2.2 } -- seconds
 -- How fast you can come up behind somebody: slow enough to stop when he does. (Peter Gipps, 1981)
 local function behindOf(gap: number, his: number): number
@@ -294,7 +295,24 @@ function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number
 			to += UP:Cross(way.Unit) * shift
 		end
 	end
-	return to, math.min(want, u.limit or want)
+	-- it never stops because of this, only slows down to walking pace: what is really close the fan sees better
+	return to, math.min(want, math.max(u.limit or want, CRAWL))
+end
+
+-- The same for a car that drives freely: whoever is straight ahead, as far as it takes to brake
+function Pilot.ahead(u: any, want: number): number
+	local pos, speed = u.root.Position, math.max(u.speed, 0)
+	local range = speed * speed / (2 * EASY) + 30
+	for _, c in cars do
+		if c.root ~= u.root and math.abs(c.pos.Y - pos.Y) < 14 then
+			local rel = Util.flat(c.pos - pos)
+			local far = rel:Dot(u.dir)
+			if far > 4 and far < range and (rel - u.dir * far).Magnitude < 7.5 then
+				want = math.min(want, math.max(behindOf(far, math.max(c.vel:Dot(u.dir), 0)), CRAWL))
+			end
+		end
+	end
+	return want
 end
 
 -- Is there room to back up?

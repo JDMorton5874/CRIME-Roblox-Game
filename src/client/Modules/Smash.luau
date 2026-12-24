@@ -2,12 +2,15 @@
 	Smash: street furniture that gives way. Lamps, cacti, benches, bins and beach umbrellas break off when a car hits
 	them and fly away, a hydrant leaves a fountain. Everything stands again a little later. It only happens on this
 	device: the county itself never changes, so nobody can leave a mess for others.
-	The thin street trees downtown snap too, but only with some speed. Forest trees and rocks are solid in the map.
+	Breaking something costs speed every time, and below the speed it takes the thing just stops the car. Trees and rocks
+	never break.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Impact = require(ReplicatedStorage.Shared.Impact)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
 local State = require(script.Parent.State)
@@ -17,13 +20,13 @@ local rgb = Color3.fromRGB
 local Smash = {}
 local rng = Random.new()
 
--- share of the speed it costs, how wide it is, sound (volume of the knock)
+-- its part of the weight of car and thing together, how wide it is, sound (volume of the knock),
+-- need: the speed in studs per second it takes to break it
 local kinds = {
-	LampModern = { 0.1, 1.1, 0.7 }, LampTwin = { 0.12, 1.2, 0.8 }, LampClassic = { 0.07, 1, 0.6 },
-	Cactus = { 0.06, 1.8, 0.35, soft = true }, Umbrella = { 0.01, 1.4, 0.2, soft = true }, Bush = { 0.02, 1.8, 0.12, soft = true },
-	Bench = { 0.06, 2.8, 0.5 }, Bin = { 0.03, 1.2, 0.5 }, Hydrant = { 0.06, 1, 0.6 }, Cone = { 0, 1, 0.12, soft = true }, PicketFence = { 0.02, 3.4, 0.35 },
-	Crate = { 0.05, 2.2, 0.5 }, Planter = { 0.1, 3, 0.5 }, Vending = { 0.1, 2, 0.6 }, Charger = { 0.08, 1.6, 0.5 }, Pump = { 0.1, 2.2, 0.6 }, Barrier = { 0.06, 3.4, 0.45 },
-	TreeA = { 0.16, 1.7, 0.8, from = 48 }, TreeB = { 0.16, 1.9, 0.8, from = 48 }, TreeRed = { 0.16, 1.7, 0.8, from = 48 }, Palm = { 0.16, 1.5, 0.8, from = 48 },
+	LampModern = { 0.06, 1.1, 0.7, need = 34 }, LampTwin = { 0.08, 1.2, 0.8, need = 38 }, LampClassic = { 0.05, 1, 0.6, need = 28 },
+	Cactus = { 0.07, 1.8, 0.35, need = 14, soft = true }, Umbrella = { 0.01, 1.4, 0.2, need = 0, soft = true }, Bush = { 0.03, 1.8, 0.12, need = 8, soft = true },
+	Bench = { 0.05, 2.8, 0.5, need = 20 }, Bin = { 0.04, 1.2, 0.5, need = 10 }, Hydrant = { 0.05, 1, 0.6, need = 24 }, Cone = { 0, 1, 0.12, need = 0, soft = true }, PicketFence = { 0.03, 3.4, 0.35, need = 12 },
+	Crate = { 0.07, 2.2, 0.5, need = 12 }, Planter = { 0.16, 3, 0.5, need = 26 }, Vending = { 0.14, 2, 0.6, need = 24 }, Charger = { 0.08, 1.6, 0.5, need = 24 }, Pump = { 0.12, 2.2, 0.6, need = 26 }, Barrier = { 0.07, 3.4, 0.45, need = 16 },
 }
 local BACK = 22 -- seconds until it stands again
 local CELL = 32
@@ -39,13 +42,8 @@ local function foot(p: MeshPart): Vector3
 	return o and (p.CFrame * CFrame.new(-o)).Position or p.Position - V3(0, p.Size.Y / 2, 0)
 end
 
-local function gives(p: Instance): boolean
-	local kind = p:IsA("MeshPart") and kinds[p.Name]
-	return kind and (not kind.from or p:FindFirstAncestor("Downtown") ~= nil) or false
-end
-
 local function add(p: any)
-	if gives(p) and p.Anchored then
+	if p:IsA("MeshPart") and kinds[p.Name] and p.Anchored then
 		local at = foot(p)
 		local k = key(at.X, at.Z)
 		grid[k] = grid[k] or {}
@@ -69,17 +67,6 @@ local function pieces(p: MeshPart): { Instance }
 	local m = p.Parent
 	if m and m:IsA("Model") and m.Name == "Lamp" then
 		return m:GetDescendants()
-	end
-	local trunks = kinds[p.Name].from and workspace.Map:FindFirstChild("Trunks")
-	if trunks then
-		-- what stops you at a tree is an unseen post where its trunk is
-		local at = foot(p)
-		for _, t in trunks:GetChildren() do
-			local d = (t :: BasePart).Position - at
-			if math.abs(d.X) < 1.5 and math.abs(d.Z) < 1.5 then
-				return { p, t }
-			end
-		end
 	end
 	return { p }
 end
@@ -148,10 +135,17 @@ local function hit(p: MeshPart, car: Model, root: BasePart, vel: Vector3, own: b
 		fountain(at)
 	end
 	if own then
-		root.AssemblyLinearVelocity -= V3(vel.X, 0, vel.Z) * kind[1]
+		-- bending and breaking it takes energy, and then it flies along with the car
+		local flat = V3(vel.X, 0, vel.Z)
+		local was = flat.Magnitude
+		local lost = was - Impact.through(was, kind.need, kind[1])
+		root.AssemblyLinearVelocity -= flat.Unit * lost
 		Drive.calm(0.25)
-		Drive.shake = math.max(Drive.shake, kind[1] * 5)
+		Drive.shake = math.max(Drive.shake, math.clamp(lost / 26, 0.05, 0.9))
 		State.fire("smash", p.Name)
+		if not kind.soft then
+			State.fire("graze", { model = car, at = at + V3(0, 1.8, 0), into = flat.Unit, hard = math.min(kind.need * 1.15, was), lost = lost })
+		end
 	end
 	task.delay(BACK, function()
 		-- not in front of somebody's nose
@@ -184,7 +178,7 @@ local function check(car: Model, own: boolean)
 			if list then
 				for _, p in list do
 					local kind = kinds[p.Name]
-					if not down[p] and vel.Magnitude > (kind.from or 0) then
+					if not down[p] and vel.Magnitude > kind.need then
 						local at = foot(p)
 						local rel = cf:PointToObjectSpace(at + V3(0, 1.5, 0))
 						if math.abs(rel.X) < halfW + kind[2] * 0.6 and math.abs(rel.Z) < halfL + kind[2] * 0.6 + vel.Magnitude * 0.016 and math.abs(rel.Y) < 4.5 then

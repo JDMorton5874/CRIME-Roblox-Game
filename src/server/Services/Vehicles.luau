@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
+local Impact = require(Shared.Impact)
 local Net = require(Shared.Net)
 local Roads = require(Shared.Roads)
 local Util = require(Shared.Util)
@@ -679,7 +680,20 @@ function Vehicles.hurt(model: Model, amount: number)
 	end
 end
 
--- One more dent, "x,y,z,dx,dy,dz,depth" seen from the middle of the car. Only looks: every device bends its own copy
+-- A crash, by the numbers in Impact. Returns the damage it did
+function Vehicles.crashed(model: Model, hard: number, kind: number?, side: string?): number
+	local w = watch[model]
+	if w then
+		w.hitAt = os.clock()
+	end
+	local harm = Impact.damage(math.min(hard, 240), kind, side)
+	if harm > 0 then
+		Vehicles.hurt(model, harm)
+	end
+	return harm
+end
+
+-- One more dent, "x,y,z,dx,dy,dz,depth,kind" seen from the middle of the car. Only looks: every device bends its own copy
 function Vehicles.dent(model: Model, text: string)
 	local n = {}
 	for w in text:gmatch("[^,]+") do
@@ -689,7 +703,7 @@ function Vehicles.dent(model: Model, text: string)
 		end
 		table.insert(n, x)
 	end
-	if #n ~= 7 or n[7] < 0 or n[7] > 1.3 then
+	if #n ~= 8 or n[7] < 0 or n[7] > 1.31 or n[8] % 1 ~= 0 or n[8] < 1 or n[8] > 3 then
 		return
 	end
 	local list = model:GetAttribute("Dents")
@@ -771,8 +785,8 @@ local function watchCars()
 				w.jumps = 0
 				local speed = math.min(Util.flat(vel).Magnitude, moved / dt * 1.3 + 4)
 				local drop = Util.flat(w.vel).Magnitude - Util.flat(vel).Magnitude -- a hard landing is free, a wall is not
-				if drop > 46 and dt < 0.4 and now > (w.grace or 0) then
-					Vehicles.hurt(model, math.min((drop - 40) * 0.28, 45))
+				if drop > 46 and dt < 0.4 and now > (w.grace or 0) and now - (w.hitAt or -9) > 0.7 then
+					Vehicles.crashed(model, drop * 0.9, Impact.WALL, "front") -- the device did not say anything about it
 				end
 				-- road money: a stretch of road pays once every 90 seconds
 				local cell = math.floor(pos.X / 48) * 10000 + math.floor(pos.Z / 48)
@@ -903,10 +917,16 @@ function Vehicles.start()
 		if not root or (at - root.Position).Magnitude > 40 then
 			return
 		end
+		hard = hard == hard and math.clamp(hard, 0, 240) or 0
+		local n = text:split(",")
 		if text ~= "" then
 			Vehicles.dent(m, text)
 		end
-		hard = math.clamp(hard, 0, 150)
+		Vehicles.crashed(m, hard, tonumber(n[8]) or Impact.WALL, Impact.side(tonumber(n[6]) or 1))
+		if hard < 14 then
+			return
+		end
+		hard = math.min(hard, 150)
 		for _, p in Players:GetPlayers() do
 			local pos = p ~= player and Vehicles.position(p)
 			if pos and (pos - at).Magnitude < 420 then

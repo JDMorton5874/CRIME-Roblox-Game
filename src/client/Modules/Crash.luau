@@ -2,8 +2,9 @@
 	Crash: what an accident looks and sounds like. The bodywork really bends: every car mesh becomes an EditableMesh
 	the first time it is hit and the corners around the impact are pushed in. Sparks, glass and small pieces fly off,
 	and metal that rubs along a wall throws sparks.
-	A dent is one line of text, "x,y,z,dx,dy,dz,depth", seen from the middle of the car. The driver's device makes it,
-	the server keeps the list on the car as the attribute Dents, and every device bends its own copy.
+	A dent is one line of text, "x,y,z,dx,dy,dz,depth,kind", seen from the middle of the car. The driver's device makes it,
+	the server keeps the list on the car as the attribute Dents, and every device bends its own copy. How deep it goes is
+	in Impact. A pole leaves a deep groove from the bumper to the hood, a wall flattens the whole side, a car folds it.
 	Where a device has no room for bending meshes the rest still works.
 ]]
 local AssetService = game:GetService("AssetService")
@@ -12,6 +13,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Impact = require(ReplicatedStorage.Shared.Impact)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
@@ -23,7 +25,7 @@ local Crash = {}
 local rng = Random.new()
 
 local MOST = 8 -- cars with bent bodywork at the same time, the furthest one gives its place away
-local DEEP = 1.7 -- studs a corner can move in all, however often it is hit
+local DEEP = 2 -- studs a corner can move in all, however often it is hit
 local soft = { Cabin = true, Boom = true, Boom2 = true, Bucket = true, Plate = true }
 
 -- ------------------------------------------------------------ bending
@@ -121,16 +123,23 @@ function Crash.bend(model: Model, d)
 		table.insert(b.queue, d)
 		return
 	end
-	local reach = 2.6 + d.depth * 2.1
+	local pole, wall = d.kind == Impact.POLE, d.kind == Impact.WALL
+	local reach = pole and 1.5 + d.depth * 1.6 or wall and 4.2 + d.depth * 2 or 2.6 + d.depth * 2.1
 	local side = d.dir:Cross(V3(0, 1, 0))
 	for _, l in b.layers do
 		local back, moved = l.toCar.Rotation:Inverse(), false
 		for i, id in l.ids do
 			local at = l.toCar * (l.now[i] * l.scale)
 			local off = at - d.at
-			local far = off.Magnitude
-			if far < reach then
+			local along = off:Dot(d.dir)
+			-- a pole is as tall as the car, and a wall is everywhere: for them only the way across counts
+			local far = pole and math.max(math.abs(off:Dot(side)), along * 0.45) or wall and math.max(math.abs(off:Dot(side)) * 0.8, along * 0.9) or off.Magnitude
+			if far < reach and math.abs(off.Y) < 5 then
 				local f = (1 - (far / reach) ^ 2) ^ 2
+				if wall then
+					-- everything ends up on one plane, so what stuck out furthest goes in furthest
+					f = math.clamp((d.depth - along) / d.depth, 0, 1.6) * (1 - (far / reach) ^ 4)
+				end
 				-- Sheet metal folds, it does not make a bowl: wide creases, and what is above the hit buckles upwards the way
 				-- a hood does. Everything is measured in the car, so lamps and trim go exactly where the body around them goes
 				local crease = math.noise(at.X * 0.62 + 3.1, at.Y * 0.7, at.Z * 0.62)
@@ -186,7 +195,7 @@ local function read(text: string)
 	if #n < 7 or dir.Magnitude < 0.1 then
 		return nil
 	end
-	return { at = V3(n[1], n[2], n[3]), dir = dir.Unit, depth = n[7] }
+	return { at = V3(n[1], n[2], n[3]), dir = dir.Unit, depth = n[7], kind = n[8] or Impact.CAR }
 end
 
 local function catchUp(model: Model)
@@ -299,13 +308,14 @@ local function line(v: Vector3): string
 end
 
 -- one text for one dent, seen from the middle of that car
-local function dentText(model: Model, at: Vector3, into: Vector3, hard: number): string?
+local function dentText(model: Model, at: Vector3, into: Vector3, hard: number, kind: number?): string?
 	local root = model.PrimaryPart
-	if not root or hard < 20 then
+	local depth = Impact.depth(hard, kind)
+	if not root or depth < 0.03 then
 		return nil
 	end
 	local p, d = root.CFrame:PointToObjectSpace(at), root.CFrame:VectorToObjectSpace(into)
-	return line(p) .. "," .. string.format("%.2f,%.2f,%.2f", d.X, d.Y, d.Z) .. "," .. string.format("%.2f", math.clamp((hard - 12) / 84, 0.1, 1.25))
+	return line(p) .. "," .. string.format("%.2f,%.2f,%.2f", d.X, d.Y, d.Z) .. "," .. string.format("%.2f,%d", depth, kind or Impact.CAR)
 end
 
 local function own(text: string?, model: Model)
@@ -327,17 +337,26 @@ end
 -- i = { model, at, into (the way it was pushed against), hard, vel, other (car of the county), push, spin }
 State.on("impact", function(i)
 	show(i.model, i.at, -i.into, i.vel, i.hard)
-	local mine = dentText(i.model, i.at, -i.into, i.hard)
+	local mine = dentText(i.model, i.at, -i.into, i.hard, i.kind)
 	own(mine, i.model)
-	local theirs = i.other and dentText(i.other, i.at, i.into, i.hard * 1.15)
+	local theirs = i.other and dentText(i.other, i.at, i.into, i.hard * 1.1)
 	if i.other then
 		own(theirs, i.other)
 		if i.push.Magnitude > 1 and i.other:GetAttribute("Kind") ~= "parked" then
 			Net.send("Knock", i.other, i.push, i.spin, theirs)
 		end
 	end
-	if mine or i.hard > 50 then
+	if mine or i.hard > 14 then
 		Net.send("Dent", mine or "", i.at, i.hard)
+	end
+end)
+
+-- a lamp or a bench broke off: it leaves its mark, but most of the speed is still there
+State.on("graze", function(i)
+	local text = dentText(i.model, i.at, -i.into, i.hard, Impact.POLE)
+	own(text, i.model)
+	if text then
+		Net.send("Dent", text, i.at, i.lost)
 	end
 end)
 

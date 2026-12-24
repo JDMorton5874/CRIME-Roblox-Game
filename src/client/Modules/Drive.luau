@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Gears = require(Shared.Gears)
+local Impact = require(Shared.Impact)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
@@ -482,6 +483,12 @@ local function clear(c)
 	end
 end
 
+-- A hard hit throws the foot off the gas, and the engine needs a moment to pull again
+local function stall(c, hard: number, car: boolean)
+	c.cut = math.max(c.cut or 0, math.clamp((hard - 22) / (car and 190 or 95), 0, 1.3))
+	c.shift = nil
+end
+
 -- What a crash does to the car. Momentum and angular momentum decide, the tyres have next to no say while it lasts:
 -- a hit in the middle stops the car, a hit on a corner spins it, and lighter cars are thrown out of the way.
 local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
@@ -531,8 +538,9 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		return false -- both cars are worked out on this device, so it is real already: see Drive.struck
 	end
 
-	-- where along the bodywork it touched: the shortest of seven feelers
+	-- where along the bodywork it touched: the shortest of seven feelers. What they feel says what it was
 	local lever, sum = 0, 0
+	local kind, closest = Impact.CAR, math.huge
 	local at = root.Position + into * deep
 	if other then
 		local to = other.PrimaryPart.Position - root.Position
@@ -546,8 +554,12 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 				local w = 1 / math.max(hit.Distance, 1) ^ 3
 				lever += s * w
 				sum += w
+				if hit.Distance < closest then
+					closest, kind = hit.Distance, Impact.kindOf(hit.Instance)
+				end
 			end
 		end
+		kind = closest == math.huge and Impact.WALL or kind
 		lever = sum > 0 and lever / sum or 0
 		local hit = workspace:Raycast(root.Position + across * lever + V3(0, 0.4, 0), into * (deep + 5), params)
 		if hit then
@@ -590,7 +602,8 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		c.stun = c.stunFor
 		c.loose, c.throw = 0, 0
 	end
-	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin })
+	stall(c, hard, other ~= nil)
+	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin, kind = kind })
 	c.lastVel = root.AssemblyLinearVelocity
 	return true
 end
@@ -623,11 +636,12 @@ function Drive.struck(other: Model, at: Vector3, change: Vector3, before: Vector
 		c.stun, c.loose, c.throw = c.stunFor, 0, 0
 		State.fire("crash", hard)
 	end
+	stall(c, hard, true)
 	Drive.shake = math.max(Drive.shake, math.min(hard / 70, 1.3))
 	if hard > 55 then
 		Drive.dropCombo()
 	end
-	State.fire("impact", { model = c.model, at = at, into = into, hard = hard, vel = c.root.AssemblyLinearVelocity, other = other, push = change, spin = 0, real = true })
+	State.fire("impact", { model = c.model, at = at, into = into, hard = hard, vel = c.root.AssemblyLinearVelocity, other = other, push = change, spin = 0, real = true, kind = Impact.CAR })
 end
 
 -- Is the side of the car rubbing along something?
@@ -670,6 +684,10 @@ local function step(dt: number)
 	end
 	local root, model = c.root, c.model
 	local gas, brake, steerIn, hand, nitro, lean = table.unpack(input, 1, 6)
+	if (c.cut or 0) > 0 then
+		c.cut -= dt
+		gas, nitro = 0, false
+	end
 	launch(c)
 	if root.Anchored then
 		for _, w in c.wheels do
@@ -1121,6 +1139,11 @@ local function step(dt: number)
 		table.remove(c.trace, 1)
 	end
 	Drive.scrape = rubbing(c, cf, vel, speed)
+	if Drive.scrape then
+		-- metal on stone takes speed as well
+		root.AssemblyLinearVelocity -= vel.Unit * math.min((10 + speed * 0.14) * dt, speed)
+		c.lastVel = root.AssemblyLinearVelocity
+	end
 
 	-- gears: the dial, the sound, and a short breath when the box changes up
 	local ratio = math.clamp(math.abs(v) / (c.pace or 1) / math.max(top, 1), 0, 1.1)

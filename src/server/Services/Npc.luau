@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
 local Chassis = require(Shared.Chassis)
 local Config = require(Shared.Config)
+local Impact = require(Shared.Impact)
 local Map = require(Shared.MapData)
 local Path = require(Shared.Path)
 local Roads = require(Shared.Roads)
@@ -354,7 +355,7 @@ local function clash(u, change: Vector3, dent: string?, by: Player?)
 	end
 	if hard > 24 and now > (u.hurtAt or 0) then
 		u.hurtAt = now + 0.4
-		Npc.hurt(u.model, (hard - 20) * (u.kind == "traffic" and 0.5 or 0.32))
+		Npc.hurt(u.model, Impact.damage(hard, Impact.CAR, "side") * (u.kind == "traffic" and 1.4 or 1))
 	end
 	if dent then
 		Vehicles.dent(u.model, dent)
@@ -950,13 +951,14 @@ end
 -- the dent a hit leaves on a car the server works out: on the side that was pushed in
 local function bump(u, change: Vector3): string?
 	local hard = change.Magnitude
-	if hard < 26 then
+	local depth = Impact.depth(hard, Impact.CAR)
+	if depth < 0.03 then
 		return nil
 	end
 	local into = u.root.CFrame:VectorToObjectSpace(change.Unit)
 	local size = u.root.Size
 	local reach = math.min(size.X / 2 / math.max(math.abs(into.X), 0.01), size.Z / 2 / math.max(math.abs(into.Z), 0.01))
-	return string.format("%.1f,%.1f,%.1f,%.2f,0,%.2f,%.2f", -into.X * reach + rng:NextNumber(-1.4, 1.4), rng:NextNumber(0, 0.8), -into.Z * reach, into.X, into.Z, math.clamp((hard - 18) / 70, 0.15, 1.2))
+	return string.format("%.1f,%.1f,%.1f,%.2f,0,%.2f,%.2f,1", -into.X * reach + rng:NextNumber(-1.4, 1.4), rng:NextNumber(0, 0.8), -into.Z * reach, into.X, into.Z, depth)
 end
 
 local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }

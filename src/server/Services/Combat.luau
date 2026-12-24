@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Gear = require(Shared.Gear)
+local Impact = require(Shared.Impact)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Crews = require(script.Parent.Crews)
@@ -282,7 +283,8 @@ local function ram(player: Player, mine: Model, model: Model, push: Vector3, spi
 	-- it always hurts a little, but only somebody you are allowed to fight can be wrecked this way
 	local fair = Combat.canHurt(player, victim)
 	local hp = model:GetAttribute("Hp") or 100
-	Vehicles.hurt(model, fair and hard * 0.24 or math.min(hard * 0.08, math.max(0, hp - 55)))
+	local harm = Impact.damage(hard, Impact.CAR, "side")
+	Vehicles.hurt(model, fair and harm or math.min(harm * 0.35, math.max(0, hp - 55)))
 	if fair then
 		lastHit[victim] = { by = player, t = os.clock() }
 		Net.send(player, "HitMark", "car")

@@ -125,6 +125,23 @@ local function register(model: Model)
 	if bar then
 		c.lensA, c.lensB = bar:FindFirstChild("LensA"), bar:FindFirstChild("LensB")
 	end
+	-- a headlight that got a real hit is dark until the car is repaired
+	local function lamps()
+		c.out = {}
+		for text in (model:GetAttribute("Dents") or ""):gmatch("[^;]+") do
+			local n = text:split(",")
+			if #n == 7 and (tonumber(n[7]) or 0) > 0.3 then
+				for _, s in { "L", "R" } do
+					local h = root:FindFirstChild("Head" .. s)
+					if h and (V3(tonumber(n[1]) or 0, h.Position.Y, tonumber(n[3]) or 0) - h.Position).Magnitude < 2.8 then
+						c.out[s] = true
+					end
+				end
+			end
+		end
+	end
+	model:GetAttributeChangedSignal("Dents"):Connect(lamps)
+	lamps()
 	cars[model] = c
 end
 
@@ -276,8 +293,8 @@ local function update(dt: number)
 		lamp(c.front, on, WHITE, DIM)
 		if c.headL then
 			local beam = on and (own or d < 240)
-			c.headL.Enabled = beam
-			c.headR.Enabled = beam and (own or d < 110)
+			c.headL.Enabled = beam and not c.out.L
+			c.headR.Enabled = beam and (own or d < 110) and not c.out.R
 			if beam and c.high ~= high then
 				c.high = high
 				for _, l in { c.headL, c.headR } do
@@ -297,7 +314,7 @@ local function update(dt: number)
 			c.glow.Color = reversing and not bright and WHITE or RED
 		end
 		lamp(c.white, reversing and used, rgb(255, 255, 250), rgb(198, 200, 204))
-		local signal = used and signalOf(model, c, v) or nil
+		local signal = (used or (model:GetAttribute("Alarm") or 0) > workspace:GetServerTimeNow()) and signalOf(model, c, v) or nil
 		lamp(c.blinkL, flash and (signal == "L" or signal == "both"), AMBER, DARKAMBER)
 		lamp(c.blinkR, flash and (signal == "R" or signal == "both"), AMBER, DARKAMBER)
 		if own and signal and c.tick ~= flash then

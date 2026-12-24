@@ -508,6 +508,10 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 			table.insert(around, m)
 		end
 	end
+	local loose = workspace:FindFirstChild("Loose")
+	for _, m in loose and loose:GetChildren() or {} do
+		table.insert(around, m)
+	end
 	for _, m in around do
 		local r = m:IsA("Model") and m.PrimaryPart
 		if r then
@@ -521,6 +525,10 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 				end
 			end
 		end
+	end
+
+	if other and (other.Parent == loose or other:GetAttribute("Sim") == me.UserId) then
+		return false -- both cars are worked out on this device, so it is real already: see Drive.struck
 	end
 
 	-- where along the bodywork it touched: the shortest of seven feelers
@@ -587,6 +595,41 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	return true
 end
 
+--[[
+	This car and another one hit each other, and both are worked out on this device (see Bodies). The physics engine has
+	already shared out speed and spin by their weight. Left to do: what it does to the driver, and what everybody sees.
+	change: how the hit changed the speed of the other car. before: what its speed was.
+]]
+function Drive.struck(other: Model, at: Vector3, change: Vector3, before: Vector3)
+	local c = car
+	if not c or not c.root.Parent then
+		return
+	end
+	local into = Util.flat(change)
+	if into.Magnitude < 4 then
+		return
+	end
+	into = into.Unit
+	local mine = c.trace and c.trace[1] or c.lastVel
+	local hard = math.clamp((mine - before):Dot(into), 0, 260)
+	if hard < 12 or c.hitOther == other and os.clock() - (c.hitAt or -9) < 0.3 then
+		return
+	end
+	c.hitOther, c.hitAt = other, os.clock()
+	c.quiet = os.clock() + 0.3
+	if hard > 34 then
+		-- shaken: for a moment nobody holds the wheel, so the car goes where the hit sends it
+		c.stunFor = math.clamp(hard / 150, 0.2, 0.75)
+		c.stun, c.loose, c.throw = c.stunFor, 0, 0
+		State.fire("crash", hard)
+	end
+	Drive.shake = math.max(Drive.shake, math.min(hard / 70, 1.3))
+	if hard > 55 then
+		Drive.dropCombo()
+	end
+	State.fire("impact", { model = c.model, at = at, into = into, hard = hard, vel = c.root.AssemblyLinearVelocity, other = other, push = change, spin = 0, real = true })
+end
+
 -- Is the side of the car rubbing along something?
 local function rubbing(c, cf: CFrame, vel: Vector3, speed: number)
 	if speed < 22 then
@@ -606,8 +649,8 @@ end
 
 -- Is the bodywork of another car touching this one?
 local function touched(c, cf: CFrame): boolean
-	for _, f in { workspace:FindFirstChild("Npc"), workspace:FindFirstChild("Vehicles") } do
-		for _, m in f:GetChildren() do
+	for _, f in { workspace:FindFirstChild("Npc") or false, workspace:FindFirstChild("Vehicles") or false, workspace:FindFirstChild("Loose") or false } do
+		for _, m in f and f:GetChildren() or {} do
 			local r = m:IsA("Model") and m ~= c.model and m.PrimaryPart
 			if r and (r.Position - cf.Position).Magnitude < 24 then
 				local p = cf:PointToObjectSpace(r.Position)
@@ -1055,19 +1098,28 @@ local function step(dt: number)
 	end
 	local hitBy = shock.Magnitude
 	if hitBy > 34 and c.lastVel.Magnitude > 24 and os.clock() > (c.quiet or 0) then
-		c.quiet = os.clock() + 0.35
-		later(State.fire, "crash", hitBy)
-		Drive.shake = math.min(hitBy / 60, 1.4)
-		if smash(c, cf, vel, shock) then
+		local done = smash(c, cf, vel, shock)
+		if done ~= false then
+			c.quiet = os.clock() + 0.35
+			later(State.fire, "crash", hitBy)
+			Drive.shake = math.min(hitBy / 60, 1.4)
+			if hitBy > 55 then
+				Drive.dropCombo()
+			end
+		end
+		if done then
 			vel = c.lastVel
 			v = vel:Dot(fwd)
-		end
-		if hitBy > 55 then
-			Drive.dropCombo()
 		end
 	end
 	c.lastVel = vel
 	c.lastV = v
+	-- how fast it was in the last tenth of a second, to know what it was like before a hit
+	c.trace = c.trace or {}
+	table.insert(c.trace, vel)
+	if #c.trace > 7 then
+		table.remove(c.trace, 1)
+	end
 	Drive.scrape = rubbing(c, cf, vel, speed)
 
 	-- gears: the dial, the sound, and a short breath when the box changes up

@@ -286,5 +286,24 @@ function cmd.watch(p, secs)
 	end
 	return string.format("cops %.1f | nearest pair %.0f, overlapping %d, touching me %d, 3+ around me %d, off road %d of %d, backing %d, dead stops %d, cop rises %.0f, I rise %.0f, seeing %.0f%%\n%s", sum / n, minGap, over, touch, around, off, sum, back, stops, vy, pvy, seen / math.max(sum, 1) * 100, table.concat(log, "\n"))
 end
+-- a car of the county for crash tests, brakes on: dummy <car or any> <x> <z> <yaw> [mph]
+function cmd.dummy(p, id, x, z, yaw, mph)
+	local best
+	for _, u in R.Npc.units do
+		if u.kind == "traffic" and u.hp > 0 and u.model.Name ~= "Dummy" and (id == "any" or u.model:GetAttribute("CarId") == id) then best = u break end
+	end
+	if not best then return "none" end
+	for _, u in R.Npc.units do if u.model.Name == "Dummy" then u.model.Name = "Old" end end
+	best.model.Name = "Dummy"
+	best.limp, best.hp = os.clock() + 40, 100
+	best.model:SetAttribute("Limp", workspace:GetServerTimeNow() + 40)
+	best.model:SetAttribute("Dents", nil)
+	local hit = R.Vehicles.ground(Vector3.new(tonumber(x), 30, tonumber(z)))
+	local cf = CFrame.new(hit.Position) * CFrame.Angles(0, math.rad(tonumber(yaw or 0)), 0)
+	best.model:PivotTo(cf * CFrame.new(0, best.model:GetAttribute("RootY") + 0.2, 0))
+	best.root.AssemblyAngularVelocity = Vector3.zero
+	best.root.AssemblyLinearVelocity = cf.LookVector * tonumber(mph or 0) * 1.2
+	return best.model:GetAttribute("CarId") .. string.format(" mass %.0f", best.root.AssemblyMass)
+end
 function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
 print("TEST server ready")

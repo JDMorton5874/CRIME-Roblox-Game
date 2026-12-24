@@ -31,8 +31,7 @@ local cars: { any } = {}
 function Pilot.refresh(units: { any }, folder: Instance)
 	table.clear(cars)
 	for _, u in units do
-		local vel = u.knock and u.knock.vel or u.dir * u.speed
-		table.insert(cars, { root = u.root, pos = u.root.Position, vel = vel, dir = u.dir, model = u.model })
+		table.insert(cars, { root = u.root, pos = u.root.Position, vel = Util.flat(u.root.AssemblyLinearVelocity), dir = u.dir, model = u.model })
 	end
 	for _, m in folder:GetChildren() do
 		local root = m:IsA("Model") and m.PrimaryPart

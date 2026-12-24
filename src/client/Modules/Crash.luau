@@ -309,6 +309,11 @@ local function own(text: string?, model: Model)
 	if not text then
 		return
 	end
+	if model:GetAttribute("Kind") == "parked" then
+		-- a parked car only exists on this device, so this device also keeps its list
+		local all = model:GetAttribute("Dents")
+		model:SetAttribute("Dents", all and all .. ";" .. text or text)
+	end
 	local b = ready(model)
 	if b and not b.seen[text] then
 		b.seen[text] = true
@@ -324,12 +329,34 @@ State.on("impact", function(i)
 	local theirs = i.other and dentText(i.other, i.at, i.into, i.hard * 1.15)
 	if i.other then
 		own(theirs, i.other)
-		if i.push.Magnitude > 1 then
+		if i.push.Magnitude > 1 and i.other:GetAttribute("Kind") ~= "parked" then
 			Net.send("Knock", i.other, i.push, i.spin, theirs)
 		end
 	end
 	if mine or i.hard > 50 then
 		Net.send("Dent", mine or "", i.at, i.hard)
+	end
+end)
+
+-- a car of the county ran into something that is not you, and this device works it out
+State.on("clash", function(i)
+	local model: Model, change: Vector3 = i.model, i.change
+	local root = model.PrimaryPart
+	if not root then
+		return
+	end
+	local hard = change.Magnitude
+	local into = change.Unit
+	local d = root.CFrame:VectorToObjectSpace(into)
+	local reach = math.min(root.Size.X / 2 / math.max(math.abs(d.X), 0.01), root.Size.Z / 2 / math.max(math.abs(d.Z), 0.01))
+	local at = root.Position - into * reach + V3(0, 0.4, 0)
+	local text = dentText(model, at, into, hard * 1.2)
+	if hard > 14 then
+		show(model, at, -into, root.AssemblyLinearVelocity, hard * 1.2)
+	end
+	own(text, model)
+	if model:GetAttribute("Kind") ~= "parked" then
+		Net.send("Knock", model, change, 0, text)
 	end
 end)
 

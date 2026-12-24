@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
+local Chassis = require(Shared.Chassis)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
 local Roads = require(Shared.Roads)
@@ -28,6 +29,10 @@ local Npc = {}
 local folder = workspace:FindFirstChild("Npc") or Instance.new("Folder")
 folder.Name = "Npc"
 folder.Parent = workspace
+-- forces live in a camera folder: what is in there never goes to the players' devices
+local holder = Instance.new("Camera")
+holder.Name = "Forces"
+holder.Parent = workspace
 
 local units: { any } = {}
 local byModel: { [Model]: any } = {}
@@ -151,14 +156,15 @@ local function build(id: string, cf: CFrame, o: any)
 	end
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
-			p.CollisionGroup = "Npc"
+			-- the two boxes it bumps into things with are as solid as a player's car: walls, trees and other cars count
+			p.CollisionGroup = p.CanCollide and "Cars" or "Npc"
 		end
 	end
 	root.CanQuery = true
 	local pp = root.CustomPhysicalProperties
 	if pp then
-		-- light bodies: when you bump into one, it moves and you do not
-		root.CustomPhysicalProperties = PhysicalProperties.new(pp.Density * 0.3, pp.Friction, pp.Elasticity, pp.FrictionWeight, pp.ElasticityWeight)
+		-- a little lighter than the same car with a player in it, so you keep the better part of your speed
+		root.CustomPhysicalProperties = PhysicalProperties.new(pp.Density * 0.72, pp.Friction, pp.Elasticity, pp.FrictionWeight, pp.ElasticityWeight)
 	end
 	model:SetAttribute("CarId", id)
 	model:SetAttribute("Kind", "npc")
@@ -170,24 +176,7 @@ local function build(id: string, cf: CFrame, o: any)
 	if o.bar then
 		Vehicles.lightBar(model, o.bar)
 	end
-	local at = root:FindFirstChild("Mass") :: Attachment
-	local lv = Instance.new("LinearVelocity")
-	lv.Attachment0 = at
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	-- sideways force is limited so that players can shove these cars around
-	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
-	lv.MaxAxesForce = V3(root.Mass * 130, root.Mass * 900, root.Mass * 130)
-	lv.VectorVelocity = Vector3.zero
-	lv.Parent = root
-	local ao = Instance.new("AlignOrientation")
-	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	ao.Attachment0 = at
-	ao.MaxTorque = root.Mass * 4000
-	ao.MaxAngularVelocity = 7
-	ao.Responsiveness = 15
-	ao.CFrame = cf.Rotation
-	ao.Parent = root
+	Chassis.prepare(root)
 	CollectionService:AddTag(model, "Car")
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model.Parent = folder
@@ -195,8 +184,8 @@ local function build(id: string, cf: CFrame, o: any)
 		root:SetNetworkOwner(nil)
 	end)
 	local u = {
-		model = model, root = root, lv = lv, ao = ao, rootY = model:GetAttribute("RootY") + Config.Feel.Ride, kind = o.role, mass = root.Mass, base = model:GetAttribute("WheelBase") or 11, queue = {}, speed = 0, hp = 100, lane = 1, edge = 1, forward = true,
-		born = os.clock(), stuck = 0, dir = cf.LookVector,
+		model = model, root = root, rootY = model:GetAttribute("RootY") + Config.Feel.Ride, kind = o.role, queue = {}, speed = 0, hp = 100, lane = 1, edge = 1, forward = true,
+		born = os.clock(), stuck = 0, dir = Util.flat(cf.LookVector).Unit, body = Chassis.new(model, holder, o.role == "traffic" and 84 or 98), k = 0, go = 0, pull = 20, limp = 0,
 	}
 	table.insert(units, u)
 	byModel[model] = u
@@ -210,6 +199,7 @@ function Npc.remove(u)
 	end
 	byModel[u.model] = nil
 	u.dead = true
+	Chassis.free(u.body)
 	u.model:Destroy()
 end
 function Npc.unit(model: Model)
@@ -321,159 +311,110 @@ end
 
 local carParams = Vehicles.groundParams
 
--- Solid things only: walls, houses, posts. Slopes and guard rails along the road do not count
-local wallParams = RaycastParams.new()
-wallParams.FilterType = Enum.RaycastFilterType.Include
-wallParams.RespectCanCollide = true
-wallParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") }
-
--- After a crash nobody is steering: the car slides and turns the way it was hit, until the tyres stop it
-local function slide(u, dt: number)
-	local k = u.knock
-	local pos = u.root.Position
-	local speed = k.vel.Magnitude
-	if speed > 1 then
-		local wall = workspace:Raycast(pos + V3(0, 1.4, 0), k.vel.Unit * (9 + speed * dt * 2), wallParams)
-		if wall and wall.Normal.Y < 0.4 then
-			local n = Util.flat(wall.Normal).Unit
-			k.vel = (k.vel - n * (1.25 * math.min(k.vel:Dot(n), 0))) * 0.6
-			k.spin *= -0.5
+-- What the driver wants. The car itself does the rest (see Chassis)
+local function command(u, k: number, go: number, pull: number)
+	u.k, u.go, u.pull = k, go, pull
+	if u.owner then
+		local c = V3(math.round(k * 10000) / 10000, math.round(go), pull)
+		if c ~= u.said then
+			u.said = c
+			u.model:SetAttribute("Cmd", c)
 		end
-		k.vel = k.vel.Unit * math.max(0, k.vel.Magnitude - 54 * dt)
-	end
-	k.spin *= math.max(0, 1 - dt * 1.9)
-	k.left -= dt
-	u.dir = (CFrame.fromAxisAngle(UP, k.spin * dt) * u.dir).Unit
-	local here = workspace:Raycast(pos + V3(0, 6, 0), V3(0, -46, 0), carParams)
-	local normal = here and here.Normal.Y > 0.7 and here.Normal or UP
-	local vy = here and math.clamp((here.Position.Y + u.rootY - pos.Y) * 9, -70, 70) or -20
-	u.lv.VectorVelocity = k.vel + V3(0, vy, 0)
-	u.push = u.mass * 260
-	u.lv.MaxAxesForce = V3(u.push, u.mass * 900, u.push)
-	local side = u.dir:Cross(normal)
-	if side.Magnitude > 0.1 then
-		-- leans away from the slide
-		local lean = math.clamp(k.vel:Dot(side.Unit) * 0.0028, -0.16, 0.16)
-		u.ao.CFrame = CFrame.fromMatrix(Vector3.zero, side.Unit, normal) * CFrame.Angles(0, 0, lean)
-	end
-	if k.left <= 0 or k.vel.Magnitude < 3 and math.abs(k.spin) < 0.4 then
-		u.knock = nil
-		u.speed = math.max(0, k.vel:Dot(u.dir))
-		u.daze = (u.target or u.kind == "runner") and 0.15 or 1.6
-	end
-end
-
--- push is how much its speed changes, spin how fast it turns round
-function Npc.knock(model: Model, push: Vector3, spin: number)
-	local u = byModel[model]
-	if not u then
-		return
-	end
-	local was = u.knock and u.knock.vel or u.dir * u.speed
-	local vel = Util.flat(was + push)
-	if vel.Magnitude > 150 then
-		vel = vel.Unit * 150
-	end
-	u.knock = { vel = vel, spin = math.clamp(spin, -3.2, 3.2), left = u.target and 1.1 or 2.4 }
-end
-
--- Rolls the car: yaw is how fast it turns (left is positive), want the speed it is after, below zero is backwards
-local function roll(u, yaw: number, want: number, dt: number, accel: number)
-	local pos = u.root.Position
-	-- hands need a moment to turn the wheel
-	u.turn = Util.approach(u.turn or 0, yaw, 6.5 * dt)
-	u.dir = (CFrame.fromAxisAngle(UP, u.turn * dt) * u.dir).Unit
-	-- an engine pulls hardest from standing, and the last bit of speed takes the longest
-	local slowing = math.abs(want) < math.abs(u.speed) or want * u.speed < 0
-	u.speed = Util.approach(u.speed, want, (slowing and Pilot.Brakes or accel * math.clamp(1.25 - math.abs(u.speed) / 330, 0.4, 1.2)) * dt)
-	local here = workspace:Raycast(pos + V3(0, 6, 0), V3(0, -46, 0), carParams)
-	local nose = workspace:Raycast(pos + u.dir * 9 + V3(0, 8, 0), V3(0, -46, 0), carParams)
-	local tail = workspace:Raycast(pos - u.dir * 7 + V3(0, 8, 0), V3(0, -46, 0), carParams)
-	local vy, normal = -20, UP
-	if here then
-		-- lies on the road the way its four wheels do, not on the one spot under its middle
-		local slope = nose and tail and math.clamp((nose.Position.Y - tail.Position.Y) / 16, -0.7, 0.7) or 0
-		local height = nose and tail and math.max(here.Position.Y, (nose.Position.Y * 7 + tail.Position.Y * 9) / 16) or here.Position.Y
-		vy = math.clamp((height + u.rootY - pos.Y) * 9, -60, 34) + slope * u.speed
-		normal = (V3(-u.dir.X * slope, 1, -u.dir.Z * slope)).Unit
-		local flank = here.Normal.Y > 0.7 and here.Normal or UP
-		local side = u.dir:Cross(UP)
-		normal = (normal + side * (flank:Dot(side) - normal:Dot(side))).Unit
-	end
-	-- it turns around its back axle, so the nose swings and the tail follows
-	u.lv.VectorVelocity = u.dir * u.speed + UP:Cross(u.dir) * (u.turn * (u.base or 11) * 0.45) + V3(0, vy, 0)
-	local push = u.mass * (math.abs(want) < 6 and math.abs(u.speed) < 8 and 14 or 120)
-	if u.push ~= push then
-		u.push = push
-		u.lv.MaxAxesForce = V3(push, u.mass * 900, push)
-	end
-	local right = u.dir:Cross(normal)
-	if right.Magnitude > 0.1 then
-		-- a little lean out of corners, a little dip on the brakes, and both of them smooth
-		local change = (u.speed - (u.was or u.speed)) / math.max(dt, 0.01)
-		u.was = u.speed
-		u.dip = Util.lerp(u.dip or 0, math.clamp(change * 0.00042, -0.022, 0.014), 0.14)
-		u.lean = Util.lerp(u.lean or 0, math.clamp(u.turn * u.speed * 0.0006, -0.04, 0.04), 0.16)
-		u.ao.CFrame = CFrame.fromMatrix(Vector3.zero, right.Unit, normal) * CFrame.Angles(u.dip, 0, -u.lean)
 	end
 end
 
 -- After a crash nobody drives for a moment. Returns true while that lasts
-local function shocked(u, dt: number): boolean
-	if u.knock then
-		slide(u, dt)
-		return true
-	elseif (u.daze or 0) > 0 then
-		u.daze -= dt
-		roll(u, 0, 0, dt, 20)
+local function shocked(u): boolean
+	if os.clock() < u.limp or u.hp <= 0 then
+		command(u, 0, 0, 0)
 		return true
 	end
 	return false
 end
 
+-- something hit it: change is how its speed changed
+local function clash(u, change: Vector3, dent: string?, by: Player?)
+	local hard = change.Magnitude
+	if hard < 8 then
+		return
+	end
+	local now = os.clock()
+	local rest = u.target and math.clamp(hard / 75, 0.35, 1.1) or math.clamp(hard / 38, 0.8, 2.6)
+	u.limp = math.max(u.limp, now + rest)
+	u.model:SetAttribute("Limp", workspace:GetServerTimeNow() + rest)
+	u.back, u.jam, u.thinkAt = 0, 0, 0
+	if u.kind == "traffic" then
+		-- some get out of there as fast as they can, the others stand around and lean on the horn
+		u.pace = rng:NextNumber() < 0.4 and 1.7 or u.pace
+		u.calm = now + 9
+		if hard > 14 then
+			u.honk = now + rest + rng:NextNumber(0.6, 1.8)
+		end
+	end
+	if hard > 24 and now > (u.hurtAt or 0) then
+		u.hurtAt = now + 0.4
+		Npc.hurt(u.model, (hard - 20) * (u.kind == "traffic" and 0.5 or 0.32))
+	end
+	if dent then
+		Vehicles.dent(u.model, dent)
+	end
+	-- everybody close by sees and hears it, except the one whose device already showed it
+	if hard > 20 then
+		local at = u.root.Position - change.Unit * 6
+		for _, p in Players:GetPlayers() do
+			local pos = p ~= by and Vehicles.position(p)
+			if pos and (pos - at).Magnitude < 380 then
+				Net.send(p, "Crash", u.model, at, math.min(hard * 1.3, 150))
+			end
+		end
+	end
+end
+
 -- Drives towards a point with open eyes (see Pilot): around what is in the way, and backs out where it is stuck
 local function steer(u, goal: Vector3, want: number, dt: number, accel: number, o: any?)
-	if shocked(u, dt) then
+	if shocked(u) then
 		return
 	end
 	if (u.back or 0) > 0 then
 		u.back -= dt
 		if u.back <= 0 or not Pilot.behind(u) then
 			u.back, u.thinkAt = 0, 0
+			command(u, 0, 0, accel)
 		else
-			roll(u, u.backTurn * math.min(math.abs(u.speed) / 15, 0.9), -17, dt, 30)
+			-- the wheels point the other way, so the nose swings to where it wants to go
+			command(u, -u.backTurn / Pilot.Radius, -20, accel)
 		end
 		return
 	end
 	local k, safe = Pilot.think(u, goal, want, o)
 	-- wants to go and cannot: backs up and turns its nose to where it wants to be
 	u.jam = want > 9 and math.abs(u.speed) < 4 and (u.jam or 0) + dt or 0
-	if u.jam > 0.9 and u.blocked then
+	if u.jam > 0.9 and u.blocked or u.jam > 2.2 then
 		u.jam = 0
 		if Pilot.behind(u) then
 			u.back = 1.3
 			u.backTurn = u.dir:Cross(Util.flat(goal - u.root.Position)).Y >= 0 and 1 or -1
 		end
 	end
-	roll(u, k * u.speed, safe, dt, accel)
+	command(u, k, safe, accel)
 end
 
 -- Follows the lane it is in. For traffic on an empty road, that needs no eyes
-local function drive(u, look: Vector3, want: number, dt: number, accel: number)
-	if shocked(u, dt) then
+local function drive(u, look: Vector3, want: number, accel: number)
+	if shocked(u) then
 		return
 	end
 	local to = Util.flat(look - u.root.Position)
-	local yaw = 0
+	local k = 0
 	if to.Magnitude > 1.5 then
 		local angle = math.atan2(u.dir:Cross(to).Y, u.dir:Dot(to))
-		local most = math.min(math.abs(u.speed) / 15, Pilot.Grip / math.max(math.abs(u.speed), 1))
-		yaw = math.clamp(2 * math.sin(math.clamp(angle, -1.5, 1.5)) / math.max(to.Magnitude, 8) * u.speed, -most, most)
+		local most = math.min(1 / Pilot.Radius, Pilot.Grip / math.max(u.speed * u.speed, 1))
+		k = math.clamp(2 * math.sin(math.clamp(angle, -1.5, 1.5)) / math.max(to.Magnitude, 8), -most, most)
 		if math.abs(angle) > 0.5 and want > 14 then
 			want = math.max(14, want * math.clamp(1.3 - math.abs(angle) * 0.7, 0.16, 1))
 		end
 	end
-	roll(u, yaw, want, dt, accel)
+	command(u, k, want, accel)
 end
 
 -- How fast the road ahead allows, given how much it bends
@@ -494,6 +435,9 @@ local function trafficStep(u, dt, now)
 	follow(u, pos)
 	if #u.queue < 9 then
 		extend(u)
+	end
+	if u.calm and os.clock() > u.calm then
+		u.calm, u.pace = nil, u.usual
 	end
 	local kind = Roads.edges[u.edge].data.kind
 	local top = Map.RoadTypes[kind].limit * MPH * limitShare[kind] * (u.pace or 1)
@@ -571,6 +515,25 @@ local function trafficStep(u, dt, now)
 			break
 		end
 	end
+	-- somebody comes at it much too fast, from behind or head-on: out of the way, and tells him what it thinks of that
+	for _, m in Vehicles.folder:GetChildren() do
+		local r = m:IsA("Model") and m:GetAttribute("Driver") and m.PrimaryPart
+		if r then
+			local rel = Util.flat(pos - r.Position)
+			local d = rel.Magnitude
+			local v = Util.flat(r.AssemblyLinearVelocity)
+			if d < 130 and d > 6 and v.Magnitude > 45 and math.abs(r.Position.Y - pos.Y) < 12 then
+				local closing = (v - u.dir * u.speed):Dot(rel / d)
+				local beside = (rel - v.Unit * rel:Dot(v.Unit)).Magnitude
+				if closing > 34 and beside < 9 and d / closing < 1.5 then
+					u.yield = os.clock() + 1.1
+					if not u.honk and rng:NextNumber() < 0.25 then
+						u.honk = os.clock()
+					end
+				end
+			end
+		end
+	end
 	if os.clock() < (u.yield or 0) then
 		local to = ahead(u, pos, 16 + u.speed * 0.3)
 		local way = Util.flat(to - pos)
@@ -581,7 +544,7 @@ local function trafficStep(u, dt, now)
 	elseif os.clock() < (u.pass or 0) then
 		steer(u, ahead(u, pos, 34), math.min(top, 30), dt, 16, { road = true })
 	else
-		drive(u, ahead(u, pos, 13 + u.speed * 0.26), want, dt, 20)
+		drive(u, ahead(u, pos, 13 + u.speed * 0.26), want, 20)
 	end
 end
 
@@ -671,7 +634,8 @@ function Npc.tail(player: Player, n: number)
 		if hit then
 			local look = Teams.list.Police.look
 			local u = build(copCars[2], at.Rotation + hit.Position, { role = "cop", look = { paint = look.paint, plate = "COUNTY" }, livery = true, bar = "police" })
-			u.target, u.stars, u.speed = player, 2, 90
+			u.target, u.stars = player, 2
+			u.root.AssemblyLinearVelocity = u.dir * 90
 			u.model:SetAttribute("Siren", true)
 			u.model:SetAttribute("Lights", true)
 		end
@@ -691,8 +655,7 @@ local function hunterStep(u, dt)
 		Npc.remove(u)
 		return
 	end
-	if u.hp <= 0 then
-		u.lv.VectorVelocity = Vector3.zero
+	if shocked(u) then
 		return
 	end
 	local model = Vehicles.of(u.target)
@@ -732,7 +695,8 @@ function Npc.hunters(player: Player, n: number, id: string, top: number): number
 			local near = pts[math.min(k + 1, #pts)]
 			local u = startOnRoad(id, e, k, Util.dist2(near, pos) < Util.dist2(pts[k], pos), { role = "hunter", look = { paint = Color3.fromRGB(20, 20, 24), finish = "Matte", plate = "NO LOVE" } })
 			if u then
-				u.target, u.slot, u.top, u.speed, u.hp = player, i - 1, top, 50, 90
+				u.target, u.slot, u.top, u.hp = player, i - 1, top, 90
+				u.root.AssemblyLinearVelocity = u.dir * 50
 				u.model:SetAttribute("Lights", true)
 				made += 1
 			end
@@ -781,8 +745,7 @@ function Npc.hurt(model: Model, amount: number): any?
 		model:SetAttribute("Wrecked", true)
 		model:SetAttribute("Siren", nil)
 		if u.kind ~= "runner" then
-			u.lv.VectorVelocity = Vector3.zero
-			u.gone = os.clock() + 9
+			u.gone = os.clock() + (u.kind == "traffic" and 24 or 12)
 		end
 	end
 	return u
@@ -848,6 +811,7 @@ local function manage()
 			local u = startOnRoad(id, e, k, rng:NextNumber() < 0.5, { role = "traffic", look = { paint = Cars.palette[rng:NextInteger(1, #Cars.palette)] } })
 			if u then
 				u.pace = rng:NextNumber(0.85, 1.1)
+				u.usual = u.pace
 			end
 		end
 	end
@@ -877,7 +841,7 @@ local function manage()
 				if u then
 					u.target = player
 					u.stars = want.stars
-					u.speed = 80
+					u.root.AssemblyLinearVelocity = u.dir * 80
 					u.model:SetAttribute("Siren", true)
 					u.model:SetAttribute("Lights", true)
 				end
@@ -886,33 +850,76 @@ local function manage()
 	end
 end
 
+-- Whoever drives next to a car works it out on his own device. Then a crash is felt at once and both cars get their share
+-- of it, instead of a message going to the server and back while you stand still
+local hand
+function hand(u, now: number)
+	local best, score = nil, 62
+	if now > (u.keep or 0) then
+		local pos, vel = u.root.Position, u.root.AssemblyLinearVelocity
+		for _, p in Players:GetPlayers() do
+			local m = Vehicles.of(p)
+			local root = m and m.PrimaryPart
+			if root and not root.Anchored then
+				local rel = pos - root.Position
+				local d = math.max(rel.Magnitude, 0.1)
+				local closing = (root.AssemblyLinearVelocity - vel):Dot(rel / d)
+				local s = d - math.max(closing, 0) * 1.1 - (p == u.owner and 26 or 0)
+				if s < score then
+					best, score = p, s
+				end
+			end
+		end
+	end
+	if best == u.owner then
+		-- a device that does not move the car it was given loses it again
+		u.idle = best and u.go > 20 and math.abs(u.speed) < 1 and os.clock() > u.limp and (u.idle or 0) + 0.2 or 0
+		if u.idle > 2 then
+			u.idle, u.keep = 0, now + 4
+			hand(u, now)
+		end
+		return
+	end
+	u.owner, u.said, u.idle = best, nil, 0
+	pcall(u.root.SetNetworkOwner, u.root, best)
+	Chassis.set(u.body, best == nil)
+	u.model:SetAttribute("Cmd", V3(u.k, u.go, u.pull))
+	u.model:SetAttribute("Sim", best and best.UserId or nil)
+end
+
+-- the dent a hit leaves on a car the server works out: on the side that was pushed in
+local function bump(u, change: Vector3): string?
+	local hard = change.Magnitude
+	if hard < 26 then
+		return nil
+	end
+	local into = u.root.CFrame:VectorToObjectSpace(change.Unit)
+	local size = u.root.Size
+	local reach = math.min(size.X / 2 / math.max(math.abs(into.X), 0.01), size.Z / 2 / math.max(math.abs(into.Z), 0.01))
+	return string.format("%.1f,%.1f,%.1f,%.2f,0,%.2f,%.2f", -into.X * reach + rng:NextNumber(-1.4, 1.4), rng:NextNumber(0, 0.8), -into.Z * reach, into.X, into.Z, math.clamp((hard - 18) / 70, 0.15, 1.2))
+end
+
 local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
 
 function Npc.start()
 	Cops.start({ units = units, steer = steer, follow = follow, ahead = ahead, bendSpeed = bendSpeed, patrol = patrol, spot = anySpot, clearView = clearView, remove = Npc.remove })
-	-- Npc.onRam is set by Combat: the car that was hit belongs to another player
-	Net.on("Knock", { "Instance", "Vector3", "number", "string?" }, 5, function(player, model, push, spin, dent)
+	-- A device tells how a car it works out was hit. Npc.onRam is set by Combat: that car belongs to another player
+	Net.on("Knock", { "Instance", "Vector3", "number", "string?" }, 9, function(player, model, change, spin, dent)
 		local u = byModel[model]
 		local mine = Vehicles.of(player)
-		if not mine or not mine.PrimaryPart or Vehicles.driver(mine) ~= player then
-			return
-		elseif not u then
-			if Npc.onRam then
-				Npc.onRam(player, mine, model, push, spin, dent)
+		if not u then
+			if mine and mine.PrimaryPart and Vehicles.driver(mine) == player and Npc.onRam then
+				Npc.onRam(player, mine, model, change, spin, dent)
 			end
 			return
 		end
-		-- the server does not have to believe it: close by, and never harder than the car could hit
-		if (mine.PrimaryPart.Position - u.root.Position).Magnitude > 46 or push.Magnitude > 125 then
+		-- only about cars this device was asked to work out, and never more than a crash can do
+		if u.owner ~= player or change.Magnitude > 260 then
 			return
 		end
-		Npc.knock(model, Util.flat(push), spin)
-		if u.kind == "hunter" then
-			Npc.hurt(model, push.Magnitude * 0.5)
+		clash(u, Util.flat(change), dent, player)
+		if u.kind == "hunter" and change.Magnitude > 14 then
 			Net.send(player, "HitMark", "car")
-		end
-		if dent then
-			Vehicles.dent(model, dent)
 		end
 	end)
 	task.spawn(function()
@@ -924,6 +931,19 @@ function Npc.start()
 			end
 		end
 	end)
+	-- the forces, in step with the physics engine
+	RunService.PreSimulation:Connect(function(dt)
+		local now = os.clock()
+		for _, u in units do
+			if not u.dead and not u.owner and u.root.Parent then
+				local change = Chassis.step(u.body, math.min(dt, 0.1), u.k, u.go, u.pull, now < u.limp or u.hp <= 0)
+				if change then
+					clash(u, change, bump(u, change), nil)
+				end
+			end
+		end
+	end)
+	-- the drivers, thirty times a second
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
@@ -932,14 +952,27 @@ function Npc.start()
 		end
 		local step = math.min(acc, 0.15)
 		acc = 0
-		local now = workspace:GetServerTimeNow()
+		local now, clock = workspace:GetServerTimeNow(), os.clock()
 		Pilot.refresh(units, Vehicles.folder)
 		for _, u in table.clone(units) do
-			if not u.dead and u.root.Parent and not (u.gone and u.hp <= 0) then
-				local ok, err = pcall(steps[u.kind] or trafficStep, u, step, now)
-				if not ok then
-					warn("[Npc step]", u.kind, err)
-					Npc.remove(u)
+			if not u.dead and u.root.Parent then
+				local look = Util.flat(u.root.CFrame.LookVector)
+				u.dir = look.Magnitude > 0.05 and look.Unit or u.dir
+				u.speed = u.root.AssemblyLinearVelocity:Dot(u.dir)
+				if clock > (u.handAt or 0) then
+					u.handAt = clock + 0.2
+					hand(u, clock)
+				end
+				if u.honk and clock > u.honk then
+					u.honk = clock < u.honk + 0.7 and u.honk or nil
+					u.model:SetAttribute("Horn", u.honk and true or nil)
+				end
+				if not (u.gone and u.hp <= 0) then
+					local ok, err = pcall(steps[u.kind] or trafficStep, u, step, now)
+					if not ok then
+						warn("[Npc step]", u.kind, err)
+						Npc.remove(u)
+					end
 				end
 			end
 		end

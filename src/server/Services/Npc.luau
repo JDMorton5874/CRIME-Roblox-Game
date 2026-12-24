@@ -646,7 +646,8 @@ local function onwards(u, pos: Vector3): (Vector3, number)
 		t = Path.make(raw, { round = 20, grip = 84, brakes = 48 })
 		u.path = t
 	end
-	return Path.follow(t, pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+	local to, allowed = Path.follow(t, pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+	return Pilot.lane(u, t.p, t.s, t.at, t.n, to, allowed)
 end
 
 local function runnerStep(u, dt)
@@ -736,8 +737,10 @@ local function hunterStep(u, dt)
 		u.path = nil
 		steer(u, lead, want, dt, 48, { touch = attack and model or nil })
 	else
-		local to, allowed = Path.follow(Path.to(u, pos, goal, now), pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
-		steer(u, to, math.min(allowed, u.top * MPH * 1.12), dt, 44, { road = true })
+		local t = Path.to(u, pos, goal, now)
+		local to, allowed = Path.follow(t, pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+		to, allowed = Pilot.lane(u, t.p, t.s, t.at, t.n, to, math.min(allowed, u.top * MPH * 1.12))
+		steer(u, to, allowed, dt, 44, { road = true })
 	end
 end
 

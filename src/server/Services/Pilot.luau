@@ -190,6 +190,76 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 	return best, math.min(want, u.safe)
 end
 
+--[[
+	Down the road. The fan above sees what is right in front of the car, this looks along the line it is going to drive, as
+	far as it takes to brake: who is in my lane, how fast are they, and is the other lane better?
+	p and s: the points of the line and how far each is from the start, at: where the car is. Returns the point to steer to
+	and the speed, both changed for the cars ahead.
+]]
+local GAP = 19 -- from the middle of one car to the middle of the next
+local LANES = { 0, 11, -10 } -- its own, the one to the left, the edge of the road
+local EASY = 50 -- studs per second squared it plans to brake with
+function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number, to: Vector3, want: number): (Vector3, number)
+	local now = os.clock()
+	local pos, speed = u.root.Position, math.max(u.speed, 0)
+	if now >= (u.laneAt or 0) then
+		u.laneAt = now + 0.1
+		local range = speed * speed / (2 * EASY) + 34
+		local limit = { math.huge, math.huge, math.huge }
+		for _, c in cars do
+			if c.root ~= u.root and math.abs(c.pos.Y - pos.Y) < 16 and Util.dist2(c.pos, pos) < range + 12 then
+				-- the closest piece of the line
+				local best, j = 15, nil
+				for i = at, n do
+					if s[i] - s[at] > range then
+						break
+					end
+					local d = Util.dist2(p[i], c.pos)
+					if d < best then
+						best, j = d, i
+					end
+				end
+				if j and j > at then
+					local way = Util.flat(p[math.min(j + 1, n)] - p[j - 1])
+					way = way.Magnitude > 0.1 and way.Unit or u.dir
+					local aside = Util.flat(c.pos - p[j]):Dot(UP:Cross(way))
+					local gap, with = s[j] - s[at], c.vel:Dot(way)
+					for l, shift in LANES do
+						if math.abs(aside - shift) < 7 then
+							local room = gap - GAP
+							if with < -4 then
+								room = gap * speed / (speed - with) - GAP - 12 -- it comes towards us
+							end
+							limit[l] = math.min(limit[l], math.sqrt(math.max(with, 0) ^ 2 + 2 * EASY * math.max(room, 0)))
+						end
+					end
+				end
+			end
+		end
+		-- changes lanes only when it is worth it, and goes back as soon as its own is free
+		local mine = u.lane or 1
+		local pick = 1
+		for l = 2, #LANES do
+			local better = l == mine and 1 or 1.2
+			if limit[1] < want * 0.92 and limit[l] > limit[pick] * better + (l == mine and 0 or 6) then
+				pick = l
+			end
+		end
+		u.lane, u.limit = pick, limit[pick]
+	end
+	local goal = LANES[u.lane or 1]
+	local shift = u.shift or 0
+	shift += math.clamp(goal - shift, -0.5, 0.5) -- 15 studs per second, at 30 steps
+	u.shift = shift
+	if math.abs(shift) > 0.3 then
+		local way = Util.flat(to - pos)
+		if way.Magnitude > 1 then
+			to += UP:Cross(way.Unit) * shift
+		end
+	end
+	return to, math.min(want, u.limit or want)
+end
+
 -- Is there room to back up?
 function Pilot.behind(u: any): boolean
 	local pos = u.root.Position

@@ -12,6 +12,7 @@ local Chassis = require(Shared.Chassis)
 local Path = require(Shared.Path)
 local Util = require(Shared.Util)
 local Smoke = require(script.Parent.Smoke)
+local Pilot = require(script.Parent.Pilot)
 local Vehicles = require(script.Parent.Vehicles)
 
 local V3 = Vector3.new
@@ -64,8 +65,10 @@ local function line(player: Player, m: any, goal: Vector3)
 end
 
 -- along the roads: where to steer to, and how fast it may be there
-local function route(u, pos: Vector3, goal: Vector3, now: number): (Vector3, number)
-	return Path.follow(Path.to(u, pos, goal, now), pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+local function route(u, pos: Vector3, goal: Vector3, now: number, want: number): (Vector3, number)
+	local t = Path.to(u, pos, goal, now)
+	local to, allowed = Path.follow(t, pos, u.speed, 9 + math.max(u.speed, 0) * 0.3)
+	return Pilot.lane(u, t.p, t.s, t.at, t.n, to, math.min(allowed, want))
 end
 
 -- the way you take, for those behind you
@@ -85,10 +88,10 @@ local function remember(m: any, at: Vector3)
 end
 
 --[[
-	Follows that way. Returns where to steer to, how far it is to you along it and how fast the bends allow, or nothing
-	for a car that is not on it. Of all places close by it takes the last one, so a detour of yours gets cut short.
+	Follows that way. Returns where to steer to, how far it is to you along it, how fast the bends allow and the line
+	itself, or nothing for a car that is not on it. Of all places close by it takes the last one, so a detour of yours gets cut short.
 ]]
-local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number, number)
+local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number, number, any)
 	local t = m.trail
 	local at = nil
 	for i = #t, 1, -1 do
@@ -98,16 +101,17 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 		end
 	end
 	if not at then
-		return nil, 0, 0
+		return nil, 0, 0, nil
 	end
 	-- you came back this way: it has to turn around first
 	local way = Util.flat((t[at + 1] or goal) - (t[at - 1] or t[at]))
 	if way.Magnitude > 1 and way.Unit:Dot(u.dir) < -0.2 then
-		return nil, 0, 0
+		return nil, 0, 0, nil
 	end
 	local reach = 11 + math.max(u.speed, 0) * 0.34
 	local gap, to, allowed = 0, nil, math.huge
 	local last = t[at]
+	local line = { p = { last }, s = { 0 } }
 	for i = at + 1, #t + 1 do
 		local p = t[i] or goal
 		local d = Util.dist2(p, last)
@@ -116,6 +120,8 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 		end
 		gap += d
 		last = p
+		table.insert(line.p, p)
+		table.insert(line.s, gap)
 		-- how much it bends here, over 40 studs so a wobble of yours does not count, and what that means for now
 		local a, c = t[i - 4], t[i + 4]
 		if a and c and i > at + 1 then
@@ -127,7 +133,7 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 			end
 		end
 	end
-	return to or goal + m.face * (reach - gap), gap, allowed
+	return to or goal + m.face * (reach - gap), gap, allowed, line
 end
 
 local function chase(u, dt, m, goal, vel, top)
@@ -171,9 +177,11 @@ local function chase(u, dt, m, goal, vel, top)
 		if back < 20 then
 			back = 50 + pace * 0.11
 		end
-		local to, gap, allowed = track(u, m, pos, goal)
+		local to, gap, allowed, line = track(u, m, pos, goal)
 		if to then
-			kit.steer(u, to, math.clamp(pace + (gap - back) * 0.8, 0, math.min(top, allowed)), dt, u.pullBest, { road = m.road })
+			local want = math.clamp(pace + (gap - back) * 0.8, 0, math.min(top, allowed))
+			to, want = Pilot.lane(u, line.p, line.s, 1, #line.p, to, want)
+			kit.steer(u, to, want, dt, u.pullBest, { road = m.road })
 			return
 		end
 	end
@@ -287,10 +295,10 @@ function Cops.step(u, dt: number, now_: number)
 			chase(u, dt, m, goal, m.vel, top)
 		else
 			u.doing = "come"
-			local to, allowed = route(u, pos, goal, now)
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
-			kit.steer(u, to, math.min(allowed * (1 + hurry * 0.1), top * 1.15), dt, u.pullBest + hurry * 16, { road = true })
+			local to, want = route(u, pos, goal, now, top * 1.15)
+			kit.steer(u, to, want, dt, u.pullBest + hurry * 16, { road = true })
 		end
 	else
 		u.doing = "search"
@@ -301,8 +309,8 @@ function Cops.step(u, dt: number, now_: number)
 			u.huntOf, u.huntEnd = m.call, now + 12
 			u.nextRoute = 0
 		end
-		local to, allowed = route(u, pos, u.hunt, now)
-		kit.steer(u, to, math.min(allowed, top, 62 * MPH), dt, 30, { road = true })
+		local to, want = route(u, pos, u.hunt, now, math.min(top, 62 * MPH))
+		kit.steer(u, to, want, dt, 30, { road = true })
 	end
 
 	-- wedged for good, or left far behind: another car takes over

@@ -286,6 +286,44 @@ function cmd.watch(p, secs)
 	end
 	return string.format("cops %.1f | nearest pair %.0f, overlapping %d, touching me %d, 3+ around me %d, off road %d of %d, backing %d, dead stops %d, cop rises %.0f, I rise %.0f, seeing %.0f%%\n%s", sum / n, minGap, over, touch, around, off, sum, back, stops, vy, pvy, seen / math.max(sum, 1) * 100, table.concat(log, "\n"))
 end
+-- the last two and a half seconds of a cop before it hit something or left its line: mishaps <seconds> <how many>
+function cmd.mishaps(p, secs, most)
+	local Npc = R.Npc
+	local t0, out, film, done, n = os.clock(), {}, {}, {}, 0
+	while os.clock() - t0 < tonumber(secs) and n < tonumber(most or 4) do
+		task.wait(0.12)
+		for _, u in Npc.units do
+			if u.kind == "cop" and u.target == p then
+				local f = film[u] or {}
+				film[u] = f
+				local q, t = u.root.Position, u.path
+				local v = u.root.AssemblyLinearVelocity
+				local side = v:Dot(u.dir:Cross(Vector3.new(0, 1, 0)))
+				table.insert(f, string.format("%d,%d dir %.2f,%.2f v%.0f side%.0f go%.0f k%.3f %s free%.0f off%.0f push%.1f own%s", q.X, q.Z, u.dir.X, u.dir.Z, u.speed, side, u.go or 0, u.k or 0, u.doing or "?", u.free or -1, t and t.off or -1, u.push or 0, tostring(u.owner ~= nil)))
+				if #f > 21 then table.remove(f, 1) end
+				local limp = os.clock() < u.limp
+				local wide = t and u.doing == "come" and t.off > 15
+				if (limp or wide) and not done[u] and #f > 8 then
+					done[u] = os.clock()
+					n += 1
+					local near = {}
+					for _, h in workspace:GetPartBoundsInRadius(q, 13) do
+						if h.CanCollide and not h:IsDescendantOf(u.model) and not h:IsA("Terrain") then
+							local m = h:FindFirstAncestorOfClass("Model")
+							local name = (m and m.Name or h.Parent.Name) .. "." .. h.Name
+							if not table.find(near, name) and not name:find("Road") then table.insert(near, name) end
+						end
+					end
+					table.insert(out, string.format("--- %.0fs %s stars %s near: %s", os.clock() - t0, limp and "HIT" or "WIDE", tostring(u.stars), table.concat(near, " "):sub(1, 260)))
+					for i, l in f do if i % 2 == 1 or i > #f - 6 then table.insert(out, l) end end
+				elseif done[u] and os.clock() - done[u] > 5 and not limp then
+					done[u] = nil
+				end
+			end
+		end
+	end
+	return #out == 0 and "no mishaps" or table.concat(out, "\n")
+end
 -- what a cop was up to whenever it was slow although you were not there: trace <seconds>
 function cmd.trace(p, secs)
 	local V, Npc = R.Vehicles, R.Npc

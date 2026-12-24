@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
+local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -45,6 +46,7 @@ local function scene()
 	see.FilterDescendantsInstances = { workspace.Map }
 	Drive.frozen, Drive.photo = true, true
 	Audio.muffle(true)
+	Hud.film(true)
 	local cam = workspace.CurrentCamera
 	gui = gui or Ui.screen("Arrest", 18)
 	local bars = {}
@@ -79,6 +81,7 @@ local function scene()
 	Drive.photo = nil
 	cam.FieldOfView = fov
 	Audio.muffle(false)
+	Hud.film(false)
 	-- stays dark until you are somewhere else
 	local from_, me = root.Parent and root.Position or cam.CFrame.Position, Players.LocalPlayer
 	local t1 = os.clock()

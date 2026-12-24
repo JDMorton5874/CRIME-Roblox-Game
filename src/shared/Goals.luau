@@ -5,13 +5,13 @@ local Goals = {}
 Goals.pay = 6000 -- for each one
 Goals.allPay = 30000 -- for the third one on top
 Goals.list = {
-	{ id = "boost", n = 2, text = "Deliver 2 hot cars", icon = 0x1F525 },
-	{ id = "jump", n = 3, text = "Land 3 stunt jumps", icon = 0x2B50 },
-	{ id = "event", n = 1, text = "Win a medal in a county event", icon = 0x1F3C6 },
-	{ id = "race", n = 2, text = "Finish 2 time trials with a medal", icon = 0x1F3C1 },
-	{ id = "mission", n = 1, text = "Pass a mission, new or old", icon = 0x1F3AC },
-	{ id = "heat", n = 2, text = "Shake off 3 stars, twice", icon = 0x1F6A8 },
-	{ id = "style", n = 15000, text = "Bank 15,000 style points", icon = 0x1F4A8 },
+	{ id = "boost", n = 2, text = "Deliver 2 hot cars", icon = "Hot" },
+	{ id = "jump", n = 3, text = "Land 3 stunt jumps", icon = "Star" },
+	{ id = "event", n = 1, text = "Win a medal in a county event", icon = "Mastery" },
+	{ id = "race", n = 2, text = "Finish 2 time trials with a medal", icon = "Race" },
+	{ id = "mission", n = 1, text = "Pass a mission, new or old", icon = "Missions" },
+	{ id = "heat", n = 2, text = "Shake off 3 stars, twice", icon = "Cuffs" },
+	{ id = "style", n = 15000, text = "Bank 15,000 style points", icon = "Nitro" },
 }
 
 -- three different ones for this day

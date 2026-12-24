@@ -425,14 +425,14 @@ end
 
 local function build()
 	local gui = Ui.screen("Guns", 8)
-	E.hud = new("Frame", { BackgroundColor3 = C.ink, BackgroundTransparency = 0.2, Size = UDim2.fromOffset(190, 58), Position = UDim2.new(1, -20, 1, -160), AnchorPoint = Vector2.new(1, 1), Visible = false, Parent = gui }, { Ui.corner(12) })
-	E.name = Ui.label("", 15, { TextColor3 = C.dim, FontFace = Ui.headLight, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 20), Parent = E.hud })
-	E.ammo = Ui.label("", 26, { FontFace = Ui.head, Position = UDim2.fromOffset(14, 23), Size = UDim2.new(1, -28, 0, 32), Parent = E.hud })
+	E.hud = Ui.card(gui, { Size = UDim2.fromOffset(200, 66), Position = UDim2.new(1, -20, 1, -160), AnchorPoint = Vector2.new(1, 1), Visible = false, Accent = C.amber })
+	E.name = Ui.label("", 14, { TextColor3 = C.dim, FontFace = Ui.bodyBold, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 20), Parent = E.hud })
+	E.ammo = Ui.label("", 25, { FontFace = Ui.title, Edge = true, Position = UDim2.fromOffset(14, 26), Size = UDim2.new(1, -28, 0, 32), Parent = E.hud })
 	E.cross = new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Visible = false, Parent = gui })
 	for _, q in { { 0.5, 0, 3, 10 }, { 0.5, 1, 3, 10 }, { 0, 0.5, 10, 3 }, { 1, 0.5, 10, 3 } } do
 		new("Frame", { BackgroundColor3 = C.text, Size = UDim2.fromOffset(q[3], q[4]), Position = UDim2.fromScale(q[1], q[2]), AnchorPoint = Vector2.new(q[1], q[2]), Parent = E.cross }, { Ui.corner(1), Ui.stroke(C.ink, 1, 0.4) })
 	end
-	E.hit = Ui.label("X", 30, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 34), Parent = E.cross })
+	E.hit = Ui.label("X", 26, { FontFace = Ui.title, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 34), Parent = E.cross })
 	function E.mark(kind: string)
 		local d = ({ hit = { "X", C.red }, car = { "X", C.text }, wreck = { "STOPPED", C.good }, stun = { "ZAP", C.blue }, shield = { "BLOCKED", C.amber }, peace = { "PEACEFUL", C.good } })[kind]
 		if d then
@@ -443,7 +443,7 @@ local function build()
 			end
 		end
 	end
-	E.fire = new("TextButton", { Text = "FIRE", TextSize = 24, FontFace = Ui.head, TextColor3 = C.text, BackgroundColor3 = rgb(150, 40, 34), BackgroundTransparency = 0.25, AutoButtonColor = false, Size = UDim2.fromOffset(96, 96), Position = UDim2.new(1, -300, 1, -230), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = gui }, { Ui.corner(48), Ui.stroke(rgb(255, 255, 255), 2, 0.4) })
+	E.fire = new("TextButton", { Text = "FIRE", TextSize = 20, FontFace = Ui.title, TextColor3 = C.text, BackgroundColor3 = rgb(196, 44, 48), BackgroundTransparency = 0.25, AutoButtonColor = false, Size = UDim2.fromOffset(96, 96), Position = UDim2.new(1, -300, 1, -230), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = gui }, { Ui.corner(30), Ui.stroke(rgb(255, 255, 255), 2.5, 0.35) })
 	E.fire.InputBegan:Connect(function(i)
 		if i.UserInputType == Enum.UserInputType.Touch then
 			held = true

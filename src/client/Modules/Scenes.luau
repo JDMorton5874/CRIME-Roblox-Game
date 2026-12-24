@@ -55,11 +55,24 @@ local function point(parent: BasePart, pos: Vector3): Attachment
 	return a
 end
 
--- text that floats over something in the world
-local function floating(at: Instance, text: string, color: Color3, w: number, h: number, up: number, far: number): (BillboardGui, TextLabel)
-	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, h), StudsOffsetWorldSpace = V3(0, up, 0), MaxDistance = far, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-	local l = Ui.label(text, 20, { FontFace = Ui.head, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color, TextStrokeTransparency = 0.25, Size = UDim2.fromScale(1, 1), Parent = g })
+-- text that floats over something in the world, with an icon above it if you name one
+local function floating(at: Instance, text: string, color: Color3, w: number, h: number, up: number, far: number, icon: string?): (BillboardGui, TextLabel)
+	local pic = icon and h * 1.7 or 0
+	local all = h + pic
+	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, all), StudsOffsetWorldSpace = V3(0, up + pic / 2, 0), MaxDistance = far, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	if icon then
+		Ui.icon(icon, 0, { Size = UDim2.fromScale(pic / w, pic / all), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
+	end
+	local l = Ui.label(text, 20, { Name = "Text", FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color, Position = UDim2.fromScale(0, pic / all), Size = UDim2.fromScale(1, h / all), Parent = g })
 	return g, l
+end
+-- a row of stars, as wide as it needs to be
+local function starRow(g: BillboardGui, n: number, color: Color3, high: number)
+	local row = g:FindFirstChild("Stars") or new("Frame", { Name = "Stars", Size = UDim2.fromScale(1, high), Parent = g }, { Ui.list(0, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	for i = 1, 5 do
+		local s = row:FindFirstChild(tostring(i)) or Ui.icon("star", 0, { Name = tostring(i), Size = UDim2.fromScale(1, 1), SizeConstraint = Enum.SizeConstraint.RelativeYY, LayoutOrder = i, Parent = row })
+		s.Visible, s.ImageColor3 = i <= n, color
+	end
 end
 
 -- ------------------------------------------------------- fires, smoke
@@ -79,7 +92,7 @@ local function blaze(model: Model)
 	glow.Color, glow.Range, glow.Brightness = rgb(255, 140, 50), 34, 3
 	glow.Parent = high
 	local roar = Audio.loop(Audio.fire, root, 170)
-	local tag, text = floating(root, "", C.amber, 11, 2.4, 9, 260)
+	local tag, text = floating(root, "", C.amber, 11, 2.2, 8, 260, "Hot")
 	local function draw()
 		local b = model:GetAttribute("Blaze") or 0
 		local k = b / 100
@@ -127,7 +140,7 @@ local function patient(model: Model)
 	if not root then
 		return
 	end
-	local tag = floating(root, utf8.char(0x1FA79) .. " HELP!", rgb(255, 255, 255), 9, 2.6, 5, 240)
+	local tag = floating(root, "HELP!", rgb(255, 255, 255), 9, 1.7, 4.4, 240, "Medic")
 	model.Destroying:Connect(function()
 		tag:Destroy()
 	end)
@@ -142,9 +155,9 @@ local function hotSigns()
 		if m:GetAttribute("Kind") == "hot" and not hotTags[m] and m.PrimaryPart then
 			local info = Cars.get(m:GetAttribute("CarId"))
 			local tier = m:GetAttribute("Tier") or 1
-			local g, l = floating(m.PrimaryPart, "", C.text, 16, 4.8, 8.5, 320)
-			l.RichText = true
-			l.Text = '<font color="#FFB020">' .. string.rep(utf8.char(0x2605), tier) .. "</font>\n" .. info.full
+			local g, l = floating(m.PrimaryPart, string.upper(info.full), C.text, 16, 4.6, 8.5, 320)
+			l.Size, l.Position = UDim2.fromScale(1, 0.48), UDim2.fromScale(0, 0.52)
+			starRow(g, tier, C.gold, 0.5)
 			hotTags[m] = g
 		end
 	end
@@ -172,10 +185,11 @@ local function wantedSigns()
 					w[1]:Destroy()
 				end
 				local g, l = floating(head, "", C.red, 9, 2.2, 6, 380)
+				l.Visible = false
 				w = { g, l, head }
 				wanted[p] = w
 			end
-			w[2].Text = string.rep(utf8.char(0x2605), heat)
+			starRow(w[1], heat, C.red, 1)
 		elseif w then
 			w[1]:Destroy()
 			wanted[p] = nil
@@ -223,10 +237,10 @@ local function crateComing(at: Vector3, lands: number, area: string)
 	crate.post.Size = V3(300, 5, 5)
 	crate.post.CFrame = CFrame.new(at + V3(0, 150, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	crate.post.Parent = folder
-	crate.tag = floating(crate.box, "CRATE", C.amber, 13, 3.4, 9, 420)
+	crate.tag = floating(crate.box, "CRATE", C.amber, 13, 2.6, 8, 420, "Parcel")
 	Gps.crate = { pos = at, lands = lands }
 	if lands - workspace:GetServerTimeNow() > 4 then
-		Hud.toast(utf8.char(0x1F4E6) .. " Crate drop over " .. area .. ". First one there keeps it.")
+		Hud.toast("Crate drop over " .. area .. ". First one there keeps it.")
 		Audio.play("message")
 	end
 end
@@ -339,7 +353,7 @@ local function sparking(p: BasePart)
 	spot.WorldPosition = at
 	spot.Parent = workspace.Terrain
 	local e = emitter(spot, { Texture = "rbxasset://textures/particles/sparkles_main.dds", Lifetime = NumberRange.new(0.3, 0.8), Speed = NumberRange.new(8, 20), SpreadAngle = Vector2.new(120, 120), Size = grow(0.5, 0), Color = ColorSequence.new(rgb(255, 232, 160), rgb(255, 150, 60)), Acceleration = V3(0, -50, 0), LightEmission = 1, Enabled = false, Rate = 0 })
-	local tag = floating(p, utf8.char(0x1F527) .. " NEEDS FIXING", C.amber, 8, 1.6, 4, 300)
+	local tag = floating(p, "NEEDS FIXING", C.amber, 8, 1.4, 4, 300, "Mechanic")
 	task.spawn(function()
 		while p.Parent and CollectionService:HasTag(p, "Sparking") do
 			tag.Enabled = State.team() == "Tow" and (workspace.CurrentCamera.CFrame.Position - p.Position).Magnitude > 34
@@ -354,9 +368,9 @@ local function sparking(p: BasePart)
 	end)
 end
 
-local function sign(text: string, color: Color3, up: number, team: string)
+local function sign(text: string, color: Color3, up: number, team: string, icon: string)
 	return function(p: BasePart)
-		local tag = floating(p, text, color, 12, 2.6, up, 260)
+		local tag = floating(p, text, color, 10, 1.7, up, 260, icon)
 		task.spawn(function()
 			while p.Parent do
 				tag.Enabled = State.team() == team and not p:GetAttribute("Empty") and (team ~= "Rescue" or CollectionService:HasTag(p, "Supply"))
@@ -530,8 +544,8 @@ function Scenes.start()
 	tagged("SmokeCloud", smokeCloud)
 	tagged("FlareLit", flareLit)
 	tagged("Sparking", sparking)
-	tagged("Supply", sign(utf8.char(0x1F4E6) .. " SUPPLIES", C.good, 6, "Rescue"))
-	tagged("AtmSpot", sign(utf8.char(0x1F4B5) .. " ATM", C.good, 4, "Street"))
+	tagged("Supply", sign("SUPPLIES", C.good, 6, "Rescue", "Parcel"))
+	tagged("AtmSpot", sign("ATM", C.good, 4, "Street", "Atm"))
 	Net.on("Plane", planeComing)
 	Net.on("Pop", function(pos)
 		Audio.at("boom", pos, 0.6, 2.4)
@@ -567,7 +581,7 @@ function Scenes.start()
 		if print then
 			table.insert(lines, Cars.get(print).name .. " blueprint found")
 		end
-		Hud.banner("CRATE OPENED", lines, rgb(150, 96, 30), "win")
+		Hud.banner("CRATE OPENED", lines, C.amber, "win", "Parcel")
 	end)
 	for _, n in { "Delivered", "LevelUp", "NewCar" } do
 		Net.on(n, function()

@@ -219,7 +219,7 @@ games.gauge = {
 			x = 1 - math.abs(t % 2 - 1)
 			needle.Position = UDim2.fromScale(x, 0.5)
 		end)
-		Ui.button("STOP", { Size = UDim2.fromOffset(220, 74), Position = UDim2.fromOffset(W / 2 - 110, 200), TextSize = 32, Parent = area }, function()
+		Ui.button("STOP", { Size = UDim2.fromOffset(220, 74), Position = UDim2.fromOffset(W / 2 - 110, 200), Color = C.red, TextSize = 29, Parent = area }, function()
 			if x < at or x > at + width then
 				oops(bar)
 				return
@@ -345,7 +345,7 @@ function Puzzle.open(d)
 		return
 	end
 	local q = { game = d.game, easy = d.easy, rng = Random.new(d.seed), at = os.clock(), mistakes = 0, pips = {}, over = false } :: any
-	local body = Ui.panel("puzzle", string.upper(d.title), W + 40, H + 150, { color = d.game == "atm" and rgb(36, 84, 60) or rgb(176, 112, 20), shade = 0.75, firm = true, onClose = function()
+	local body = Ui.panel("puzzle", string.upper(d.title), W + 40, H + 150, { color = d.game == "atm" and C.cyan or C.amber, icon = d.game == "atm" and "Atm" or d.game == "signal" and "Signal" or "Repair", shade = 0.75, firm = true, onClose = function()
 		if not q.over then
 			q.over = true
 			if now == q then
@@ -359,9 +359,9 @@ function Puzzle.open(d)
 	q.count = Ui.label("", 16, { TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -230, 0, 0), Size = UDim2.fromOffset(120, 28), Parent = body })
 	local list = q.easy and short[q.game] or steps[q.game]
 	for i = 1, #list do
-		q.pips[i] = new("Frame", { BackgroundColor3 = C.soft, Size = UDim2.fromOffset(24, 10), Position = UDim2.new(1, -30 * (#list - i + 1), 0, 9), Parent = body }, { Ui.corner(5) })
+		q.pips[i] = new("Frame", { BackgroundColor3 = C.soft, Size = UDim2.fromOffset(26, 11), Position = UDim2.new(1, -32 * (#list - i + 1), 0, 9), Parent = body }, { Ui.corner(5) })
 	end
-	q.area = new("Frame", { BackgroundColor3 = C.slate, Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, 36), Parent = body }, { Ui.corner(14) })
+	q.area = Ui.card(body, { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, 36) })
 	step(q, 1)
 end
 

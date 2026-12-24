@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Story = require(Shared.Story)
 local Util = require(Shared.Util)
+local Art = require(script.Parent.Art)
 local Audio = require(script.Parent.Audio)
 local Hud = require(script.Parent.Hud)
 local Phone = require(script.Parent.Phone)
@@ -25,7 +26,7 @@ local me = Players.LocalPlayer
 local Missions = {}
 
 local gui: ScreenGui
-local GOLD = rgb(255, 205, 92)
+local GOLD = C.gold
 local medalColor = { GOLD, rgb(206, 214, 224), rgb(214, 142, 84) }
 
 local function mid(p)
@@ -95,8 +96,9 @@ local function mark()
 	a.Name = "Mission" .. m.id
 	a.CFrame = CFrame.new(m.pos + V3(0, 14, 0))
 	a.Parent = workspace.Terrain
-	local g = new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(26, 8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-	Ui.label(m.from .. "\n" .. string.upper(m.name), 20, mid({ FontFace = Ui.head, TextScaled = true, TextColor3 = GOLD, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Parent = g }))
+	local g = new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(24, 10.8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	Ui.icon("Missions", 0, { Size = UDim2.fromScale(0.27, 0.6), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
+	Ui.label(string.upper(m.name), 20, mid({ FontFace = Ui.title, TextScaled = true, Edge = true, TextColor3 = GOLD, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), Parent = g }))
 	marker = { m = m, part = p, glow = glow, gui = g, at = a }
 end
 
@@ -121,8 +123,8 @@ local function talk()
 			box.who.Text = q[1]
 			box.text.Text = q[2]
 			box.frame.Visible = true
-			box.frame.BackgroundTransparency = 1
-			Ui.tween(box.frame, { BackgroundTransparency = 0.3 })
+			box.scale.Scale = 0.8
+			Ui.tween(box.scale, { Scale = 1 }, Ui.pop)
 			task.wait(math.max(2.3, #q[2] * 0.056))
 			box.frame.Visible = false
 			task.wait(0.18)
@@ -150,26 +152,20 @@ end
 -- -------------------------------------------------------- big pictures
 
 local function titleCard(m)
-	local f = new("Frame", { Size = UDim2.fromOffset(760, 130), Position = UDim2.new(1, 60, 1, -206), AnchorPoint = Vector2.new(1, 1), Parent = gui })
-	local a = Ui.label(m.from, 24, { FontFace = Ui.head, TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.4, Size = UDim2.new(1, 0, 0, 30), Parent = f })
-	local b = Ui.label(string.upper(m.name), 78, { FontFace = Ui.head, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.2, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 92), Parent = f })
-	Ui.tween(f, { Position = UDim2.new(1, -40, 1, -206) }, Ui.pop)
+	local f = new("Frame", { Size = UDim2.fromOffset(860, 130), Position = UDim2.new(1, 60, 1, -230), AnchorPoint = Vector2.new(1, 1), Parent = gui })
+	Ui.label(m.from, 21, { FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.new(1, 0, 0, 30), Parent = f })
+	Ui.label(string.upper(m.name), 66, { FontFace = Ui.title, Edge = true, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 80), Snug = true, Parent = f })
+	Ui.lanes(f, { Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.new(0.4, 0, 0, 110) })
+	Ui.tween(f, { Position = UDim2.new(1, -40, 1, -230) }, Ui.pop)
 	Audio.play("whoosh", 0.8, 0.5)
-	task.delay(4, function()
-		local fade = TweenInfo.new(0.6)
-		for _, l in { a, b } do
-			Ui.tween(l, { TextTransparency = 1, TextStrokeTransparency = 1 }, fade)
-		end
-		task.wait(0.7)
-		f:Destroy()
-	end)
+	task.delay(4, Ui.vanish, f, 0.6)
 end
 
 local order: any
 local orderAt = 0
 local function objective(text: string, i: number, n: number)
 	order.Text = text
-	order.TextTransparency, order.TextStrokeTransparency = 0, 0.25
+	order.TextTransparency, order.Edge.Transparency = 0, 0
 	orderAt = os.clock()
 	Audio.play("ping", 0.8, 1)
 	local s = order:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = order })
@@ -181,12 +177,20 @@ local grey = Instance.new("ColorCorrectionEffect")
 grey.Name = "MissionGrey"
 grey.Enabled = false
 
-local function band(title: string, color: Color3, h: number)
-	local f = new("Frame", { BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.28, Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromScale(0, 0.42), AnchorPoint = Vector2.new(0, 0.5), ClipsDescendants = true, Parent = gui })
-	local l = Ui.label(title, 86, mid({ FontFace = Ui.head, TextColor3 = color, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 96), Parent = f }))
-	local s = new("UIScale", { Scale = 1.5, Parent = l })
+local function band(title: string, color: Color3, h: number, icon: string?)
+	local f = new("Frame", { BackgroundColor3 = rgb(8, 9, 20), BackgroundTransparency = 0.16, Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromScale(0, 0.42), AnchorPoint = Vector2.new(0, 0.5), ClipsDescendants = true, Parent = gui })
+	Ui.light(f, color, { Size = UDim2.new(0.9, 0, 0, 420), Position = UDim2.new(0.5, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5), ImageTransparency = 0.45 })
+	local rays = icon and new("ImageLabel", { Name = "Rays", Image = Art.rays, ImageColor3 = color, ImageTransparency = 0.6, Size = UDim2.fromOffset(700, 700), Position = UDim2.new(0.5, 0, 0, 60), AnchorPoint = Vector2.new(0.5, 0.5), Parent = f }) or nil
+	for _, y in { 0, 1 } do
+		new("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 4), Position = UDim2.fromScale(0, y), AnchorPoint = Vector2.new(0, y), ZIndex = 2, Parent = f })
+	end
+	local l = Ui.label(title, 70, mid({ FontFace = Ui.title, Edge = true, TextColor3 = color, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 84), ZIndex = 2, Parent = f }))
+	local s = new("UIScale", { Scale = 1.6, Parent = l })
 	Ui.tween(f, { Size = UDim2.new(1, 0, 0, h) }, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 	Ui.tween(s, { Scale = 1 }, Ui.pop)
+	if rays then
+		Ui.tween(rays, { Rotation = 160 }, TweenInfo.new(8, Enum.EasingStyle.Linear))
+	end
 	return f
 end
 local function shut(f)
@@ -200,11 +204,18 @@ local function passed(d)
 	local m = Story[d.id]
 	hush()
 	Missions.pick = nil
-	local f = band("MISSION PASSED", GOLD, 236)
+	local f = band("MISSION PASSED", GOLD, 256, "Mastery")
 	Audio.play("win", 1.1)
-	Ui.label(string.upper(m.name), 26, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 30), Parent = f }))
-	Ui.label(Story.medals[d.medal] .. "   " .. Util.lap(d.time) .. (d.medal > 1 and "   (gold: " .. Util.lap(m.gold) .. ")" or ""), 24, mid({ FontFace = Ui.head, TextColor3 = medalColor[d.medal], Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 30), Parent = f }))
-	Ui.label("+" .. Util.short(d.pay) .. (d.last and "   and " .. Story.paint .. " paint for every car" or ""), 30, mid({ FontFace = Ui.head, TextColor3 = C.good, Position = UDim2.fromOffset(0, 176), Size = UDim2.new(1, 0, 0, 38), Parent = f }))
+	local medal = ({ "Gold", "Silver", "Bronze" })[d.medal]
+	Ui.label(string.upper(m.name), 23, mid({ FontFace = Ui.head, Edge = true, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 30), ZIndex = 2, Parent = f }))
+	local row = new("Frame", { Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 58), ZIndex = 2, Parent = f }, { Ui.list(12, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+	local pic = Ui.icon(medal, 58, { LayoutOrder = 1, Parent = row })
+	local k = new("UIScale", { Scale = 0, Parent = pic })
+	task.delay(0.35, function()
+		Ui.tween(k, { Scale = 1 }, Ui.pop)
+	end)
+	Ui.label(Story.medals[d.medal] .. "  " .. Util.lap(d.time) .. (d.medal > 1 and "   (gold: " .. Util.lap(m.gold) .. ")" or ""), 21, { FontFace = Ui.head, Edge = true, TextColor3 = medalColor[d.medal], Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = row })
+	Ui.label("+" .. Util.short(d.pay) .. (d.last and "   and " .. Story.paint .. " paint for every car" or ""), 30, mid({ FontFace = Ui.title, Edge = true, TextColor3 = rgb(96, 232, 136), Position = UDim2.fromOffset(0, 198), Size = UDim2.new(1, 0, 0, 42), ZIndex = 2, Parent = f }))
 	task.wait(5.2)
 	shut(f)
 	mark()
@@ -220,7 +231,7 @@ function Missions.call(m)
 	if me:GetAttribute("Mission") or State.team() ~= "Street" then
 		return
 	end
-	Phone.message(utf8.char(0x1F4F1), m.from, m.hook, function()
+	Phone.message("Phone", m.from, m.hook, function()
 		State.set("waypoint", m.pos)
 	end)
 end
@@ -253,13 +264,13 @@ local function failed(d)
 	local f = band("MISSION FAILED", C.red, 224)
 	asking = f
 	Audio.play("warn", 1, 0.7)
-	Ui.label(d.why, 25, mid({ FontFace = Ui.bodyBold, Position = UDim2.fromOffset(0, 102), Size = UDim2.new(1, 0, 0, 32), Parent = f }))
+	Ui.label(d.why, 23, mid({ FontFace = Ui.bodyBold, Edge = true, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 32), ZIndex = 2, Parent = f }))
 	local pad = UserInputService.GamepadEnabled and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local key = Ui.isTouch() and "" or pad and "  (A)" or "  (ENTER)"
-	Ui.button("RETRY" .. key, { Size = UDim2.fromOffset(250, 56), Position = UDim2.new(0.5, -132, 0, 150), AnchorPoint = Vector2.new(0.5, 0), TextSize = 26, Parent = f }, function()
+	Ui.button("RETRY" .. key, { Size = UDim2.fromOffset(250, 56), Position = UDim2.new(0.5, -132, 0, 150), AnchorPoint = Vector2.new(0.5, 0), TextSize = 22, ZIndex = 2, Parent = f }, function()
 		answer(true)
 	end)
-	Ui.button("GIVE UP", { Size = UDim2.fromOffset(200, 56), Position = UDim2.new(0.5, 118, 0, 150), AnchorPoint = Vector2.new(0.5, 0), TextSize = 22, Color = C.soft, TextColor3 = C.text, Parent = f }, function()
+	Ui.button("GIVE UP", { Size = UDim2.fromOffset(200, 56), Position = UDim2.new(0.5, 118, 0, 150), AnchorPoint = Vector2.new(0.5, 0), TextSize = 19, Color = C.soft, ZIndex = 2, Parent = f }, function()
 		answer(false)
 	end)
 end
@@ -280,7 +291,7 @@ local function bombStep()
 	bomb.time.Text = string.format("%.1f", left)
 	bomb.time.TextColor3 = hot and C.red or C.text
 	bomb.note.Text = hot and "FASTER!" or "STAY ABOVE " .. (bomb.mph or 55) .. " MPH"
-	bomb.note.TextColor3 = hot and C.red or GOLD
+	bomb.note.TextColor3 = hot and rgb(255, 120, 124) or GOLD
 	bomb.set(1 - low)
 	local gap = hot and 0.16 or math.clamp(left / 40, 0.3, 1)
 	if os.clock() - beepAt > gap then
@@ -294,21 +305,25 @@ end
 function Missions.start()
 	gui = Ui.screen("Missions", 9)
 	grey.Parent = Lighting
-	local f = new("Frame", { BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.3, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, Position = Ui.isTouch() and UDim2.fromScale(0.5, 0.63) or UDim2.new(0.5, 0, 1, -96), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = gui }, { Ui.corner(10), Ui.pad(20, 0) })
+	local touch = Ui.isTouch()
+	local f = new("Frame", { Name = "Talk", BackgroundColor3 = rgb(10, 11, 22), BackgroundTransparency = 0.14, Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X, Position = touch and UDim2.fromScale(0.5, 0.63) or UDim2.new(0.5, 0, 1, -104), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = gui }, { Ui.corner(16), Ui.stroke(GOLD, 2, 0.35), Ui.pad(22, 0) })
+	local tag = Ui.chip("", GOLD, { TextSize = 13, Position = UDim2.fromOffset(-6, -13), ZIndex = 2, Parent = f })
+	tag.TextColor3 = rgb(48, 30, 4)
+	tag.Edge:Destroy()
 	box = {
-		frame = f,
-		who = Ui.label("", 15, mid({ FontFace = Ui.head, TextColor3 = GOLD, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), Parent = f })),
-		text = Ui.label("", 21, mid({ FontFace = Ui.bodyBold, Position = UDim2.fromOffset(0, 24), Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, Parent = f })),
+		frame = f, who = tag, scale = new("UIScale", { Parent = f }),
+		text = Ui.label("", 20, mid({ FontFace = Ui.bodyBold, Position = UDim2.fromOffset(0, 1), Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X, Parent = f })),
 	}
-	order = Ui.label("", 30, mid({ FontFace = Ui.head, TextColor3 = GOLD, TextStrokeTransparency = 0.25, TextTransparency = 1, Size = UDim2.new(1, 0, 0, 40), Position = Ui.isTouch() and UDim2.fromScale(0.5, 0.5) or UDim2.new(0.5, 0, 1, -164), AnchorPoint = Vector2.new(0.5, 1), Parent = gui }))
-	order.TextStrokeTransparency = 1
-	local b = new("Frame", { BackgroundColor3 = C.ink, BackgroundTransparency = 0.15, Size = UDim2.fromOffset(300, 104), Position = UDim2.new(0.5, 0, 0, 58), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = gui }, { Ui.corner(14), Ui.stroke(C.red, 3) })
+	order = Ui.label("", 27, mid({ FontFace = Ui.title, Edge = true, TextColor3 = GOLD, TextTransparency = 1, Size = UDim2.new(1, 0, 0, 40), Position = touch and UDim2.fromScale(0.5, 0.5) or UDim2.new(0.5, 0, 1, -184), AnchorPoint = Vector2.new(0.5, 1), Parent = gui }))
+	order.Edge.Transparency = 1
+	local b = Ui.card(gui, { Size = UDim2.fromOffset(310, 112), Position = UDim2.new(0.5, 0, 0, 58), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Accent = C.red })
+	new("ImageLabel", { Image = Art.stripes, ImageColor3 = C.red, ImageTransparency = 0.88, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(44, 44), Size = UDim2.fromScale(1, 1), Parent = b }, { Ui.corner(14) })
 	bomb = {
 		frame = b,
-		time = Ui.label("", 50, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 52), Parent = b })),
-		note = Ui.label("", 18, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 22), Parent = b })),
+		time = Ui.label("", 46, mid({ FontFace = Ui.title, Edge = true, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 54), Parent = b })),
+		note = Ui.label("", 16, mid({ FontFace = Ui.head, Edge = true, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 22), Parent = b })),
 	}
-	local _, set = Ui.bar(b, { Size = UDim2.new(1, -32, 0, 10), Position = UDim2.fromOffset(16, 82) })
+	local _, set = Ui.bar(b, { Size = UDim2.new(1, -32, 0, 12), Position = UDim2.fromOffset(16, 86), Color = C.red })
 	bomb.set = set
 
 	Net.on("MissionStart", function(id)
@@ -365,7 +380,8 @@ function Missions.start()
 	RunService.Heartbeat:Connect(function()
 		bombStep()
 		if order.TextTransparency == 0 and os.clock() - orderAt > 5 then
-			Ui.tween(order, { TextTransparency = 1, TextStrokeTransparency = 1 }, TweenInfo.new(0.5))
+			Ui.tween(order, { TextTransparency = 1 }, TweenInfo.new(0.5))
+			Ui.tween(order.Edge, { Transparency = 1 }, TweenInfo.new(0.5))
 			orderAt = os.clock() + 1e6
 		end
 	end)

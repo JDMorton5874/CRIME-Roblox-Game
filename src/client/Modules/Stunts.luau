@@ -167,7 +167,7 @@ function Stunts.start()
 		a.CFrame = j.base * CFrame.new(0, Jumps.height + 15, -Jumps.length + 2)
 		a.Parent = workspace.Terrain
 		local g = Ui.new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(30, 8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-		labels[j.id] = Ui.label("", 20, { FontFace = Ui.head, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Parent = g })
+		labels[j.id] = Ui.label("", 20, { FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = g })
 	end
 	mark()
 	State.on("jumps", mark)
@@ -179,7 +179,7 @@ function Stunts.start()
 		if d.all then
 			table.insert(lines, "That was all of them! " .. Util.short(Jumps.allPay) .. " and " .. Jumps.allPaint .. " paint")
 		end
-		Hud.banner(string.upper(j.name), lines, d.first and C.sign or nil, d.first and "win" or "good")
+		Hud.banner(string.upper(j.name), lines, d.first and C.gold or C.blue, d.first and "win" or "good", "Star")
 		mark()
 	end)
 	RunService.Heartbeat:Connect(function()

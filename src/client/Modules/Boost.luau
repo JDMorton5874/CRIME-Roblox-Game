@@ -35,21 +35,21 @@ local function play(id: number, tier: number, carName: string)
 	Drive.frozen = true
 	local gui = Ui.screen("Clicker", 30)
 	local shade = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.55, Size = UDim2.fromScale(1, 1), Parent = gui })
-	local box = new("Frame", { BackgroundColor3 = rgb(40, 34, 62), Size = UDim2.fromOffset(520, 250), Position = UDim2.fromScale(0.5, 0.55), AnchorPoint = Vector2.new(0.5, 0.5), Parent = shade }, { Ui.corner(26), Ui.stroke(rgb(255, 92, 170), 5) })
+	local box = new("Frame", { BackgroundColor3 = rgb(255, 255, 255), Size = UDim2.fromOffset(540, 250), Position = UDim2.fromScale(0.5, 0.55), AnchorPoint = Vector2.new(0.5, 0.5), Parent = shade }, { Ui.corner(22), Ui.shade("window"), Ui.stroke(C.pink, 3), Ui.glow(C.pink, 34, 0.3) })
 	local scale = new("UIScale", { Scale = 0.4, Parent = box })
 	Ui.tween(scale, { Scale = 1 }, Ui.pop)
-	Ui.label("THE CLICKER", 28, { FontFace = Ui.head, TextColor3 = rgb(255, 150, 205), Position = UDim2.fromOffset(26, 14), Size = UDim2.fromOffset(260, 36), Parent = box })
-	Ui.label(carName, 18, { FontFace = Ui.bodyBold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -306, 0, 20), Size = UDim2.fromOffset(280, 26), Parent = box })
-	local track = new("Frame", { BackgroundColor3 = rgb(18, 16, 30), Size = UDim2.fromOffset(468, 62), Position = UDim2.fromOffset(26, 66), ClipsDescendants = true, Parent = box }, { Ui.corner(14) })
-	local zone = new("Frame", { BackgroundColor3 = rgb(90, 255, 190), Size = UDim2.fromScale(0.2, 1), AnchorPoint = Vector2.new(0.5, 0), Parent = track }, { Ui.corner(10) })
+	Ui.sign("THE CLICKER", { Color = C.pink, Icon = "Key", Height = 56, Position = UDim2.fromOffset(34, -26), ZIndex = 3, Parent = box })
+	Ui.label(carName, 17, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -306, 0, 20), Size = UDim2.fromOffset(280, 26), Parent = box })
+	local track = new("Frame", { BackgroundColor3 = rgb(10, 11, 20), Size = UDim2.fromOffset(488, 66), Position = UDim2.fromOffset(26, 64), ClipsDescendants = true, Parent = box }, { Ui.corner(16), Ui.stroke(C.line, 2, 0.4) })
+	local zone = new("Frame", { BackgroundColor3 = C.good, Size = UDim2.fromScale(0.2, 1), AnchorPoint = Vector2.new(0.5, 0), Parent = track }, { Ui.corner(12) })
 	local needle = new("Frame", { BackgroundColor3 = rgb(255, 255, 255), Size = UDim2.new(0, 8, 1, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = track }, { Ui.corner(4) })
 	local lamps = {}
 	for i = 1, 3 do
-		lamps[i] = new("Frame", { BackgroundColor3 = rgb(74, 66, 104), Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(26 + (i - 1) * 46, 146), Parent = box }, { Ui.corner(17) })
+		lamps[i] = Ui.icon("lock", 40, { ImageColor3 = C.soft, Position = UDim2.fromOffset(26 + (i - 1) * 46, 142), Parent = box })
 	end
-	local alarm = Ui.label("", 18, { FontFace = Ui.head, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -306, 0, 150), Size = UDim2.fromOffset(280, 26), Parent = box })
+	local alarm = Ui.label("", 16, { FontFace = Ui.head, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -306, 0, 150), Size = UDim2.fromOffset(280, 26), Parent = box })
 	local hint = Ui.isTouch() and "TAP WHEN THE LINE IS IN THE GREEN" or "SPACE OR CLICK WHEN THE LINE IS IN THE GREEN"
-	Ui.label(hint, 19, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 200), Size = UDim2.new(1, 0, 0, 30), Parent = box })
+	Ui.label(hint, 16, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(16, 200), Size = UDim2.new(1, -32, 0, 30), Snug = true, Parent = box })
 
 	local hits, misses, t = 0, 0, 0
 	local finished = false
@@ -75,7 +75,8 @@ local function play(id: number, tier: number, carName: string)
 		lastTap = os.clock()
 		if math.abs(x() - center) < width / 2 + 0.012 then
 			hits += 1
-			lamps[hits].BackgroundColor3 = rgb(90, 255, 190)
+			Ui.setIcon(lamps[hits], "check")
+			lamps[hits].ImageColor3 = C.good
 			Audio.play("ping", 1, 0.8 + hits * 0.22)
 			if hits >= 3 then
 				outcome = "win"
@@ -118,7 +119,7 @@ local function play(id: number, tier: number, carName: string)
 		c:Disconnect()
 	end
 	if outcome == "win" then
-		Ui.tween(box, { BackgroundColor3 = rgb(24, 92, 70) })
+		box.UIStroke.Color = C.good
 		Audio.play("win", 0.8, 1.3)
 	end
 	task.wait(outcome == "quit" and 0 or 0.3)
@@ -200,7 +201,8 @@ end
 
 local function countdown(at: number)
 	local gui = Ui.screen("Countdown", 25)
-	local l = Ui.label("", 150, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(500, 190), Parent = gui })
+	local l = Ui.label("", 150, { FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(500, 190), Parent = gui })
+	local pulse = new("UIScale", { Parent = l })
 	local last = -1
 	while true do
 		local left = at - workspace:GetServerTimeNow()
@@ -212,6 +214,8 @@ local function countdown(at: number)
 			last = n
 			l.Text = tostring(n)
 			l.TextColor3 = n == 3 and C.red or n == 2 and C.amber or rgb(255, 240, 120)
+			pulse.Scale = 1.7
+			Ui.tween(pulse, { Scale = 1 }, Ui.pop)
 			Audio.play("ping", 1, 0.7)
 		end
 		task.wait()
@@ -219,6 +223,8 @@ local function countdown(at: number)
 	Drive.frozen = false
 	l.Text = "GO!"
 	l.TextColor3 = C.good
+	pulse.Scale = 1.9
+	Ui.tween(pulse, { Scale = 1.1 }, Ui.pop)
 	Audio.play("ping", 1.2, 1.4)
 	task.wait(0.8)
 	gui:Destroy()
@@ -266,7 +272,7 @@ local function raceStarts()
 		prompt.Parent = p
 		p.Parent = holder
 		local g = new("BillboardGui", { Adornee = p, Size = UDim2.fromScale(26, 7), StudsOffsetWorldSpace = V3(0, 15, 0), MaxDistance = 420, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-		Ui.label(string.upper(r.name) .. "\nTIME TRIAL", 20, { FontFace = Ui.head, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.amber, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), Parent = g })
+		Ui.label(string.upper(r.name) .. "\nTIME TRIAL", 20, { FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.amber, Size = UDim2.fromScale(1, 1), Parent = g })
 		prompt.Triggered:Connect(function()
 			Boost.race(r)
 		end)
@@ -284,7 +290,7 @@ local function raceStarts()
 		State.fire("race")
 		local lines = { "Time " .. Util.lap(d.time) .. (d.record and "  New record!" or "") }
 		table.insert(lines, d.medal and Races.medals[d.medal][1] .. " medal  " .. Util.short(d.pay) or "Bronze needs " .. Util.lap(Races.time(race, 3, Cars.get(State.driving and State.driving:GetAttribute("CarId") or "Regent").class)))
-		Hud.banner(string.upper(race.name), lines, d.medal and C.sign or rgb(70, 76, 90), d.medal and "win" or "good")
+		Hud.banner(string.upper(race.name), lines, d.medal and C.gold or C.blue, d.medal and "win" or "good", d.medal and ({ "Gold", "Silver", "Bronze" })[d.medal] or "Race")
 	end)
 	Net.on("RaceOver", function(text)
 		Gps.race = nil

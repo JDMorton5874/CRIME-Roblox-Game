@@ -21,7 +21,7 @@ local V3 = Vector3.new
 local me = Players.LocalPlayer
 local Belt = {}
 
-local SLOT, GAP = 66, 7
+local SLOT, GAP = 68, 9
 local row: Frame
 local slots: { [string]: any } = {} -- by gear id
 local shown: { string } = {} -- ids in the order on screen
@@ -96,25 +96,27 @@ end
 
 local function slot(id: string): any
 	local info = Gear.list[id]
-	local b = new("TextButton", { Name = id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.ink, BackgroundTransparency = 0.18, Size = UDim2.fromOffset(SLOT, SLOT), Parent = row }, { Ui.corner(13) })
-	local ring = Ui.stroke(rgb(255, 255, 255), 1.5, 0.75)
+	local b = new("TextButton", { Name = id, Text = "", AutoButtonColor = false, BackgroundColor3 = rgb(255, 255, 255), Size = UDim2.fromOffset(SLOT, SLOT), Parent = row }, { Ui.corner(16), Ui.shade() })
+	local ring = Ui.stroke(C.line, 2, 0.35)
 	ring.Parent = b
+	local glow = Ui.glow(C.amber, 16, 1)
+	glow.Parent = b
 	picture(id, b)
-	local key = Ui.label("", 13, { Name = "Key", FontFace = Ui.head, TextColor3 = C.dim, Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(18, 16), ZIndex = 3, Parent = b })
-	local text = Ui.label("", 13, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -19), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = b })
+	local key = Ui.label("", 12, { Name = "Key", FontFace = Ui.head, TextColor3 = C.dim, Edge = true, Position = UDim2.fromOffset(7, 3), Size = UDim2.fromOffset(18, 16), ZIndex = 3, Parent = b })
+	local text = Ui.label("", 13, { FontFace = Ui.head, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -20), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = b })
 	-- fills up while something gets ready again
-	local wait = new("Frame", { BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 2, Parent = b }, { Ui.corner(13) })
+	local wait = new("Frame", { BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 2, Parent = b }, { Ui.corner(16) })
 	b.Activated:Connect(function()
 		Belt.toggle(id)
 	end)
-	local name = Ui.label(info.name, 14, { FontFace = Ui.bodyBold, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5, Position = UDim2.new(0.5, -80, 0, -22), Size = UDim2.fromOffset(160, 18), Visible = false, Parent = b })
+	local name = Ui.label(info.name, 14, { FontFace = Ui.head, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0.5, -80, 0, -22), Size = UDim2.fromOffset(160, 18), Visible = false, Parent = b })
 	b.MouseEnter:Connect(function()
 		name.Visible = true
 	end)
 	b.MouseLeave:Connect(function()
 		name.Visible = slots[id] ~= nil and slots[id].held == true
 	end)
-	return { button = b, ring = ring, key = key, text = text, wait = wait, name = name, held = false }
+	return { button = b, ring = ring, glow = glow, key = key, text = text, wait = wait, name = name, held = false }
 end
 
 local function redraw()
@@ -150,9 +152,12 @@ local function update()
 			local held = tool.Parent == me.Character
 			if held ~= s.held then
 				s.held = held
-				s.ring.Color = held and C.amber or rgb(255, 255, 255)
-				s.ring.Thickness = held and 3 or 1.5
-				s.ring.Transparency = held and 0 or 0.75
+				s.ring.Color = held and C.amber or C.line
+				s.ring.Thickness = held and 3 or 2
+				s.ring.Transparency = held and 0 or 0.35
+				if s.glow:IsA("UIBase") then
+					s.glow.Transparency = held and 0.35 or 1
+				end
 				s.name.Visible = held
 			end
 			local text, color, wait = "", C.text, 0
@@ -180,7 +185,8 @@ local function place()
 		row.AnchorPoint, row.Position = Vector2.new(1, 0), UDim2.new(1, -88, 0, 58)
 		row.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	else
-		row.AnchorPoint, row.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -18)
+		-- the phone stands next to the dashboard while driving, so the belt goes to the middle of what is left
+		row.AnchorPoint, row.Position = Vector2.new(0.5, 1), UDim2.new(0.5, State.driving and -170 or 0, 1, -18)
 		row.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	end
 	redraw()
@@ -200,7 +206,7 @@ function Belt.start()
 	row = new("Frame", { Name = "Belt", Size = UDim2.fromOffset(10 * (SLOT + GAP), SLOT), Parent = gui }, { Ui.list(GAP, true) })
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
-	State.on("driving", redraw)
+	State.on("driving", place)
 
 	local soon = false
 	local function later()

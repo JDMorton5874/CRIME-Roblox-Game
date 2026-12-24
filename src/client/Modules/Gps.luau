@@ -50,17 +50,14 @@ function Gps.paint(parent: GuiObject)
 	end
 end
 
-local kindIcon = { runner = 0x1F694, fire = 0x1F525, medical = 0x1FA79, tow = 0x1F69B, repair = 0x1F6A6, supply = 0x1F4E6, alarm = 0x1F6A8, backup = 0x1F198 }
-local function emoji(code: number): string
-	return utf8.char(code)
-end
-Gps.emoji = emoji
+local kindIcon = { runner = "Cuffs", fire = "Hot", medical = "Medic", tow = "Truck", repair = "Signal", supply = "Parcel", alarm = "Atm", backup = "Backup", lost = "Kit" }
 function Gps.icon(kind: string): string
-	return emoji(kindIcon[kind] or 0x2757)
+	return kindIcon[kind] or "Alert"
 end
 
 -- ------------------------------------------------------------- goals
 
+local jobIcon = { mission = "Missions", hot = "Hot", courier = "Parcel", supply = "Parcel", tow = "Truck", medic = "Medic" }
 local function firstCar()
 	for _, e in State.hot do
 		if e.only == me.UserId and e.state == "listed" then
@@ -77,16 +74,16 @@ function Gps.goal(): any
 	end
 	if Gps.race then
 		local r = Gps.race
-		return { title = r.race.name, detail = "Checkpoint " .. r.i .. " of " .. #r.race.points, pos = r.race.points[r.i], color = C.amber, race = true }
+		return { title = r.race.name, detail = "Checkpoint " .. r.i .. " of " .. #r.race.points, pos = r.race.points[r.i], color = C.amber, race = true, icon = "Race" }
 	end
 	local job = State.job
 	if job and (job.x or not State.waypoint) then -- a job without a place leaves room for your own marker
-		return { title = job.title, detail = job.place, pos = job.x and V3(job.x, job.y or 0, job.z) or nil, color = C.good, ends = job.ends, pay = job.pay }
+		return { title = job.title, detail = job.place, pos = job.x and V3(job.x, job.y or 0, job.z) or nil, color = C.good, ends = job.ends, pay = job.pay, icon = jobIcon[job.kind] or "Jobs" }
 	end
 	local team = State.team()
 	local pos = State.position()
 	if State.waypoint then
-		return { title = "Your marker", detail = Roads.area(State.waypoint), pos = State.waypoint, color = C.blue }
+		return { title = "Your marker", detail = Roads.area(State.waypoint), pos = State.waypoint, color = C.blue, icon = "Map" }
 	end
 	if team ~= "Street" then
 		local best, bd = nil, math.huge
@@ -102,27 +99,27 @@ function Gps.goal(): any
 			end
 		end
 		if best then
-			return { title = best.title, detail = best.detail, pos = V3(best.x, best.y or 0, best.z), color = C.amber, pay = best.pay, call = best, radius = best.radius }
+			return { title = best.title, detail = best.detail, pos = V3(best.x, best.y or 0, best.z), color = C.amber, pay = best.pay, call = best, radius = best.radius, icon = Gps.icon(best.kind) }
 		end
-		return { title = "On duty", detail = "Waiting for the next call" }
+		return { title = "On duty", detail = "Waiting for the next call", icon = "Dispatch" }
 	end
 	local d = State.data
 	if d.tut == 1 then
 		local e = firstCar()
 		if e then
-			return { title = "Boost the " .. Cars.get(e.car).name, detail = "It's parked in Old Town. Pull up next to it.", pos = V3(e.x, e.y, e.z), color = C.amber, pay = e.pay }
+			return { title = "Boost the " .. Cars.get(e.car).name, detail = "It's parked in Old Town. Pull up next to it.", pos = V3(e.x, e.y, e.z), color = C.orange, pay = e.pay, icon = "Hot" }
 		end
 	elseif d.tut == 3 then
 		local n = me:GetAttribute("Garage")
 		if n then
-			return { title = "Check out your garage", detail = "Garage Row, number " .. n .. ". Cars on show earn rent.", pos = (Map.garage(n) * CFrame.new(0, 0, -14)).Position, color = C.amber }
+			return { title = "Check out your garage", detail = "Garage Row, number " .. n .. ". Cars on show earn rent.", pos = (Map.garage(n) * CFrame.new(0, 0, -14)).Position, color = C.amber, icon = "Home" }
 		end
 	elseif d.tut == 4 then
 		local cost = Cars.get("Kitsune").price
 		if (d.cash or 0) >= cost then
-			return { title = "Buy your second car", detail = "The Kitsune is waiting at County Auto Mall.", pos = V3(-157, 0, 350), color = C.amber }
+			return { title = "Buy your second car", detail = "The Kitsune is waiting at County Auto Mall.", pos = V3(-157, 0, 350), color = C.cyan, icon = "Key" }
 		end
-		return { title = "Earn " .. Util.short(cost - (d.cash or 0)) .. " more", detail = "Boost anything on the Hot List for the Kitsune." }
+		return { title = "Earn " .. Util.short(cost - (d.cash or 0)) .. " more", detail = "Boost anything on the Hot List for the Kitsune.", icon = "Hot" }
 	end
 	-- nothing else to do: the next ring of the event
 	local e = Gps.event
@@ -135,7 +132,7 @@ function Gps.goal(): any
 			end
 		end
 		if best then
-			return { title = e.name, detail = e.text, pos = best, color = rgb(255, 92, 150) }
+			return { title = e.name, detail = e.text, pos = best, color = C.pink, icon = "Star" }
 		end
 	end
 	return nil
@@ -157,13 +154,13 @@ function Gps.blips(): { any }
 				add(V3(e.x, e.y, e.z), tostring(e.tier), Config.Classes[Cars.get(e.car).class].color, "Tier " .. e.tier .. ": " .. Cars.get(e.car).full .. ", " .. Util.short(e.pay), false, 22)
 			end
 		end
-		add(V3(14, 0, -40), emoji(0x1F52B), rgb(70, 72, 80), "The Loadout")
+		add(V3(14, 0, -40), "Target", rgb(92, 40, 52), "The Loadout")
 		for _, s in Spots.atm do
-			add(V3(s[1], s[2], s[3]), emoji(0x1F3E7), rgb(36, 84, 60), s[6], false, 16)
+			add(V3(s[1], s[2], s[3]), "Atm", rgb(24, 70, 92), s[6], false, 17)
 		end
 		if heat > 0 then
 			for _, r in Map.Resprays do
-				add(V3(r.x, r.y, r.z), emoji(0x1F3A8), rgb(255, 72, 120), r.name, true)
+				add(V3(r.x, r.y, r.z), "LayLow", rgb(120, 30, 92), r.name, true)
 			end
 		end
 	else
@@ -175,33 +172,33 @@ function Gps.blips(): { any }
 	end
 	local n = me:GetAttribute("Garage")
 	if n then
-		add(Map.garage(n).Position, emoji(0x1F3E0), C.sign, "Your garage", true)
+		add(Map.garage(n).Position, "Home", C.sign, "Your garage", true)
 	end
-	for _, q in { { "AutoMall", 0x1F697 }, { "Gallery", 0x1F697 }, { "Atelier", 0x1F697 }, { "Tuner", 0x1F527 }, { "PoliceHQ", 0x1F46E }, { "Hospital", 0x1F3E5 }, { "Clinic", 0x1F3E5 } } do
+	for _, q in { { "AutoMall", "Key" }, { "Gallery", "Key" }, { "Atelier", "Key" }, { "Tuner", "Mechanic" }, { "PoliceHQ", "Teams" }, { "Hospital", "Medic" }, { "Clinic", "Medic" } } do
 		local p = Map.Places[q[1]]
-		add(V3(p.x, 0, p.z), emoji(q[2]), rgb(60, 68, 80), p.name)
+		add(V3(p.x, 0, p.z), q[2], rgb(54, 62, 92), p.name)
 	end
-	add(V3(-880, 0, 120), emoji(0x1F692), rgb(60, 68, 80), "Rescue 18")
-	add(V3(-400, 0, 920), emoji(0x1F69B), rgb(60, 68, 80), "County Works yard")
+	add(V3(-880, 0, 120), "Engine", rgb(54, 62, 92), "Rescue 18")
+	add(V3(-400, 0, 920), "Truck", rgb(54, 62, 92), "County Works yard")
 	for _, r in Races.list do
-		add(V3(r.x, r.y, r.z), emoji(0x1F3C1), rgb(60, 68, 80), r.name)
+		add(V3(r.x, r.y, r.z), "Race", rgb(54, 62, 92), r.name)
 	end
 	for _, j in Jumps.list do
 		if not (State.data.jumps and State.data.jumps[j.id]) then
-			add(V3(j.x, j.y, j.z), emoji(0x2B50), rgb(150, 78, 20), "Stunt jump", false, 16)
+			add(V3(j.x, j.y, j.z), "Star", rgb(110, 62, 16), "Stunt jump", false, 16)
 		end
 	end
 	local next_ = team == "Street" and not me:GetAttribute("Mission") and (State.data.tut or 0) >= 5 and Story.next(State.data.story)
 	if next_ then
-		add(next_.pos, "M", rgb(196, 140, 20), "Mission: " .. next_.name, true, 24)
+		add(next_.pos, "Missions", rgb(140, 96, 12), "Mission: " .. next_.name, true, 24)
 	end
 	if Gps.event then
 		for _, q in Gps.event.points do
-			add(q, "", rgb(255, 92, 150), Gps.event.name, true, 18, Gps.event.radius)
+			add(q, "", C.pink, Gps.event.name, true, 18, Gps.event.radius)
 		end
 	end
 	if Gps.crate then
-		add(Gps.crate.pos, emoji(0x1F4E6), rgb(150, 96, 40), "Crate drop", true, 24)
+		add(Gps.crate.pos, "Parcel", rgb(150, 96, 40), "Crate drop", true, 24)
 	end
 	for _, p in Players:GetPlayers() do
 		if p ~= me then
@@ -210,7 +207,7 @@ function Gps.blips(): { any }
 				local h = p:GetAttribute("Heat") or 0
 				local pt = p:GetAttribute("Team")
 				if team == "Police" and h > 0 then
-					add(root.Position, "!", C.red, p.DisplayName .. ", " .. h .. " stars", true, 22)
+					add(root.Position, "Cuffs", C.red, p.DisplayName .. ", " .. h .. " stars", true, 22)
 				elseif pt == "Police" and heat > 0 then
 					add(root.Position, "", C.blue, p.DisplayName, true, 14)
 				else
@@ -520,8 +517,8 @@ function Gps.start()
 	local at = Instance.new("Attachment")
 	at.Position = V3(-232, 0, 0)
 	at.Parent = beacon
-	tag = Ui.new("BillboardGui", { Name = "GoalTag", Adornee = at, Size = UDim2.fromOffset(120, 34), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false, Parent = me.PlayerGui })
-	Ui.label("", 22, { Name = "Text", FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), TextStrokeTransparency = 0.4, Parent = tag })
+	tag = Ui.new("BillboardGui", { Name = "GoalTag", Adornee = at, Size = UDim2.fromOffset(140, 36), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false, Parent = me.PlayerGui })
+	Ui.label("", 20, { Name = "Text", FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = tag })
 
 	local function soon()
 		routeAt = 0

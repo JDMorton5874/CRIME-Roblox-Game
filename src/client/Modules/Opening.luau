@@ -99,7 +99,7 @@ local function run(ramp: string)
 	local j = Jumps[ramp]
 	local foot = (j.base * CFrame.new(0, 0, 20)).Position
 	local wood = build(j)
-	State.set("opening", { title = "Outrun the cops", detail = "Full gas, over the ramp!", pos = foot, color = C.amber })
+	State.set("opening", { title = "Outrun the cops", detail = "Full gas, over the ramp!", pos = foot, color = C.orange, icon = "Backup" })
 	local gui = Ui.screen("Opening", 30)
 	local top, bottom = bars(gui)
 	local t0 = os.clock()
@@ -193,13 +193,13 @@ local function run(ramp: string)
 				Ui.tween(top, { Position = UDim2.new(-0.2, 0, 0, -80) })
 				Ui.tween(bottom, { Position = UDim2.new(-0.2, 0, 1, 80) })
 				if not Ui.isTouch() then
-					hint = Ui.label("YOU DRIVE.   W A S D", 34, { FontFace = Ui.head, TextColor3 = C.amber, TextStrokeTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0.5, 0, 0.26, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
+					hint = Ui.label("YOU DRIVE.   W A S D", 32, { FontFace = Ui.title, TextColor3 = C.amber, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0.5, 0, 0.26, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
 				else
-					hint = Ui.label("YOU DRIVE", 34, { FontFace = Ui.head, TextColor3 = C.amber, TextStrokeTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0.5, 0, 0.26, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
+					hint = Ui.label("YOU DRIVE", 32, { FontFace = Ui.title, TextColor3 = C.amber, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.new(0.5, 0, 0.26, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
 				end
 				task.delay(3, function()
 					if hint then
-						Ui.tween(hint, { TextTransparency = 1, TextStrokeTransparency = 1 })
+						Ui.vanish(hint)
 					end
 				end)
 			end
@@ -219,7 +219,7 @@ local function run(ramp: string)
 			wood:Destroy()
 		end)
 		running, Opening.on = false, false
-		Hud.banner(landed and "CLEAN GETAWAY" or "YOU LOST THEM", { landed and "Welcome to Crime County, driver." or "Not pretty, but it counts." }, C.sign, "win")
+		Hud.banner(landed and "CLEAN GETAWAY" or "YOU LOST THEM", { landed and "Welcome to Crime County, driver." or "Not pretty, but it counts." }, C.orange, "win", "Garage")
 		Missions.say({
 			{ "MARLOW", landed and "HA! Did you see their faces? You're hired." or "Well. You're not in a cell. You're hired." },
 			{ "MARLOW", "There's a Kitsune in Old Town with nobody watching it. Go get it." },

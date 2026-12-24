@@ -20,7 +20,7 @@ local rgb = Color3.fromRGB
 local me = Players.LocalPlayer
 local Events = {}
 
-local PINK = rgb(255, 92, 150)
+local PINK = C.pink
 local medalName = { "GOLD", "SILVER", "BRONZE" }
 local medalColor = { rgb(255, 205, 92), rgb(206, 214, 224), rgb(214, 142, 84) }
 local board: any
@@ -68,28 +68,28 @@ end
 local function build()
 	local touch = Ui.isTouch()
 	local gui = Ui.screen("Events", 6)
-	local f = new("Frame", { BackgroundColor3 = C.ink, BackgroundTransparency = 0.18, Size = UDim2.fromOffset(250, 178), Position = UDim2.new(1, 280, 0, 62), AnchorPoint = Vector2.new(1, 0), Parent = gui }, { Ui.corner(14), Ui.stroke(PINK, 2) })
+	local f = new("Frame", { Name = "Board", BackgroundColor3 = rgb(255, 255, 255), Size = UDim2.fromOffset(270, 178), Position = UDim2.new(1, 300, 0, 74), AnchorPoint = Vector2.new(1, 0), Parent = gui }, { Ui.corner(16), Ui.shade("window"), Ui.stroke(PINK, 2.5), Ui.glow(PINK, 20, 0.5) })
 	board = {
 		frame = f, touch = touch,
-		name = Ui.label("", 24, { FontFace = Ui.head, TextColor3 = PINK, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -90, 0, 28), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f }),
-		time = Ui.label("", 24, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -84, 0, 8), Size = UDim2.fromOffset(70, 28), Parent = f }),
+		name = Ui.label("", 18, { FontFace = Ui.title, TextColor3 = rgb(255, 150, 196), Edge = true, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -104, 0, 28), Snug = true, Parent = f }),
+		time = Ui.label("", 20, { FontFace = Ui.head, Edge = true, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -88, 0, 8), Size = UDim2.fromOffset(74, 28), Parent = f }),
 		text = Ui.label("", 14, { TextColor3 = C.dim, Position = UDim2.fromOffset(14, 35), Size = UDim2.new(1, -28, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f }),
-		mine = Ui.label("", 30, { FontFace = Ui.head, Position = UDim2.fromOffset(14, 54), Size = UDim2.new(0.5, 0, 0, 34), Parent = f }),
-		next = Ui.label("", 15, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, 62), Size = UDim2.new(0.6, -14, 0, 20), Parent = f }),
+		mine = Ui.label("", 26, { FontFace = Ui.title, Edge = true, Snug = true, Position = UDim2.fromOffset(14, 54), Size = UDim2.new(0.5, 0, 0, 34), Parent = f }),
+		next = Ui.label("", 13, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.new(0.5, -14, 0, 20), Snug = true, Parent = f }),
 		top = {},
 	}
-	local _, set = Ui.bar(f, { Size = UDim2.new(1, -28, 0, 8), Position = UDim2.fromOffset(14, 92), Color = PINK })
+	local _, set = Ui.bar(f, { Size = UDim2.new(1, -28, 0, 10), Position = UDim2.fromOffset(14, 91), Color = PINK })
 	board.set = set
 	for i = 1, 3 do
 		board.top[i] = {
 			Ui.label("", 16, { FontFace = Ui.bodyBold, Position = UDim2.fromOffset(14, 86 + i * 22), Size = UDim2.new(1, -90, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f }),
-			Ui.label("", 16, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -84, 0, 86 + i * 22), Size = UDim2.fromOffset(70, 20), Parent = f }),
+			Ui.label("", 14, { FontFace = Ui.head, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -84, 0, 86 + i * 22), Size = UDim2.fromOffset(70, 20), Parent = f }),
 		}
 	end
 end
 
 local function slide(on: boolean)
-	Ui.tween(board.frame, { Position = UDim2.new(1, on and -18 or 280, 0, Ui.isTouch() and 138 or 62) }, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+	Ui.tween(board.frame, { Position = UDim2.new(1, on and -22 or 300, 0, Ui.isTouch() and 146 or 74) }, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
 end
 
 local function showScore(top: { any }, mine: number, fight: boolean?)
@@ -116,7 +116,7 @@ local function showScore(top: { any }, mine: number, fight: boolean?)
 	end
 	board.had = nextOne or 0
 	local rows = math.min(#top, 3)
-	board.frame.Size = UDim2.fromOffset(250, rows > 0 and 112 + rows * 22 or 112)
+	board.frame.Size = UDim2.fromOffset(270, rows > 0 and 116 + rows * 22 or 114)
 	for i = 1, 3 do
 		local q = top[i]
 		board.top[i][1].Text = q and i .. "  " .. q[1] or ""
@@ -155,7 +155,7 @@ local function over(r)
 		if r.pay > 0 then
 			table.insert(lines, "+" .. Util.short(r.pay))
 		end
-		Hud.banner(r.medal and string.upper(r.name) or "GOOD TRY", lines, r.medal and rgb(150, 30, 84) or C.slate, r.medal and "win" or nil)
+		Hud.banner(r.medal and string.upper(r.name) or "GOOD TRY", lines, r.medal and PINK or C.blue, r.medal and "win" or nil, r.medal and ({ "Gold", "Silver", "Bronze" })[r.medal] or "Race")
 	end
 end
 

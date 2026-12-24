@@ -66,8 +66,7 @@ local function hold(char: Model, to: BasePart?)
 	end
 end
 
--- why: the line under the big word. vel: how fast they fly out of the car, or fall over on foot. Without it somebody in
--- a car stays in their seat
+-- why: the line under the big word. vel: how fast somebody on foot falls over. Whoever sits in a car stays in their seat
 function Oof.down(player: Player, why: string, vel: Vector3?)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -78,14 +77,23 @@ function Oof.down(player: Player, why: string, vel: Vector3?)
 	local car = seat and seat:FindFirstAncestorOfClass("Model")
 	if car and car.PrimaryPart then
 		hold(char, car.PrimaryPart)
-		if vel then
-			show(char, vel, car)
-		end
 	else
 		pushed[char] = vel or V3(0, 4, 0)
 	end
 	Net.send(player, "Oof", why)
 	hum.Health = 0
+end
+
+-- Out through the windshield. Everybody close by sees the flight at once. The seat is only given up when the car has come
+-- to rest here as well: what the driver's device says about it is always a moment old
+local function out(player: Player, car: Model, why: string, vel: Vector3)
+	local char = player.Character
+	if not char or char:GetAttribute("Out") then
+		return
+	end
+	char:SetAttribute("Out", true)
+	show(char, vel, car)
+	task.delay(0.4, Oof.down, player, why)
 end
 
 local function onCharacter(char: Model)
@@ -132,7 +140,7 @@ function Oof.start()
 		local list = lines[kind]
 		for _, p in Players:GetPlayers() do
 			if Vehicles.of(p) == model then
-				Oof.down(p, list[math.random(#list)], vel)
+				out(p, model, list[math.random(#list)], vel)
 			end
 		end
 	end

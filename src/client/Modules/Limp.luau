@@ -323,7 +323,7 @@ function Limp.start()
 		if Impact.flies(i.hard, i.kind, -d.Z) then
 			Limp.out(char, i.model, i.before)
 			-- if the server saw it differently everything goes on as if nothing had been
-			task.delay(1.2, function()
+			task.delay(1.6, function()
 				local hum = char:FindFirstChildOfClass("Humanoid")
 				if hum and hum.Health > 0 then
 					drop(char)

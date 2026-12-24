@@ -497,7 +497,13 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	local npc = workspace:FindFirstChild("Npc")
 	local other: any
 	local nearest = halfL * 2 + 9
-	for _, m in npc and npc:GetChildren() or {} do
+	local around = npc and npc:GetChildren() or {}
+	for _, m in workspace.Vehicles:GetChildren() do
+		if m ~= model and m:GetAttribute("Driver") then -- somebody else's car. A parked one stands like a wall
+			table.insert(around, m)
+		end
+	end
+	for _, m in around do
 		local r = m:IsA("Model") and m.PrimaryPart
 		if r then
 			local to = r.Position - root.Position
@@ -542,7 +548,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	local closing = other and math.max((c.lastVel - other.PrimaryPart.AssemblyLinearVelocity):Dot(into), 0) or 0
 	if other and closing > 28 then
 		-- m1 v1 + m2 v2 = m1 v1' + m2 v2': the heavier car keeps more of its speed
-		local m1, m2 = root.AssemblyMass, other.PrimaryPart.AssemblyMass / 0.42 -- (they are built lighter than they look)
+		local m1, m2 = root.AssemblyMass, other.PrimaryPart.AssemblyMass / (other.Parent == npc and 0.42 or 1) -- (traffic is built lighter than it looks)
 		local before = c.lastVel
 		local restitution = 0.3
 		local j = (1 + restitution) * closing / (1 / m1 + 1 / m2)
@@ -555,6 +561,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		local was = other.PrimaryPart.AssemblyLinearVelocity:Dot(into)
 		local along = before:Dot(into) - j / m1
 		root.AssemblyLinearVelocity = before + into * (math.min(along, was + 4) - before:Dot(into))
+		c.hitOther, c.hitAt = other, os.clock()
 		c.crush = { other = other.PrimaryPart, into = into, along = along, from = was + push.Magnitude * 0.4, left = 0.6 }
 	elseif not other then
 		-- most of the energy goes into bending metal, only a little comes back
@@ -1346,6 +1353,23 @@ function Drive.start()
 	end
 	me.CharacterAdded:Connect(watchCharacter)
 	me.CharacterRemoving:Connect(stop)
+	-- another player drove into this car. Their device has worked out the momentum, this one owns the car and moves it
+	Net.on("Rammed", function(by: Model?, push: Vector3, spin: number)
+		local c = car
+		if not c or not c.root.Parent or c.root.Anchored or (c.hitOther == by and os.clock() - (c.hitAt or -9) < 0.7) then
+			return -- (when both felt the same crash, each has its share already)
+		end
+		local hard = push.Magnitude
+		c.quiet = os.clock() + 0.35
+		c.root.AssemblyLinearVelocity += push + V3(0, math.min(hard * 0.06, 6), 0)
+		c.root.AssemblyAngularVelocity += V3(0, spin, 0)
+		c.lastVel = c.root.AssemblyLinearVelocity
+		if hard > 30 then
+			c.stunFor = math.clamp(hard / 150, 0.2, 0.6)
+			c.stun, c.loose, c.throw = c.stunFor, 0, 0
+		end
+		Drive.shake = math.max(Drive.shake, math.min(hard / 60, 1.4))
+	end)
 	Net.on("Placed", function(cf: CFrame)
 		if car then
 			car.root.CFrame = cf

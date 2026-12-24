@@ -59,6 +59,13 @@ if a and b then
 	say("ram:", on(A, "pad 95 1.6 gas"):sub(1, 120)) task.wait(0.6)
 	check("the parked player car was pushed", (b.PrimaryPart.Position - at).Magnitude > 6, string.format("%.0f studs", (b.PrimaryPart.Position - at).Magnitude))
 	check("both cars took damage", a:GetAttribute("Hp") < 100 and b:GetAttribute("Hp") < 100, a:GetAttribute("Hp") .. " and " .. b:GetAttribute("Hp"))
+	-- head on, both at 70
+	R.Vehicles.fix(a) R.Vehicles.fix(b)
+	R.Vehicles.place(a, CFrame.new(1440, 6.4, 1330)) R.Vehicles.place(b, CFrame.new(1440, 6.4, 1130) * CFrame.Angles(0, math.pi, 0)) task.wait(1.5)
+	local far = 0
+	task.spawn(on, A, "pad 70 1.5 gas") task.spawn(on, B, "pad 70 1.5 gas")
+	local t = os.clock() while os.clock() - t < 3 do far = math.max(far, a.PrimaryPart.AssemblyLinearVelocity.Magnitude, b.PrimaryPart.AssemblyLinearVelocity.Magnitude) task.wait(0.05) end
+	check("head-on: nobody passes through and nobody is shot away", a.PrimaryPart.Position.Z > b.PrimaryPart.Position.Z and far < 190, string.format("A %.0f B %.0f, fastest %.0f, damage %.0f and %.0f", a.PrimaryPart.Position.Z, b.PrimaryPart.Position.Z, far, a:GetAttribute("Hp"), b:GetAttribute("Hp")))
 end
 -- a friend in the passenger seat
 if a then
@@ -71,8 +78,9 @@ end
 -- county works fixes somebody else's car
 say("team", on(C, "ask Team Tow")) task.wait(1)
 if b then
+	R.Vehicles.place(b, CFrame.new(1470, 6.4, 1000)) task.wait(1)
 	b:SetAttribute("Hp", 30) task.wait(0.3)
-	C.Character:PivotTo(b.PrimaryPart.CFrame * CFrame.new(8, 1, 0)) task.wait(1.5)
+	R.Heat.move(C, b.PrimaryPart.CFrame * CFrame.new(8, 1, 0)) task.wait(2.5)
 	local before, p = R.Data.get(C).cash, b.PrimaryPart:FindFirstChild("HelpPrompt")
 	say("prompt:", on(C, "hold HelpPrompt")) task.wait(0.6)
 	check("County Works fixed it by hand", b:GetAttribute("Hp") == 100, b:GetAttribute("Hp"))
@@ -87,7 +95,7 @@ say("team", on(B, "ask Team Police")) task.wait(1.5)
 level(A, "Street", 3) level(B, "Police", 3) A:SetAttribute("Level", 3)
 local function chase(expect, what)
 	R.Heat.clear(A) if R.Vehicles.out(A) then R.Vehicles.remove(R.Vehicles.out(A)) end task.wait(0.5)
-	A.Character:PivotTo(CFrame.new(1440, 9, 900)) B.Character:PivotTo(CFrame.new(1446, 9, 900)) task.wait(1)
+	R.Heat.move(A, CFrame.new(1440, 9, 900)) R.Heat.move(B, CFrame.new(1446, 9, 900)) task.wait(2.5)
 	local arrests, cash = R.Data.get(B).stats.busts, R.Data.get(B).cash
 	R.Heat.atLeast(A, 2) task.wait(1)
 	local t = os.clock() while os.clock() - t < 9 and R.Data.get(B).stats.busts == arrests and R.Heat.get(A) > 0 do B.Character:PivotTo(A.Character.PrimaryPart.CFrame * CFrame.new(6, 0, 0)) task.wait(0.4) end
@@ -103,7 +111,7 @@ local d0 = R.Data.get(C).cash
 say("party", tostring(R.Store.receipt({ PlayerId = A.UserId, ProductId = Config.Products[5].id, PurchaseId = "M1" })))
 local got = R.Economy.give(C, 1000, "Towed")
 check("one player buys Party Time, another one earns double", got == 2000, got)
-task.wait(1.5) for _, p in list do say("party on screen of " .. p.Name, on(p, "text PARTY TIME")) end
+task.wait(1.5) for _, p in list do say("party on screen of " .. p.Name, on(p, "text CASH x2"), "pictures a second", on(p, "frames")) end
 -- everybody back on the street, same mission at once, and an event for all
 all(function(p) if p:GetAttribute("Team") ~= "Street" then on(p, "ask Team Street") end end) task.wait(1.5)
 local Story = require(RS.Shared.Story)

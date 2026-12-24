@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Gear = require(Shared.Gear)
 local Net = require(Shared.Net)
+local Util = require(Shared.Util)
 local Crews = require(script.Parent.Crews)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
@@ -256,7 +257,43 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 	Net.send(player, "HitMark", result)
 end
 
+-- One player's car hit another player's car. The hitting device says how hard, within what a car can do, and the car that
+-- was hit moves on its own driver's device
+local rams: { [string]: number } = {}
+local function ram(player: Player, mine: Model, model: Model, push: Vector3, spin: number, dent: string?)
+	local victim = model.Parent == Vehicles.folder and Vehicles.driver(model) or nil
+	local root = victim and model.PrimaryPart
+	if not root or victim == player or (mine.PrimaryPart.Position - root.Position).Magnitude > 46 then
+		return
+	end
+	local key = player.UserId .. " " .. victim.UserId
+	if os.clock() - (rams[key] or -9) < 0.8 then
+		return
+	end
+	rams[key] = os.clock()
+	push = Util.flat(push)
+	local hard = math.min(push.Magnitude, 110)
+	if hard < 4 then
+		return
+	end
+	push = push.Unit * hard
+	Vehicles.spare(model, 0.8)
+	Net.send(victim, "Rammed", mine, push, math.clamp(spin, -4, 4))
+	-- it always hurts a little, but only somebody you are allowed to fight can be wrecked this way
+	local fair = Combat.canHurt(player, victim)
+	local hp = model:GetAttribute("Hp") or 100
+	Vehicles.hurt(model, fair and hard * 0.24 or math.min(hard * 0.08, math.max(0, hp - 55)))
+	if fair then
+		lastHit[victim] = { by = player, t = os.clock() }
+		Net.send(player, "HitMark", "car")
+	end
+	if dent then
+		Vehicles.dent(model, dent)
+	end
+end
+
 function Combat.start()
+	Npc.onRam = ram
 	Kits.canHurt = Combat.canHurt
 	Net.on("Shoot", { "string", "Vector3", "Vector3", "Instance?", "number?" }, 14, shoot)
 	Net.on("Reload", { "string" }, 3, function(player, id)

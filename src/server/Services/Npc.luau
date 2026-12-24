@@ -879,10 +879,16 @@ end
 local steps = { cop = copStep, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
 
 function Npc.start()
+	-- Npc.onRam is set by Combat: the car that was hit belongs to another player
 	Net.on("Knock", { "Instance", "Vector3", "number", "string?" }, 5, function(player, model, push, spin, dent)
 		local u = byModel[model]
 		local mine = Vehicles.of(player)
-		if not u or not mine or not mine.PrimaryPart or Vehicles.driver(mine) ~= player then
+		if not mine or not mine.PrimaryPart or Vehicles.driver(mine) ~= player then
+			return
+		elseif not u then
+			if Npc.onRam then
+				Npc.onRam(player, mine, model, push, spin, dent)
+			end
 			return
 		end
 		-- the server does not have to believe it: close by, and never harder than the car could hit

@@ -3,11 +3,13 @@ local RS = game:GetService("ReplicatedStorage")
 local me = game:GetService("Players").LocalPlayer
 local go = RS:WaitForChild("MultiDo")
 local function prompt(name)
+	local root, best, bd = me.Character and me.Character.PrimaryPart, nil, 25
 	for _, m in workspace.Vehicles:GetChildren() do
 		local p = m:FindFirstChild(name, true)
-		local root = me.Character and me.Character.PrimaryPart
-		if p and root and (p.Parent.Position - root.Position).Magnitude < 25 then return p end
+		local d = p and root and (p.Parent.Position - root.Position).Magnitude
+		if d and d < bd then best, bd = p, d end
 	end
+	return best
 end
 go.OnClientInvoke = function(code)
 	local word, rest = code:match("^(%S+)%s*(.*)$")
@@ -19,6 +21,7 @@ go.OnClientInvoke = function(code)
 		p:InputHoldBegin() task.wait(p.HoldDuration + 0.3) p:InputHoldEnd()
 		return "held, reach " .. d .. " enabled " .. tostring(p.Enabled)
 	end
+	if word == "frames" then local n = 0 local c = game:GetService("RunService").RenderStepped:Connect(function() n += 1 end) task.wait(1) c:Disconnect() return tostring(n) end
 	if word == "text" then
 		for _, d in me.PlayerGui:GetDescendants() do if d:IsA("TextLabel") and d.Text:find(rest, 1, true) and d.Text ~= "MPH" then return d.Text end end
 		return "nothing"

@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Chassis = require(Shared.Chassis)
 local Path = require(Shared.Path)
 local Util = require(Shared.Util)
 local Smoke = require(script.Parent.Smoke)
@@ -20,10 +21,11 @@ local Cops = {}
 
 -- what your stars bring you, from one to five
 local topSpeed = { 92, 108, 126, 144, 160 }
-local REPORT = { 16, 14, 12, 9, 7 } -- seconds between two calls from people who saw you
+local REPORT = { 16, 14, 11, 7, 5 } -- seconds between two calls from people who saw you
 local SKILL = { 1, 1.1, 1.2, 1.28, 1.35 } -- how much of the grip they dare to use
 local PULL = { 44, 48, 53, 58, 63 } -- how hard they accelerate
-local KNOW = { 1.6, 2.2, 3, 4, 5 } -- seconds they still know where you went after the last one lost sight of you
+local KNOW = { 1.6, 2.2, 3, 4.5, 6 } -- seconds they still know where you went after the last one lost sight of you
+local PUSH = { 0, 0.3, 0.65, 1, 1.25 } -- how much faster they get while they are behind
 local TRAIL = 70 -- how many places of your way they remember, one every five studs
 local kit: any -- units, steer, patrol, spot, clearView, remove: from Npc
 local memory: { [Player]: any } = {}
@@ -114,13 +116,13 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 		end
 		gap += d
 		last = p
-		-- how much it bends here, over 20 studs, and what that means for now
-		local a, c = t[i - 2], t[i + 2]
+		-- how much it bends here, over 40 studs so a wobble of yours does not count, and what that means for now
+		local a, c = t[i - 4], t[i + 4]
 		if a and c and i > at + 1 then
 			local v1, v2 = Util.flat(p - a), Util.flat(c - p)
 			local l1, l2 = v1.Magnitude, v2.Magnitude
-			if l1 > 2 and l2 > 2 then
-				local bend = math.acos(math.clamp(v1:Dot(v2) / (l1 * l2), -1, 1)) / ((l1 + l2) / 2)
+			if l1 > 8 and l2 > 8 then
+				local bend = math.acos(math.clamp(v1:Dot(v2) / (l1 * l2), -1, 1)) / ((l1 + l2) / 2) * 1.15
 				allowed = math.min(allowed, math.sqrt(math.max(400, 80 * u.skill / math.max(bend, 0.0004)) + 92 * gap))
 			end
 		end
@@ -226,7 +228,7 @@ function Cops.step(u, dt: number, now_: number)
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
 		end
-	elseif now - m.call > REPORT[math.clamp(u.stars or 1, 1, 5)] and now - m.at > 6 then
+	elseif now - m.call > REPORT[math.clamp(u.stars or 1, 1, 5)] and now - m.at > KNOW[math.clamp(u.stars or 1, 1, 5)] + 2 then
 		-- somebody calls: he was here a moment ago
 		m.call = now
 		m.pos, m.vel = real + V3(math.random(-40, 40), 0, math.random(-40, 40)), Vector3.zero
@@ -259,7 +261,10 @@ function Cops.step(u, dt: number, now_: number)
 	local stars = math.clamp(u.stars or 1, 1, 5)
 	local top = topSpeed[stars] * MPH
 	local age = now - m.at
-	u.skill, u.pullBest, u.stunts = SKILL[stars], PULL[stars], stars >= 2
+	-- whoever is behind drives a little better than he really could. Next to you everything is as it should be
+	local push = PUSH[stars] * math.clamp((far - 55) / 110, 0, 1)
+	u.skill, u.pullBest, u.stunts = SKILL[stars] * (1 + push * 0.4), PULL[stars] * (1 + push * 0.4), stars >= 2
+	u.body.grip = Chassis.Chase * (1 + push * 0.4)
 
 	if age < KNOW[stars] then
 		m.hunt = nil
@@ -298,8 +303,8 @@ function Cops.step(u, dt: number, now_: number)
 
 	-- wedged for good, or left far behind: another car takes over
 	u.stuck = (u.speed < 4 and not u.held and far > 80) and u.stuck + dt or 0
-	u.lost = (far > 420 or far > 280 and age > 6) and (u.lost or 0) + dt or 0
-	if u.stuck > 7 or u.lost > 2.5 or far > 720 then
+	u.lost = (far > 420 or far > 260 and age > 4) and (u.lost or 0) + dt or 0
+	if u.stuck > 7 or u.lost > 1.5 or far > 720 then
 		kit.remove(u)
 	end
 end

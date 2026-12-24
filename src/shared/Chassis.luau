@@ -17,6 +17,7 @@ local Chassis = {}
 -- what the tires hold, in studs per second squared, by who the car belongs to
 local GRIP = { traffic = 84, parked = 90 }
 local GRIP_CHASE = 116 -- cops, runners and rival crews
+Chassis.Chase = GRIP_CHASE
 local SLIDE = 46 -- studs per second squared a car loses while it slides on locked wheels
 local HARD = 9 -- a sudden change of speed above this, that the car did not cause itself, was a hit
 

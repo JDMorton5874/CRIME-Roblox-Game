@@ -990,7 +990,7 @@ function Npc.start()
 	end)
 	task.spawn(function()
 		while true do
-			task.wait(0.8)
+			task.wait(0.5)
 			local ok, err = pcall(manage)
 			if not ok then
 				warn("[Npc]", err)

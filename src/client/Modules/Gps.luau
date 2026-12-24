@@ -13,6 +13,7 @@ local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
 local Races = require(Shared.Races)
+local Jumps = require(Shared.StuntJumps)
 local Roads = require(Shared.Roads)
 local Util = require(Shared.Util)
 local State = require(script.Parent.State)
@@ -166,6 +167,11 @@ function Gps.blips(): { any }
 	add(V3(-400, 0, 920), emoji(0x1F69B), rgb(60, 68, 80), "County Works yard")
 	for _, r in Races.list do
 		add(V3(r.x, r.y, r.z), emoji(0x1F3C1), rgb(60, 68, 80), r.name)
+	end
+	for _, j in Jumps.list do
+		if not (State.data.jumps and State.data.jumps[j.id]) then
+			add(V3(j.x, j.y, j.z), emoji(0x2B50), rgb(150, 78, 20), "Stunt jump", false, 16)
+		end
 	end
 	if Gps.crate then
 		add(Gps.crate.pos, emoji(0x1F4E6), rgb(150, 96, 40), "Crate drop", true, 24)

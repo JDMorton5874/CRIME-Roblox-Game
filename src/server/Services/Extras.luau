@@ -381,7 +381,7 @@ local function radio(player: Player, text: string)
 	return true
 end
 
-local settingKeys = { music = true, sounds = true, radios = true, arrows = true, camera = true, units = true, autolights = true, alerts = true }
+local settingKeys = { music = true, sounds = true, radios = true, arrows = true, camera = true, units = true, autolights = true, alerts = true, stuntcam = true }
 
 function Extras.start()
 	Net.on("RaceStart", { "string" }, 1, raceStart)

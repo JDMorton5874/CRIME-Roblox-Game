@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Gear = require(Shared.Gear)
 local Net = require(Shared.Net)
 local Races = require(Shared.Races)
+local Jumps = require(Shared.StuntJumps)
 local Roads = require(Shared.Roads)
 local Teams = require(Shared.Teams)
 local Util = require(Shared.Util)
@@ -574,7 +575,7 @@ function open.shop()
 	end
 end
 
-local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" } }
+local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" }, { "stuntcam", "Side camera on stunt jumps" } }
 
 function open.more()
 	if not State.ready then
@@ -660,7 +661,7 @@ function open.more()
 		draw()
 	end
 	local st = State.data.stats
-	card(right, "YOUR RECORD", st.boosted .. " cars delivered, " .. st.busts .. " busts made, busted " .. st.busted .. " times, " .. st.calls .. " calls, " .. st.towed .. " tows")
+	card(right, "YOUR RECORD", st.boosted .. " cars delivered, " .. st.busts .. " busts made, busted " .. st.busted .. " times, " .. st.calls .. " calls, " .. st.towed .. " tows, " .. Jumps.count(State.data.jumps) .. " of " .. #Jumps.list .. " stunt jumps")
 	card(right, "CONTROLS", "WASD drive, SPACE drift, SHIFT nitro, F get out, H horn, J siren, V look back, R back on the road. In the air hold SPACE with A D W S for rolls and flips. L lights, U high beam, Z and C indicators, X hazards. P phone", 168)
 end
 

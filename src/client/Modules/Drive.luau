@@ -39,6 +39,7 @@ Drive.push = 0 -- speeding up is above zero, slowing down below, in studs per se
 Drive.frozen = false -- true during a race countdown
 Drive.counting = false -- true during a race countdown: decides about the perfect start
 Drive.draft = 0 -- slipstream, 0 to 1
+Drive.slow = nil :: number? -- slow motion while flying: 0.5 is half speed
 Drive.air = 0 -- seconds since the wheels left the ground
 Drive.back = false -- looking over the shoulder
 Drive.aim = false -- true while a gun is out, the camera then follows the mouse
@@ -298,6 +299,7 @@ end
 -- In the air: hand plus a direction throws the car around, without it the car gets its wheels under itself
 local function fly(c, cf: CFrame, vel: Vector3, ang: Vector3, steer: number, hand: boolean, lean: number, dt: number): Vector3
 	local up, fwd, right = cf.UpVector, cf.LookVector, cf.RightVector
+	local pace = c.pace or 1
 	local down = workspace:Raycast(cf.Position, V3(0, -90, 0), params)
 	local clear = (down and down.Distance or 90) - c.hubY
 	local tall = c.model:GetAttribute("Height") or 5
@@ -315,7 +317,7 @@ local function fly(c, cf: CFrame, vel: Vector3, ang: Vector3, steer: number, han
 	c.tricking = math.max(0, (c.tricking or 0) - dt)
 	local pull = Vector3.zero
 	if c.tricking > 0 and hand then
-		pull = fwd * (steer * FEEL.Roll - roll) * 95 + right * (-lean * FEEL.Flip - flip) * 380 + up * (0 - spin) * 200
+		pull = fwd * (steer * FEEL.Roll * pace - roll) * 95 + right * (-lean * FEEL.Flip * pace - flip) * 380 + up * (0 - spin) * 200
 	else
 		-- turn flat with the steering, and meet the ground the way it lies
 		local side = V3(vel.X, math.min(vel.Y, -30), vel.Z)
@@ -328,10 +330,10 @@ local function fly(c, cf: CFrame, vel: Vector3, ang: Vector3, steer: number, han
 		if a > 1.9 and ang:Dot(axis) < -1 then
 			axis, a = -axis, TURN - a
 		end
-		pull = axis * math.min(a, 2) * 430 - (ang - up * spin) * 74 + up * (-steer * FEEL.Spin - spin) * (steer ~= 0 and 110 or 60) + right * lean * -26
+		pull = axis * math.min(a, 2) * 430 - (ang - up * spin) * 74 + up * (-steer * FEEL.Spin * pace - spin) * (steer ~= 0 and 110 or 60) + right * lean * -26
 	end
 	-- cars are small and gravity is strong here: a real jump needs some help to feel like flying
-	c.lift.Force = V3(0, c.root.AssemblyMass * workspace.Gravity * (1 - FEEL.AirGravity) * math.clamp((clear - 2) / 5, 0, 1), 0)
+	c.lift.Force = V3(0, c.root.AssemblyMass * workspace.Gravity * (1 - Util.lerp(1, FEEL.AirGravity, math.clamp((clear - 2) / 5, 0, 1)) * pace * pace), 0)
 	return pull * c.root.AssemblyMass
 end
 
@@ -441,6 +443,9 @@ local function clear(c)
 	c.torque:Destroy()
 	c.lift:Destroy()
 	Drive.draft, Drive.air = 0, 0
+	if (c.pace or 1) ~= 1 and c.root.Parent then
+		c.root.AssemblyLinearVelocity /= c.pace
+	end
 end
 
 local function step(dt: number)
@@ -457,6 +462,15 @@ local function step(dt: number)
 		end
 		Drive.mph = 0
 		return
+	end
+	-- slow motion keeps the flight exactly the same, it only takes longer: speed shrinks, gravity shrinks with its square
+	local pace = c.pace or 1
+	local want = Drive.slow or 1
+	if pace ~= want then
+		c.pace = Util.approach(pace, want, dt * (want > pace and 5 or 3.4))
+		root.AssemblyLinearVelocity *= c.pace / pace
+		root.AssemblyAngularVelocity *= c.pace / pace
+		c.lastVel *= c.pace / pace
 	end
 	local cf = root.CFrame
 	local up, fwd, right = cf.UpVector, cf.LookVector, cf.RightVector
@@ -769,7 +783,7 @@ local function step(dt: number)
 	c.lastV = v
 
 	-- gears: the dial, the sound, and a short breath when the box changes up
-	local ratio = math.clamp(math.abs(v) / math.max(top, 1), 0, 1.1)
+	local ratio = math.clamp(math.abs(v) / (c.pace or 1) / math.max(top, 1), 0, 1.1)
 	c.box = c.box or Gears.new()
 	if Gears.step(c.box, ratio, gas, gas > 0.1 and (grounded < 2 or spinning), dt) and gas > 0.4 and grounded >= 2 and model:GetAttribute("Engine") ~= "volt" then
 		c.shift = 0.16
@@ -777,7 +791,7 @@ local function step(dt: number)
 	Drive.rpm = c.box.rpm
 	Drive.gear = Drive.reverse and "R" or speed < 2 and gas < 0.05 and "N" or tostring(c.box.gear)
 	Drive.gas = gas
-	Drive.mph = speed / MPH
+	Drive.mph = speed / MPH / (c.pace or 1)
 	Drive.ratio = ratio
 
 	-- style

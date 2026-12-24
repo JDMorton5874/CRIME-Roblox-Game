@@ -48,6 +48,7 @@ local function fresh()
 		guns = {},
 		stats = { boosted = 0, busts = 0, busted = 0, calls = 0, towed = 0, best = 0 },
 		medals = {},
+		jumps = {}, -- [stunt jump id] = best distance
 		daily = { day = 0, streak = 0 },
 		codes = {},
 		receipts = {}, -- newest purchase ids, so nothing is ever handed out twice

@@ -57,6 +57,14 @@ local music = Instance.new("SoundGroup")
 music.Name = "Music"
 music.Parent = SoundService
 Audio.effects, Audio.music = effects, music
+-- slow motion: everything far away and dull
+local dull = Instance.new("EqualizerSoundEffect")
+dull.HighGain, dull.MidGain, dull.LowGain = -32, -10, 3
+dull.Enabled = false
+dull.Parent = effects
+function Audio.muffle(on: boolean)
+	dull.Enabled = on
+end
 
 -- plays a short sound on the screen
 function Audio.play(name: string, volume: number?, pitch: number?)

@@ -66,20 +66,30 @@ def place(x):
     for t, g, lp in ((.0021, .42, 3000), (.0067, -.16, 2200), (.0113, .13, 1800), (.0189, -.09, 1400), (.0271, .07, 1200), (.0392, .05, 900)):
         b, a = S.butter(1, lp / (SR / 2)); y += g * delay(S.lfilter(b, a, x), t)
     return y
+def edge(raw, seed, crisp=.30, breath=.17):
+    """what a pipe does to a strong pulse: its front gets steep, and gas rushes out with it. Tones first, breath second"""
+    e = raw / rms(raw); f = SR / 2
+    s = np.tanh(1.7 * e + .45) - np.tanh(.45); s = s + .5 * np.sign(e) * np.abs(e) ** 1.7
+    b, a = S.butter(1, 900 / f, "high"); s = S.lfilter(b, a, S.lfilter(b, a, s)); b, a = S.butter(1, 5200 / f); s = S.lfilter(b, a, s)
+    b, a = S.butter(2, 900 / f); env = np.maximum(S.lfilter(b, a, np.maximum(e, 0)), 0) ** 1.6; env = env / env.mean()
+    r = np.random.default_rng(seed + 5).normal(0, 1, len(e)); b, a = S.butter(1, [1100 / f, 6000 / f], "band"); r = S.lfilter(b, a, r)
+    return s / rms(s) * crisp + r * env / rms(r * env) * breath
 def render(name, rpm, load, idle=False, secs=2.1, seed=1):
     p = ENGINES[name]; cyc = 120 / rpm; n = max(8, round(secs / cyc)); T = n * cyc; fade = max(2, round(.12 / cyc)) * cyc
-    more = dict(cov=.09 if idle else .035 if load > .5 else .06, jit=2.2 if idle else 1.2, wob=.004 if idle else .0012)
-    if load < .2 and not idle: more.update(cov=.14, jit=3.5)
+    more = dict(cov=.09 if idle else .03, jit=2 if idle else .9, wob=.004 if idle else .0012, turb=.02, hiss=.02)
+    if load < .2 and not idle: more.update(cov=.12, jit=3)
     x = sim(p, rpm, load, T + fade + .02, .75, seed, T, **more)
     x = x - x.mean(0)
-    ex = mic(x[:, 0]) + (p.get("_far", .8) * delay(mic(x[:, 1]), p.get("_late", .0012)) if p["banks"] == 2 else 0)
+    hard = .55 if idle else .6 if load < .5 else 1
+    side = lambda c, q: (lambda m: m + edge(x[:, c], seed + q, .34 * hard, .15 * hard) * rms(m))(mic(x[:, c]))
+    ex = side(0, 0) + (p.get("_far", .8) * delay(side(1, 9), p.get("_late", .0012)) if p["banks"] == 2 else 0)
     k = rms(ex)
     y = ex
     if p["_in"] > -50 and load > .3:
         i = x[:, 2]; b, a = S.butter(1, 700 / (SR / 2)); i = S.lfilter(b, a, i); b, a = S.butter(2, 90 / (SR / 2), "high"); i = S.lfilter(b, a, i); y = y + i / rms(i) * k * db(p["_in"])
     b = x[:, 3]; bb, ba = S.butter(2, 350 / (SR / 2), "high"); b = S.lfilter(bb, ba, b); y = y + b / rms(b) * k * db(p["_block"] + (13 if idle else 7 if rpm < p["_idle"] * 2.4 else 0))
     # belts, fan and air: always there, only heard when the engine is quiet
-    r = np.random.default_rng(seed + 77); a_ = r.normal(0, 1, len(y)); bb, ba = S.butter(1, [420 / (SR / 2), 2600 / (SR / 2)], "band"); a_ = S.lfilter(bb, ba, a_); y = y + a_ / rms(a_) * k * db(-17 if idle else -23)
+    r = np.random.default_rng(seed + 77); a_ = r.normal(0, 1, len(y)); bb, ba = S.butter(1, [420 / (SR / 2), 2600 / (SR / 2)], "band"); a_ = S.lfilter(bb, ba, a_); y = y + a_ / rms(a_) * k * db(-19 if idle else -34)
     y = place(y)
     N = int(round(T * SR)); F = int(fade * SR); y = y[-(N + F):] if len(y) >= N + F else y
     w = np.linspace(0, 1, F); out = y[:N].copy(); out[:F] = y[:F] * w + y[N:N + F] * (1 - w)
@@ -94,7 +104,7 @@ def master(x, how):
     n = len(x); f = np.fft.rfftfreq(n, 1 / SR); X = np.fft.rfft(x); c = 31.25 * 2. ** np.arange(10); goal = np.array(REAL[how], float)
     for _ in range(3):
         P = np.abs(X) ** 2; k = np.floor(np.log2(np.maximum(f, 16) / 31.25) + .5); a = P[1:].sum()
-        have = np.array([10 * np.log10(P[k == i].sum() / a + 1e-9) for i in range(10)]); g = np.clip((goal - have) * .62, -9, 11)
+        have = np.array([10 * np.log10(P[k == i].sum() / a + 1e-9) for i in range(10)]); g = np.clip((goal - have) * .55, -8, 7)
         g = np.convolve(np.r_[g[0], g, g[-1]], [.22, .56, .22], "valid") * .5
         X = X * 10 ** (np.interp(np.log2(np.maximum(f, 16)), np.log2(c), g) / 20)
     return np.fft.irfft(X, n)

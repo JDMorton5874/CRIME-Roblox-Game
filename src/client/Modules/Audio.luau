@@ -248,7 +248,16 @@ end
 function Audio.start()
 	-- the first crash should not wait for its sounds
 	task.delay(4, function()
-		pcall(ContentProvider.PreloadAsync, ContentProvider, Takes.all())
+		local list = {}
+		for _, id in Takes.all() do
+			local s = Instance.new("Sound")
+			s.SoundId = id
+			table.insert(list, s)
+		end
+		pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+		for _, s in list do
+			s:Destroy()
+		end
 	end)
 	for name in stations do
 		local sound = Instance.new("Sound")

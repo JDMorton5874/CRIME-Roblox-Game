@@ -34,7 +34,7 @@ Config.RareChance = 0.09
 Config.MaxHeat = 5
 Config.HeatLose = { 6, 8, 9, 11, 13 } -- seconds out of sight to lose one star, by star
 Config.SightRange = 190
-Config.BustRange = 24
+Config.BustRange = 26
 Config.BustSpeed = 9 -- mph
 Config.BustTime = 4.5 -- seconds with a cop inside your circle
 Config.WatchTime = 40 -- seconds in plain sight until they have you anyway
@@ -67,8 +67,14 @@ Config.Feel = {
 	Skid = 0.74, -- kinetic friction: what is left of it once they slide
 	Pull = 1.22, -- engine
 	Brakes = 1.06,
-	Lean = 1.25, -- how far the body rolls away from a corner
-	Dive = 1.3, -- how far it squats and dives
+	Lean = 0.7, -- how far the body rolls away from a corner
+	Dive = 0.22, -- how far it squats and dives on top of what the brakes do by themselves
+	Sag = 0.5, -- studs the springs sink under the weight of the car. More is softer
+	Ride = 0.14, -- how much higher than built the body rides, so the wheels have room to work
+	Tuck = 0.07, -- how far a wheel may go up behind the edge of its arch at the very end
+	Droop = 0.42, -- how far it hangs down in the air
+	Bump = 1.05, Rebound = 1.5, -- damping when a wheel goes up and when it comes back down, 1 is no bouncing at all
+	Bar = 0.55, -- anti-roll bar: share of the spring of one side that also holds the other side
 	DriftFrom = 42, DriftTo = 27, -- mph: a slide needs momentum to start, and is over when the momentum is gone
 	Carry = 58, -- how much speed a slide keeps while you stay on the gas
 	Bend = 60, -- how much a slide pulls itself around the corner

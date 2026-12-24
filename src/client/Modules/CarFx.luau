@@ -13,6 +13,7 @@ local Gears = require(ReplicatedStorage.Shared.Gears)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
 local State = require(script.Parent.State)
+local FEEL = Config.Feel
 
 local V3 = Vector3.new
 local rgb = Color3.fromRGB
@@ -63,7 +64,7 @@ local function register(model: Model)
 		local w = root:FindFirstChild("Wheel" .. n)
 		local hub = root:FindFirstChild("Hub" .. n)
 		if w and w:IsA("Weld") then
-			c.welds[n] = { weld = w, pos = w.C0.Position, turn = w.C0.Rotation, hub = hub, front = n:sub(1, 1) == "F", comp = 0 }
+			c.welds[n] = { weld = w, pos = w.C0.Position, turn = w.C0.Rotation, hub = hub, front = n:sub(1, 1) == "F", side = w.C0.Position.X > 0 and 1 or -1, comp = 0 }
 		end
 	end
 	for _, s in { "L", "R" } do
@@ -238,7 +239,8 @@ local function update(dt: number)
 				steer = math.clamp(math.atan(yaw * c.base / math.max(math.abs(v), 14)), -0.6, 0.6)
 			end
 			c.steer += (steer - c.steer) * math.min(1, dt * 12)
-			local springs = not own and not c.role and d < 130 and not parked
+			local springs = not own and d < (c.role and 100 or 130) and not parked
+			local most = Drive.room(c.r)
 			local flat = (model:GetAttribute("Flat") or 0) > workspace:GetServerTimeNow() and 0.42 or 0
 			c.soil = false
 			for n, w in c.welds do
@@ -249,11 +251,14 @@ local function update(dt: number)
 					local up = cf.UpVector
 					local p = w.hub.WorldPosition
 					local hit = workspace:Raycast(p + up * 1.5, -up * (c.r + 2.4), ray)
-					comp = hit and math.clamp(c.r + 1.5 - hit.Distance, -0.5, 0.9) or -0.45
+					comp = hit and c.r + 1.5 - hit.Distance or -FEEL.Droop
 					c.soil = c.soil or hit ~= nil and hit.Instance == workspace.Terrain
 				end
-				w.comp += (math.clamp(comp, -0.45, 0.75) - w.comp) * math.min(1, dt * 22)
-				w.weld.C0 = CFrame.new(w.pos + V3(0, w.comp - flat, 0)) * CFrame.Angles(0, w.front and -c.steer or 0, 0) * CFrame.Angles(-c.spin, 0, 0) * w.turn
+				-- never higher than its arch and never lower than the spring reaches
+				w.comp += (math.clamp(comp, -FEEL.Droop, most) - w.comp) * math.min(1, dt * (own and 45 or 20))
+				-- a wheel that is pushed up leans in at the top, so it goes behind the fender and not through it
+				local lean = w.side * (0.02 + math.max(w.comp, 0) * 0.28)
+				w.weld.C0 = CFrame.new(w.pos + V3(-w.side * math.max(w.comp, 0) * 0.3, w.comp - flat, 0)) * CFrame.Angles(0, w.front and -math.clamp(c.steer, -0.5, 0.5) or 0, 0) * CFrame.Angles(0, 0, lean) * CFrame.Angles(-c.spin, 0, 0) * w.turn
 			end
 		end
 

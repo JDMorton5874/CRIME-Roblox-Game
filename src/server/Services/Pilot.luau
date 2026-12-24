@@ -1,0 +1,175 @@
+--[[
+	Pilot: eyes and hands of a car without a person in it.
+	It looks along a fan of paths the car could really drive, from full left to full right, sees which of them are free
+	of walls, of holes and of other cars at the moment it would get there, and takes the best one. How far the best path
+	is free also says how fast it may go. (The idea is called context steering, from Andrew Fray's chapter in Game AI Pro 2.)
+]]
+local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
+
+local V3 = Vector3.new
+local UP = V3(0, 1, 0)
+local Pilot = {}
+
+Pilot.Grip = 74 -- studs per second squared a car holds in a corner
+Pilot.Radius = 15 -- the tightest circle
+Pilot.Brakes = 58
+local WIDE = 8.4 -- two cars closer than this touch
+local FAN = { 0, 0.16, -0.16, 0.36, -0.36, 0.64, -0.64, 1, -1 }
+local TIMES = { 0.2, 0.45, 0.75, 1.1, 1.6, 2.2 }
+
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Include
+solid.RespectCanCollide = true
+solid.FilterDescendantsInstances = { workspace:WaitForChild("Map") }
+local floor = RaycastParams.new()
+floor.FilterType = Enum.RaycastFilterType.Include
+floor.IgnoreWater = true
+floor.FilterDescendantsInstances = { workspace.Map, workspace.Terrain }
+
+-- every car around, looked at once per step for all drivers together
+local cars: { any } = {}
+function Pilot.refresh(units: { any }, folder: Instance)
+	table.clear(cars)
+	for _, u in units do
+		local vel = u.knock and u.knock.vel or u.dir * u.speed
+		table.insert(cars, { root = u.root, pos = u.root.Position, vel = vel, dir = u.dir, model = u.model })
+	end
+	for _, m in folder:GetChildren() do
+		local root = m:IsA("Model") and m.PrimaryPart
+		if root then
+			local look = Util.flat(root.CFrame.LookVector)
+			table.insert(cars, { root = root, pos = root.Position, vel = Util.flat(root.AssemblyLinearVelocity), dir = look.Magnitude > 0.1 and look.Unit or V3(0, 0, -1), model = m })
+		end
+	end
+end
+
+-- a point on the circle the car drives when it turns k radians per stud
+local function onPath(pos: Vector3, dir: Vector3, left: Vector3, k: number, s: number): Vector3
+	if math.abs(k) < 1e-4 then
+		return pos + dir * s
+	end
+	return pos + dir * (math.sin(k * s) / k) + left * ((1 - math.cos(k * s)) / k)
+end
+
+-- flat distance from a point to a car, seen as a line from its nose to its tail
+local function toCar(p: Vector3, at: Vector3, dir: Vector3): number
+	local rel = Util.flat(p - at)
+	return (rel - dir * math.clamp(rel:Dot(dir), -5.5, 5.5)).Magnitude
+end
+
+-- How far this path is free, and whether it leaves the road
+local function look(u, pos, left, k, reach, speed, near): (number, boolean)
+	local free = reach
+	for _, t in TIMES do
+		local s = speed * t
+		if s > reach + 4 then
+			break
+		end
+		-- the front half of the car is what arrives first
+		local p = onPath(pos, u.dir, left, k, math.min(s, reach) + 5)
+		for _, c in near do
+			local d = toCar(p, c.pos + c.vel * t, c.dir)
+			if d < WIDE and d < c.now - 0.4 then
+				free = math.min(free, s)
+			end
+		end
+		if free < reach then
+			break
+		end
+	end
+	local a = pos - V3(0, u.rootY, 0)
+	local off = false
+	for i = 1, 2 do
+		local s = reach * i / 2
+		if s - reach / 2 >= free then
+			break
+		end
+		local b = onPath(pos, u.dir, left, k, s)
+		local ground = workspace:Raycast(V3(b.X, a.Y + 10, b.Z), V3(0, -44, 0), floor)
+		if not ground or math.abs(ground.Position.Y - a.Y) > reach / 2 * 0.62 + 1.5 then
+			free = math.min(free, s - reach / 2) -- a hole or a cliff
+			break
+		end
+		off = off or ground.Instance == workspace.Terrain
+		b = ground.Position
+		local from = a + V3(0, 4.7, 0)
+		local wall = workspace:Spherecast(from, 3.3, b + V3(0, 4.7, 0) - from, solid)
+		if wall and wall.Normal.Y < 0.5 then
+			free = math.min(free, s - reach / 2 + wall.Distance)
+			break
+		end
+		a = b
+	end
+	return free, off
+end
+
+--[[
+	Where to turn and how fast, to get to goal. Returns radians per stud (left is positive) and a speed.
+	o.road: rather stays on the road. o.touch: a model it does not mind hitting.
+]]
+function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, number)
+	local now = os.clock()
+	if now < (u.thinkAt or 0) and u.k then
+		return u.k, math.min(want, u.safe or want)
+	end
+	u.thinkAt = now + 0.09
+	local pos, speed = u.root.Position, math.max(math.abs(u.speed), 9)
+	local left = UP:Cross(u.dir)
+	local most = math.min(1 / Pilot.Radius, Pilot.Grip / (speed * speed))
+	local to = Util.flat(goal - pos)
+	local dist = math.max(to.Magnitude, 0.1)
+	local angle = math.atan2(u.dir:Cross(to).Y, u.dir:Dot(to))
+	-- the circle that goes exactly through the goal
+	local ideal = math.abs(angle) > 1.5 and math.sign(angle) * most or math.clamp(2 * math.sin(angle) / dist, -most, most)
+	local need = math.clamp(16 + speed * 1.15, 26, 130)
+	need = math.min(need, dist + 8)
+
+	local near = {}
+	for _, c in cars do
+		if c.root ~= u.root and not (o and o.touch == c.model) and math.abs(c.pos.Y - pos.Y) < 11 and Util.dist2(c.pos, pos) < need + 40 then
+			c.now = toCar(pos + u.dir * 5, c.pos, c.dir)
+			table.insert(near, { pos = c.pos, vel = c.vel, dir = c.dir, now = c.now })
+		end
+	end
+
+	local best, bestScore, bestFree = ideal, -math.huge, 0
+	for i = 0, #FAN do
+		local k = i == 0 and ideal or FAN[i] * most
+		local reach = math.min(need, 2.4 / math.max(math.abs(k), 0.001))
+		local free, off = look(u, pos, left, k, reach, speed, near)
+		local bad = off and o and o.road
+		if i == 0 and free >= reach and not bad then
+			best, bestFree = k, need
+			break -- nothing in the way: no need to look any further
+		end
+		local score = 1 - math.abs(k - ideal) / (2 * most) + 1.9 * math.min(free / reach, 1) - math.abs(k - (u.k or 0)) / most * 0.12
+		if bad then
+			score -= 0.55
+		end
+		if score > bestScore then
+			best, bestScore, bestFree = k, score, free >= reach and need or free
+		end
+	end
+	u.k = best
+	u.free = bestFree
+	u.blocked = bestFree < need
+	u.safe = bestFree < need and math.sqrt(2 * Pilot.Brakes * math.max(0, bestFree - 7)) or math.huge
+	-- slower for a corner, so it comes out of it on the road
+	if math.abs(ideal) > most * 0.7 and speed > 30 then
+		u.safe = math.min(u.safe, math.max(24, speed * 0.86))
+	end
+	return best, math.min(want, u.safe)
+end
+
+-- Is there room to back up?
+function Pilot.behind(u: any): boolean
+	local pos = u.root.Position
+	for _, c in cars do
+		if c.root ~= u.root and math.abs(c.pos.Y - pos.Y) < 8 and toCar(pos - u.dir * 13, c.pos, c.dir) < 8 then
+			return false
+		end
+	end
+	return workspace:Spherecast(pos + V3(0, 2.4, 0), 2, u.dir * -17, solid) == nil
+end
+
+return Pilot

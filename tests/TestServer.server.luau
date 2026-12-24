@@ -247,5 +247,44 @@ function cmd.points(p, id, n) R.Data.get(p).mastery[id] = tonumber(n) R.Data.tou
 function cmd.event(p, kind) task.spawn(R.Events.run, kind) return "event " .. kind end
 function cmd.crew(p, n, id, top) return tostring(R.Npc.hunters(p, tonumber(n), id or "Grit", tonumber(top or 112))) end
 function cmd.today(p) return game:GetService("HttpService"):JSONEncode(R.Data.get(p).today) end
+-- looks at a chase and counts what the cops do wrong: watch <seconds>
+function cmd.watch(p, secs)
+	local V, Npc = R.Vehicles, R.Npc
+	local n, minGap, over, touch, off, back, stops, vy, pvy, seen, sum, around = 0, 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	local last, log, t0, nextLog = {}, {}, os.clock(), 0
+	while os.clock() - t0 < tonumber(secs) do
+		task.wait(0.1)
+		local pos, m = V.position(p), V.of(p)
+		if pos then
+			local pv = m and m.PrimaryPart.AssemblyLinearVelocity or Vector3.zero
+			pvy = math.max(pvy, pv.Y)
+			local list, near = {}, 0
+			for _, u in Npc.units do if u.kind == "cop" and u.hp > 0 then table.insert(list, u) end end
+			n += 1 sum += #list
+			for i, u in list do
+				local q, vel = u.root.Position, u.root.AssemblyLinearVelocity
+				local d = (q - pos).Magnitude
+				if d < 13 then touch += 1 end
+				if d < 32 then near += 1 end
+				if u.sees then seen += 1 end
+				if (u.back or 0) > 0 then back += 1 end
+				local g = workspace:Raycast(q + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), V.groundParams)
+				if g and g.Instance == workspace.Terrain then off += 1 end
+				vy = math.max(vy, vel.Y)
+				for k = i + 1, #list do local e = (list[k].root.Position - q).Magnitude minGap = math.min(minGap, e) if e < 11 then over += 1 end end
+				if last[u] and last[u] > 40 and vel.Magnitude < 8 then stops += 1 end
+				last[u] = vel.Magnitude
+			end
+			if near >= 3 then around += 1 end
+			if os.clock() > nextLog then
+				nextLog = os.clock() + 3
+				local t = {}
+				for _, u in list do table.insert(t, string.format("%d%s@%.0f/%.0f%s%s", u.rank or 0, u.sees and "s" or "-", (u.root.Position - pos).Magnitude, u.root.AssemblyLinearVelocity.Magnitude / 1.6, u.held and "H" or "", u.blocked and "b" or "")) end
+				table.insert(log, string.format("%2.0fs *%d me %.0f: %s", os.clock() - t0, p:GetAttribute("Heat") or 0, pv.Magnitude / 1.6, table.concat(t, "  ")))
+			end
+		end
+	end
+	return string.format("cops %.1f | nearest pair %.0f, overlapping %d, touching me %d, 3+ around me %d, off road %d of %d, backing %d, dead stops %d, cop rises %.0f, I rise %.0f, seeing %.0f%%\n%s", sum / n, minGap, over, touch, around, off, sum, back, stops, vy, pvy, seen / math.max(sum, 1) * 100, table.concat(log, "\n"))
+end
 function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
 print("TEST server ready")

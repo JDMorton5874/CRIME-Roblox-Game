@@ -48,7 +48,12 @@ Drive.scrape = nil :: any -- { at, along, out, speed } while the bodywork rubs a
 Drive.comp = { FL = 0, FR = 0, RL = 0, RR = 0 } -- spring travel for the wheel pictures
 
 local car: any = nil
-local SAG = 0.62 -- how far the springs sink under the weight of the car. More is softer
+local SAG = 0.62 -- a car on the hook. Cars that are driven use Config.Feel
+-- the room a wheel has above it before it would touch its arch, measured from where it was built
+local function room(r: number): number
+	return r * 0.11 + FEEL.Tuck
+end
+Drive.room = room
 -- Tyres grip best at a small angle to the way they travel and let go gently past it
 local PEAK, LOOSE = 0.15, 0.7
 local function hold(angle: number, sporty: number): number
@@ -571,9 +576,8 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	if hard > 40 then
 		local k2 = (halfL * halfL + halfW * halfW) / 3 * 1.7
 		local kick = (across * lever + into * deep):Cross(-into * hard * (other and 0.45 or 1)).Y / k2
-		local nose = math.clamp(hard * 0.011, 0, 1.5)
-		root.AssemblyAngularVelocity += V3(0, math.clamp(kick, -4.4, 4.4), 0) + V3(0, 1, 0):Cross(into) * nose
-		root.AssemblyLinearVelocity += V3(0, math.min(hard * 0.07, 9), 0)
+		local nose = math.clamp(hard * 0.0035, 0, 0.45) -- a short nod, all four wheels stay on the road
+		root.AssemblyAngularVelocity += V3(0, math.clamp(kick, -3.2, 3.2), 0) + V3(0, 1, 0):Cross(into) * nose
 		c.stunFor = math.clamp(hard / 130, 0.25, 0.85)
 		c.stun = c.stunFor
 		c.loose, c.throw = 0, 0
@@ -598,6 +602,22 @@ local function rubbing(c, cf: CFrame, vel: Vector3, speed: number)
 		end
 	end
 	return nil
+end
+
+-- Is the bodywork of another car touching this one?
+local function touched(c, cf: CFrame): boolean
+	for _, f in { workspace:FindFirstChild("Npc"), workspace:FindFirstChild("Vehicles") } do
+		for _, m in f:GetChildren() do
+			local r = m:IsA("Model") and m ~= c.model and m.PrimaryPart
+			if r and (r.Position - cf.Position).Magnitude < 24 then
+				local p = cf:PointToObjectSpace(r.Position)
+				if math.abs(p.X) < (c.root.Size.X + r.Size.X) / 2 + 4 and math.abs(p.Z) < (c.root.Size.Z + r.Size.Z) / 2 + 2 and math.abs(p.Y) < 7 then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function step(dt: number)
@@ -628,6 +648,16 @@ local function step(dt: number)
 	local up, fwd, right = cf.UpVector, cf.LookVector, cf.RightVector
 	local vel, ang = root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
 	local mass, g = root.AssemblyMass, workspace.Gravity
+	-- Two boxes that overlap for a moment push each other out of the way, upwards too. Real cars weigh two tons: they
+	-- get shoved and turned round, but nothing on a flat road lifts them
+	local tumble = ang - up * ang:Dot(up)
+	if (c.tilt or 1) > 0.97 and c.air < 0.25 and (vel.Y - c.lastVel.Y > 7 or tumble.Magnitude > 1.6) and touched(c, cf) then
+		vel = V3(vel.X, math.min(vel.Y, 3), vel.Z)
+		if tumble.Magnitude > 0.7 then
+			ang = up * ang:Dot(up) + tumble.Unit * 0.7
+		end
+		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = vel, ang
+	end
 	local v = vel:Dot(fwd)
 	local flat = Util.flat(vel)
 	local speed = flat.Magnitude
@@ -747,8 +777,8 @@ local function step(dt: number)
 
 	local grounded, offroad = 0, 0
 	local weight = mass * g / 4
-	local k = weight / SAG
-	local damp = 2 * math.sqrt(k * mass / 4) * 0.62
+	local k = weight / FEEL.Sag
+	local damp = 2 * math.sqrt(k * mass / 4)
 	-- between two gears the engine lets go for a moment
 	c.shift = math.max(0, (c.shift or 0) - dt)
 	if c.shift > 0 then
@@ -769,26 +799,35 @@ local function step(dt: number)
 	local ground = Vector3.zero
 	local fcf = CFrame.fromAxisAngle(up, -steer)
 	local driven = axle == "A" and 4 or 2
+	local was = c.squeeze or { FL = FEEL.Sag, FR = FEEL.Sag, RL = FEEL.Sag, RR = FEEL.Sag }
+	local squeeze = {}
 	for name, w in c.wheels do
 		local hubPos = w.hub.WorldPosition
-		local reach = c.hubY + SAG
+		local reach = c.hubY + FEEL.Sag + FEEL.Ride
 		-- a ball instead of a thin ray, so the wheel rolls over a kerb instead of jumping up it
 		local ball = w.r * 0.75
 		local hit = workspace:Spherecast(hubPos + up * 2.2, ball, -up * (reach + 2.2 - ball), params)
 		if hit then
 			grounded += 1
 			local comp = reach + 2.2 - ball - hit.Distance
-			Drive.comp[name] = comp - SAG
+			Drive.comp[name] = comp - FEEL.Sag - FEEL.Ride
+			squeeze[name] = comp
 			local pv = root:GetVelocityAtPosition(hubPos)
 			local n = hit.Normal:Dot(up) > 0.9 and hit.Normal or up
 			ground += n
-			-- softer when a bump pushes the wheel up, firmer when the car comes back down
+			-- a spring, a damper that works harder on the way back down, and a bar that lets the other side help in a corner
 			local rise = pv:Dot(up)
-			local load = k * comp - damp * (rise < 0 and 0.72 or 1.3) * rise
-			if comp > SAG * 2.1 then
-				load += (comp - SAG * 2.1) * k * 3
-			end
+			local load = k * comp - damp * (rise < 0 and FEEL.Bump or FEEL.Rebound) * rise
+			load += k * FEEL.Bar * (comp - was[name:sub(1, 1) .. (name:sub(2, 2) == "L" and "R" or "L")])
 			load = math.clamp(load, 0, weight * 4.5)
+			-- the end stop: whatever is left of the way decides how hard it has to brake, and it never throws the car back
+			local rest = FEEL.Sag + FEEL.Ride + room(w.r) - comp
+			if rest < 0.22 and rise < 0 then
+				load += mass / 4 * math.min(rise * rise / (2 * math.max(rest, 0.03)), -rise / dt * 0.8)
+			end
+			if rest < 0 then
+				load += k * 4 * -rest
+			end
 			local dir = w.front and fcf:VectorToWorldSpace(fwd) or fwd
 			dir = (dir - n * dir:Dot(n)).Unit
 			local side = dir:Cross(n)
@@ -844,10 +883,13 @@ local function step(dt: number)
 			local hill = mass / 4 * g * dir.Y
 			w.force.Force = (c.tow and n or up) * load + dir * (fx + hill * (parked and 1 or dir.Y * v > 0 and 1.02 or 0.85)) + side * (fy + mass / 4 * g * side.Y * n.Y * (parked and 1 or 0.9))
 		else
-			Drive.comp[name] = Util.approach(Drive.comp[name], -SAG, dt * 4)
+			Drive.comp[name] = Util.approach(Drive.comp[name], -FEEL.Droop, dt * 5)
+			squeeze[name] = 0
 			w.force.Force = Vector3.zero
 		end
 	end
+	c.squeeze = squeeze
+	c.tilt = grounded > 0 and ground.Magnitude > 0.1 and ground.Unit.Y or 1
 	-- A rock, a kerb stone, the nose of a low wall: the momentum carries the car up and over it. Real walls stay walls.
 	c.hop = (c.hop or 0) - dt
 	if speed > 12 and grounded > 0 and c.hop <= 0 and v > 0 then

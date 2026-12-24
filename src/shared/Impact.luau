@@ -31,6 +31,17 @@ function Impact.through(speed: number, need: number, share: number): number
 	return math.sqrt(math.max(speed * speed - need * need, 0)) * (1 - share)
 end
 
+-- Does the driver go through the windshield? Only head first into something that does not give way, at more than 100 mph.
+-- ahead: how much of the hit came from straight in front, 1 is all of it
+function Impact.flies(hard: number, kind: number?, ahead: number): boolean
+	return hard >= 128 and (kind == Impact.POLE or kind == Impact.WALL) and ahead > 0.8
+end
+
+-- The speed a car bounces back with. Nearly all of the energy goes into bending metal
+function Impact.back(hard: number): number
+	return math.clamp(hard * 0.07, 2, 11)
+end
+
 -- What kind of thing is this to a car that runs into it?
 function Impact.kindOf(p: Instance?): number
 	if not p or not p:IsA("BasePart") then

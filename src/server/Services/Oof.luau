@@ -1,35 +1,89 @@
 --[[
-	Oof: going down without being shot. The hardest crashes throw the driver through the windshield, and an exploding car
-	takes whoever sits in it. The body goes limp, a few seconds later the player is back right where it happened, behind
-	the wheel. It costs time, never money.
+	Oof: going down. Head first into something solid at more than 100 mph throws the driver out through the windshield.
+	An exploding car takes whoever sits in it, they stay in their seat. The body goes limp (see the client's Limp), and a
+	few seconds later the player is back right where it happened, behind the wheel. It costs time, never money.
 ]]
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
-local Config = require(Shared.Config)
 local Impact = require(Shared.Impact)
 local Net = require(Shared.Net)
-local Ragdoll = require(script.Parent.Ragdoll)
 local Vehicles = require(script.Parent.Vehicles)
 
 local V3 = Vector3.new
 local Oof = {}
-local thrown: { [Model]: Vector3 } = {} -- [character] = the speed it flies off with
+local FAR = 500 -- studs from which others get to see it
+local pushed: { [Model]: Vector3 } = {} -- [character] = the speed it falls over with
 
 local lines = {
 	[Impact.POLE] = { "The tree won.", "It was there first.", "Trees don't move over." },
 	[Impact.WALL] = { "The wall didn't move.", "Seat belts exist.", "Straight through the windshield." },
 }
 
--- why: the line under the big word. push: the speed the body flies off with
-function Oof.down(player: Player, why: string, push: Vector3?)
+local function show(char: Model, vel: Vector3, car: Model?)
+	local at = char:GetPivot().Position
+	for _, p in Players:GetPlayers() do
+		local pos = Vehicles.position(p)
+		if p.Character == char or pos and (pos - at).Magnitude < FAR then
+			Net.send(p, "Limp", char, vel, car)
+		end
+	end
+end
+
+-- Fixes the body in the pose it has right now, to a car or to the spot it is on. The head drops
+local function hold(char: Model, to: BasePart?)
+	char:SetAttribute("Limp", true)
+	local parts = {}
+	for _, d in char:GetDescendants() do
+		if d:IsA("AnimationConstraint") or d:IsA("Motor6D") or d:IsA("BallSocketConstraint") then
+			d.Enabled = false
+		elseif d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	local head = char:FindFirstChild("Head")
+	if to and head and head:IsA("BasePart") then
+		local neck = head.CFrame * CFrame.new(0, -head.Size.Y / 2, 0)
+		local nod = neck * CFrame.Angles(math.rad(-38), 0, math.rad(9)) * neck:Inverse()
+		for _, d in char:GetDescendants() do
+			if d:IsA("BasePart") and (d == head or d.Parent and d.Parent:IsA("Accessory")) then
+				d.CFrame = nod * d.CFrame
+			end
+		end
+	end
+	for _, p in parts do
+		p.CanCollide, p.CanTouch = false, false
+		if to then
+			p.Massless = true
+			local w = Instance.new("Weld")
+			w.Name, w.Part0, w.Part1 = "Hold", to, p
+			w.C0 = to.CFrame:ToObjectSpace(p.CFrame)
+			w.Parent = p
+		else
+			p.Anchored = true
+		end
+	end
+end
+
+-- why: the line under the big word. vel: how fast they fly out of the car, or fall over on foot. Without it somebody in
+-- a car stays in their seat
+function Oof.down(player: Player, why: string, vel: Vector3?)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum or hum.Health <= 0 then
+	if not char or not hum or hum.Health <= 0 or char:GetAttribute("Limp") then
 		return
 	end
-	thrown[char] = push or V3(0, 10, 0)
-	Vehicles.eject(player)
+	local seat = hum.SeatPart
+	local car = seat and seat:FindFirstAncestorOfClass("Model")
+	if car and car.PrimaryPart then
+		hold(char, car.PrimaryPart)
+		if vel then
+			show(char, vel, car)
+		end
+	else
+		pushed[char] = vel or V3(0, 4, 0)
+	end
 	Net.send(player, "Oof", why)
 	hum.Health = 0
 end
@@ -39,14 +93,27 @@ local function onCharacter(char: Model)
 	if not hum or not hum:IsA("Humanoid") then
 		return
 	end
-	Ragdoll.ready(hum)
+	hum.BreakJointsOnDeath = false
+	hum.RequiresNeck = false
 	hum.Died:Once(function()
-		Ragdoll.on(char, thrown[char])
-		thrown[char] = nil
+		if not char:GetAttribute("Limp") and char.PrimaryPart then
+			-- on foot, whatever it was
+			local was = char.PrimaryPart.AssemblyLinearVelocity
+			hold(char)
+			show(char, pushed[char] or V3(was.X, 4, was.Z))
+		end
+		pushed[char] = nil
 	end)
 end
 
 function Oof.start()
+	-- bodies touch the ground, walls and cars, but not each other, people or small loose things
+	if not PhysicsService:IsCollisionGroupRegistered("Body") then
+		PhysicsService:RegisterCollisionGroup("Body")
+	end
+	for _, other in { "Body", "People", "Npc", "NoCars" } do
+		PhysicsService:CollisionGroupSetCollidable("Body", other, false)
+	end
 	local function join(player: Player)
 		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then
@@ -57,13 +124,17 @@ function Oof.start()
 	for _, p in Players:GetPlayers() do
 		join(p)
 	end
-	-- a hit so hard that nobody stays in the seat
-	Vehicles.hardHit = function(player: Player, hard: number, kind: number, vel: Vector3)
-		if hard < Config.OofSpeed or not lines[kind] or player:GetAttribute("Opening") then
+	-- side: how much of the hit came from straight ahead, 1 is all of it
+	Vehicles.hardHit = function(player: Player, model: Model, hard: number, kind: number, ahead: number, vel: Vector3)
+		if player:GetAttribute("Opening") or not Impact.flies(hard, kind, ahead) then
 			return
 		end
 		local list = lines[kind]
-		Oof.down(player, list[math.random(#list)], V3(vel.X, 0, vel.Z) * 0.35 + V3(0, 34, 0))
+		for _, p in Players:GetPlayers() do
+			if Vehicles.of(p) == model then
+				Oof.down(p, list[math.random(#list)], vel)
+			end
+		end
 	end
 end
 

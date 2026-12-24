@@ -18,6 +18,7 @@ local rgb = Color3.fromRGB
 local Blast = {}
 local rng = Random.new()
 local FAR = 900 -- studs from which an explosion is worth showing
+local pace = 1 / 60 -- how long a frame takes here, on average
 
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -94,6 +95,11 @@ end
 
 -- ----------------------------------------------------------- exploding
 
+-- how many of n particles this device should show: all of them when it runs smoothly, a third when it struggles
+local function some(n: number): number
+	return math.ceil(n * math.clamp(1.6 - pace * 38, 0.34, 1))
+end
+
 local function chunk(at: Vector3, src: BasePart?, size: Vector3, color: Color3)
 	local p: BasePart
 	if src then
@@ -106,7 +112,7 @@ local function chunk(at: Vector3, src: BasePart?, size: Vector3, color: Color3)
 	end
 	p.Color = color
 	p.CollisionGroup = "Npc"
-	p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = true, false, false, false
+	p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = true, false, false, false, false
 	p.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.6, 0.35)
 	p.CFrame = CFrame.new(at + V3(rng:NextNumber(-3, 3), rng:NextNumber(1, 3), rng:NextNumber(-3, 3))) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 	local a = rng:NextNumber(0, math.pi * 2)
@@ -132,7 +138,8 @@ local function char(model: Model)
 	end
 end
 
-function Blast.boom(at: Vector3, model: Model?)
+-- hop, turn: only for the device that works the wreck out
+function Blast.boom(at: Vector3, model: Model?, hop: Vector3?, turn: Vector3?)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local d = (at - eye).Magnitude
 	if d > FAR then
@@ -143,21 +150,23 @@ function Blast.boom(at: Vector3, model: Model?)
 	a.Parent = workspace.Terrain
 	Debris:AddItem(a, 8)
 	-- a white flash, then a ball of fire that rolls upwards and turns into smoke
-	emitter(a, { Texture = SPARK, Enabled = false, Lifetime = NumberRange.new(0.1, 0.16), Speed = NumberRange.new(0), Size = grow(30, 8), Transparency = fade(0.1, 0.3), Color = ColorSequence.new(rgb(255, 244, 214)), LightEmission = 1, LightInfluence = 0 }):Emit(3)
+	emitter(a, { Texture = SPARK, Enabled = false, Lifetime = NumberRange.new(0.1, 0.16), Speed = NumberRange.new(0), Size = grow(30, 8), Transparency = fade(0.1, 0.3), Color = ColorSequence.new(rgb(255, 244, 214)), LightEmission = 1, LightInfluence = 0 }):Emit(2)
 	emitter(a, {
 		Texture = FIRE, Enabled = false, Lifetime = NumberRange.new(0.45, 1.05), Speed = NumberRange.new(10, 40), SpreadAngle = Vector2.new(180, 180), Drag = 4, Acceleration = V3(0, 26, 0),
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 5), NumberSequenceKeypoint.new(0.35, 13), NumberSequenceKeypoint.new(1, 6) }), Transparency = fade(0.05, 0.55),
 		Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 236, 170)), ColorSequenceKeypoint.new(0.4, rgb(255, 134, 36)), ColorSequenceKeypoint.new(1, rgb(96, 30, 12)) }),
 		LightEmission = 0.9, LightInfluence = 0, RotSpeed = NumberRange.new(-120, 120), Rotation = NumberRange.new(0, 360),
-	}):Emit(34)
+	}):Emit(some(20))
 	emitter(a, {
 		Texture = SMOKE, Enabled = false, Lifetime = NumberRange.new(2.2, 4.6), Speed = NumberRange.new(6, 24), SpreadAngle = Vector2.new(80, 80), Drag = 1.6, Acceleration = V3(0, 9, 0),
-		Size = grow(6, 26), Transparency = fade(0.2, 0.35), Color = ColorSequence.new(rgb(44, 41, 40), rgb(74, 73, 74)), LightInfluence = 0.9, RotSpeed = NumberRange.new(-40, 40), Rotation = NumberRange.new(0, 360),
-	}):Emit(26)
+		-- it rolls in once the fire is through
+		Size = grow(6, 26), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.95), NumberSequenceKeypoint.new(0.26, 0.5), NumberSequenceKeypoint.new(0.6, 0.66), NumberSequenceKeypoint.new(1, 1) }),
+		Color = ColorSequence.new(rgb(74, 70, 68), rgb(120, 118, 118)), LightInfluence = 0.9, ZOffset = -1, RotSpeed = NumberRange.new(-40, 40), Rotation = NumberRange.new(0, 360),
+	}):Emit(some(11))
 	emitter(a, {
 		Texture = SPARK, Enabled = false, Lifetime = NumberRange.new(0.6, 1.5), Speed = NumberRange.new(46, 120), SpreadAngle = Vector2.new(85, 85), Acceleration = V3(0, -110, 0), Drag = 0.6,
 		Size = grow(0.55, 0.06), Color = ColorSequence.new(rgb(255, 220, 130), rgb(255, 96, 20)), LightEmission = 1, LightInfluence = 0, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = NumberSequence.new(1.8),
-	}):Emit(70)
+	}):Emit(some(32))
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Brightness = rgb(255, 176, 96), 60, 14
 	lamp.Parent = a
@@ -169,7 +178,7 @@ function Blast.boom(at: Vector3, model: Model?)
 	end)
 	Drive.shake = math.max(Drive.shake, math.clamp(1.9 - d / 110, 0, 1.6))
 	if d < 420 then
-		for _ = 1, 9 do
+		for _ = 1, some(6) do
 			chunk(at, nil, V3(rng:NextNumber(0.6, 2.2), 0.12, rng:NextNumber(0.5, 1.4)), rgb(40, 38, 37))
 		end
 		local visual = model and model:FindFirstChild("Visual")
@@ -181,6 +190,12 @@ function Blast.boom(at: Vector3, model: Model?)
 	end
 	if model then
 		char(model)
+		local root = model.PrimaryPart
+		if hop and root then
+			-- once the driver's seat is empty the car is nobody's for a moment
+			task.wait()
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = hop, turn or Vector3.zero
+		end
 	end
 end
 
@@ -211,10 +226,11 @@ function Blast.start()
 	CollectionService:GetInstanceRemovedSignal("Car"):Connect(function(m)
 		out(m :: Model)
 	end)
-	Net.on("Boom", function(at: Vector3, model: Model?)
-		Blast.boom(at, model)
+	Net.on("Boom", Blast.boom)
+	RunService.PreRender:Connect(function(dt)
+		pace += (dt - pace) * 0.05
+		step()
 	end)
-	RunService.PreRender:Connect(step)
 end
 
 return Blast

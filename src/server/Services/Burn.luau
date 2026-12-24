@@ -42,20 +42,35 @@ local function explode(model: Model, by: Player?, last: Player?)
 		return
 	end
 	local at = root.Position
-	for _, p in Players:GetPlayers() do
-		local pos = Vehicles.position(p)
-		if pos and (pos - at).Magnitude < 1100 then
-			Net.send(p, "Boom", at, model)
-		end
-		if Vehicles.of(p) == model then
-			Oof.down(p, "Your car blew up with you in it.", V3(math.random(-16, 16), 58, math.random(-16, 16)))
-		end
-	end
 	for _, n in { "Burn", "Siren", "Lights", "High", "Horn", "Signal" } do
 		model:SetAttribute(n, nil)
 	end
 	model:SetAttribute("Burnt", true)
 	model:SetAttribute("Wrecked", true)
+	-- The wreck hops and comes down again. With somebody at the wheel their device works that out, so it runs smoothly
+	-- for whoever sees it from closest
+	local driver = Vehicles.driver(model)
+	local hop = V3(math.random(-5, 5), 40, math.random(-5, 5))
+	local turn = V3(math.random(-18, 18) / 10, math.random(-9, 9) / 10, math.random(-22, 22) / 10)
+	for _, p in Players:GetPlayers() do
+		local pos = Vehicles.position(p)
+		if pos and (pos - at).Magnitude < 1100 then
+			Net.send(p, "Boom", at, model, p == driver and hop or nil, turn)
+		end
+		if Vehicles.of(p) == model then
+			Oof.down(p, "Your car blew up with you in it.")
+		end
+	end
+	root.Anchored = false
+	if not driver then
+		pcall(root.SetNetworkOwner, root, nil)
+		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = hop, turn
+	end
+	task.delay(3, function()
+		if model.Parent and model:GetAttribute("Burnt") then
+			root.Anchored = true -- it burns out where it came down
+		end
+	end)
 
 	-- everybody else's car gets pushed away. It only gets really hurt if the two are allowed to fight
 	for _, m in Vehicles.folder:GetChildren() do
@@ -95,11 +110,6 @@ local function explode(model: Model, by: Player?, last: Player?)
 		end
 	end
 
-	-- the wreck hops, comes down and burns out
-	root.Anchored = false
-	pcall(root.SetNetworkOwner, root, nil)
-	root.AssemblyLinearVelocity = V3(math.random(-6, 6), 44, math.random(-6, 6))
-	root.AssemblyAngularVelocity = V3(math.random(-20, 20) / 10, math.random(-10, 10) / 10, math.random(-24, 24) / 10)
 	if not Npc.ours(model) then
 		task.delay(STAYS, function()
 			if model.Parent then

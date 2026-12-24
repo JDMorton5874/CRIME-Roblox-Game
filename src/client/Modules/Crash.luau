@@ -172,6 +172,10 @@ end
 
 -- Back to how it left the factory
 function Crash.smooth(model: Model)
+	local glass = model:FindFirstChild("Visual") and (model :: any).Visual:FindFirstChild("Glass")
+	if glass and glass:IsA("BasePart") then
+		glass.LocalTransparencyModifier = 0
+	end
 	local b = bent[model]
 	if not b then
 		return
@@ -348,6 +352,19 @@ State.on("impact", function(i)
 	end
 	if mine or i.hard > 14 then
 		Net.send("Dent", mine or "", i.at, i.hard)
+	end
+end)
+
+-- somebody left through the windshield: no window survives that
+State.on("windshield", function(w)
+	local visual = w.model:FindFirstChild("Visual")
+	local glass = visual and visual:FindFirstChild("Glass")
+	if glass and glass:IsA("BasePart") then
+		glass.LocalTransparencyModifier = 0.82
+	end
+	Audio.at("glass", w.at, 1, 0.9)
+	for _ = 1, 16 do
+		piece(w.at + V3(rng:NextNumber(-2.4, 2.4), rng:NextNumber(-0.8, 0.6), rng:NextNumber(-1, 1)), w.vel * rng:NextNumber(0.25, 0.8) + V3(rng:NextNumber(-9, 9), rng:NextNumber(2, 16), rng:NextNumber(-9, 9)), V3(rng:NextNumber(0.12, 0.42), 0.05, rng:NextNumber(0.12, 0.42)), rgb(196, 222, 232), Enum.Material.Glass, 0.35)
 	end
 end)
 

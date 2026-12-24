@@ -499,6 +499,10 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	end
 	local hard = into.Magnitude
 	into = into.Unit
+	local before = c.lastVel
+	-- how fast it ran into it. What the physics threw it back with does not count
+	local along = before:Dot(into)
+	hard = math.min(hard, math.max(along, 0) + Impact.back(along))
 	local halfL, halfW = (model:GetAttribute("Length") or 19) / 2, root.Size.X / 2 + 0.15
 	local fwd, right = cf.LookVector, cf.RightVector
 	local across = into:Cross(V3(0, 1, 0))
@@ -574,7 +578,6 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 	if other and closing > 28 then
 		-- m1 v1 + m2 v2 = m1 v1' + m2 v2': the heavier car keeps more of its speed
 		local m1, m2 = root.AssemblyMass, other.PrimaryPart.AssemblyMass / (other.Parent == npc and 0.42 or 1) -- (traffic is built lighter than it looks)
-		local before = c.lastVel
 		local restitution = 0.3
 		local j = (1 + restitution) * closing / (1 / m1 + 1 / m2)
 		push = into * math.min(j / m2, 120)
@@ -584,13 +587,14 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		-- For a blink both cars move as one while the metal folds. The other car belongs to the server, so it needs that
 		-- blink to get going. Then this car gets back what the momentum left it.
 		local was = other.PrimaryPart.AssemblyLinearVelocity:Dot(into)
-		local along = before:Dot(into) - j / m1
-		root.AssemblyLinearVelocity = before + into * (math.min(along, was + 4) - before:Dot(into))
+		local after = along - j / m1
+		root.AssemblyLinearVelocity = before + into * (math.min(after, was + 4) - along)
 		c.hitOther, c.hitAt = other, os.clock()
-		c.crush = { other = other.PrimaryPart, into = into, along = along, from = was + push.Magnitude * 0.4, left = 0.6 }
+		c.crush = { other = other.PrimaryPart, into = into, along = after, from = was + push.Magnitude * 0.4, left = 0.6 }
 	elseif not other then
 		-- most of the energy goes into bending metal, only a little comes back
-		root.AssemblyLinearVelocity = vel - into * hard * 0.1
+		local now = vel:Dot(into)
+		root.AssemblyLinearVelocity = vel + into * (math.max(now - hard * 0.1, -Impact.back(hard)) - now)
 	end
 
 	if hard > 40 then
@@ -603,7 +607,7 @@ local function smash(c, cf: CFrame, vel: Vector3, shock: Vector3)
 		c.loose, c.throw = 0, 0
 	end
 	stall(c, hard, other ~= nil)
-	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin, kind = kind })
+	later(State.fire, "impact", { model = model, at = at, into = into, hard = hard, vel = root.AssemblyLinearVelocity, other = other, push = push, spin = spin, kind = kind, before = before })
 	c.lastVel = root.AssemblyLinearVelocity
 	return true
 end
@@ -1115,7 +1119,11 @@ local function step(dt: number)
 		shock = Util.flat(shock)
 	end
 	local hitBy = shock.Magnitude
-	if hitBy > 15 and c.lastVel.Magnitude > 13 and os.clock() > (c.quiet or 0) then
+	local struck = hitBy > 15 and c.lastVel.Magnitude > 13 and os.clock() > (c.quiet or 0)
+	-- at high speed the physics needs two steps for one hit, so it is looked at when it is over
+	local early = struck and not c.early
+	c.early = early
+	if struck and not early then
 		local done = smash(c, cf, vel, shock)
 		if done ~= false then
 			c.quiet = os.clock() + 0.35
@@ -1132,7 +1140,9 @@ local function step(dt: number)
 			v = vel:Dot(fwd)
 		end
 	end
-	c.lastVel = vel
+	if not early then
+		c.lastVel = vel
+	end
 	c.lastV = v
 	-- how fast it was in the last tenth of a second, to know what it was like before a hit
 	c.trace = c.trace or {}

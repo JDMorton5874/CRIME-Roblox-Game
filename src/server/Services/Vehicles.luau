@@ -404,7 +404,7 @@ function Vehicles.wire(model: Model)
 					model:SetAttribute("Driver", nil)
 					model:SetAttribute("Horn", nil)
 					model:SetAttribute("Nitro", nil)
-					if model.Parent then
+					if model.Parent and not model:GetAttribute("Burnt") then
 						Vehicles.park(model)
 					end
 					for _, fn in exitHooks do
@@ -661,7 +661,7 @@ end
 -- ----------------------------------------------------------- damage
 
 Vehicles.onWreck = nil :: ((Model, number) -> ())? -- given by Burn: what happens when nothing is left of a car
-Vehicles.hardHit = nil :: ((Player, number, number, Vector3) -> ())? -- given by Oof
+Vehicles.hardHit = nil :: ((Player, Model, number, number, number, Vector3) -> ())? -- given by Oof
 
 function Vehicles.hurt(model: Model, amount: number)
 	local hp = model:GetAttribute("Hp") or 100
@@ -844,7 +844,7 @@ local function watchFeet(player: Player)
 	local now, char = os.clock(), player.Character
 	local root = not driving[player] and char and char.PrimaryPart
 	local hum = root and char:FindFirstChildOfClass("Humanoid")
-	if not root or not hum or hum.SeatPart then
+	if not root or not hum or hum.SeatPart or hum.Health <= 0 then
 		feet[player] = nil
 		return
 	end
@@ -932,9 +932,10 @@ function Vehicles.start()
 		end
 		local kind, side = tonumber(n[8]) or Impact.WALL, Impact.side(tonumber(n[6]) or 1)
 		Vehicles.crashed(m, hard, kind, side)
-		local w = watch[m]
-		if side == "front" and Vehicles.hardHit and w then
-			Vehicles.hardHit(player, hard, kind, w.vel)
+		if side == "front" and Vehicles.hardHit then
+			-- the hit points back at the car, so the way it was going is the other way round
+			local way = root.CFrame:VectorToWorldSpace(V3(tonumber(n[4]) or 0, 0, tonumber(n[6]) or 1))
+			Vehicles.hardHit(player, m, hard, kind, tonumber(n[6]) or 0, -Util.flat(way).Unit * hard * 0.93)
 		end
 		if hard < 14 then
 			return

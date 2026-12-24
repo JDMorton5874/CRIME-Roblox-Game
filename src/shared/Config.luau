@@ -36,7 +36,6 @@ Config.HeatLose = { 6, 8, 9, 11, 13 } -- seconds out of sight to lose one star, 
 Config.SightRange = 190
 Config.BustRange = 26
 Config.BustSpeed = 9 -- mph
-Config.OofSpeed = 150 -- a hit that takes this much speed (125 mph) throws the driver out of the car
 Config.CatchSpeed = 14 -- mph, faster than this the county cannot arrest you, however long they watch
 Config.BustTime = 4.5 -- seconds with a cop inside your circle
 Config.WatchTime = 40 -- seconds in plain sight until they have you anyway

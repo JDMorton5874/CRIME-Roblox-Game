@@ -188,7 +188,7 @@ local function build(id: string, cf: CFrame, o: any)
 	end)
 	local u = {
 		model = model, root = root, rootY = model:GetAttribute("RootY") + Config.Feel.Ride, kind = o.role, queue = {}, speed = 0, hp = 100, lane = 1, edge = 1, forward = true,
-		born = os.clock(), stuck = 0, pos = root.Position, dir = Util.flat(cf.LookVector).Unit, body = Chassis.new(model, holder, o.role), k = 0, go = 0, pull = 20, limp = 0,
+		born = os.clock(), stuck = 0, pos = root.Position, dir = Util.flat(cf.LookVector).Unit, way = Util.flat(cf.LookVector).Unit, body = Chassis.new(model, holder, o.role), k = 0, go = 0, pull = 20, limp = 0,
 	}
 	table.insert(units, u)
 	byModel[model] = u
@@ -424,7 +424,7 @@ local function steer(u, goal: Vector3, want: number, dt: number, accel: number, 
 		if u.jam > (waits and 1.1 or 0.25) and (other.back or 0) <= 0 and backUp(u, goal, 1.1) then
 			u.jam = 0
 		end
-	elseif u.jam > 0.9 and u.blocked or u.jam > 2.2 then
+	elseif u.jam > 0.9 then -- in that time every car gets going, so this one is stuck on something
 		u.jam = 0
 		backUp(u, goal, 1.3)
 	end
@@ -1026,7 +1026,7 @@ local function sense(u)
 	if u.dead or not root.Parent then
 		return
 	end
-	local pos, dir = Late.pose(root, Late.of(u.owner))
+	local pos, dir, vel = Late.pose(root, Late.of(u.owner))
 	if u.owner then
 		local way = pos - root.Position
 		if way.Magnitude > 3 then
@@ -1040,6 +1040,13 @@ local function sense(u)
 	u.pos, u.dir = pos, dir
 	local look = Util.flat(root.CFrame.LookVector)
 	u.speed = look.Magnitude > 0.05 and root.AssemblyLinearVelocity:Dot(look.Unit) or 0
+	-- Which way it really moves. In a corner every car drifts a little to the outside of where its nose points, in a slide a
+	-- lot. A driver who steers by the nose thinks he makes the turn and runs wide
+	local drift = 0
+	if u.speed > 14 and vel.Magnitude > 14 then
+		drift = math.clamp(math.atan2(dir:Cross(vel).Y, dir:Dot(vel)), -Pilot.Drift, Pilot.Drift)
+	end
+	u.way = drift == 0 and dir or CFrame.fromAxisAngle(UP, drift):VectorToWorldSpace(dir)
 end
 
 local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }

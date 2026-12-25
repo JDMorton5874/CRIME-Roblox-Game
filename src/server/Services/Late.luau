@@ -17,17 +17,18 @@ function Late.of(player: Player?): number
 	return player and known[player] or 0
 end
 
--- Where a body will be in `t` seconds if it goes on along the bend it is in, and which way it will look. Both flat ways
-function Late.pose(root: BasePart, t: number): (Vector3, Vector3)
+-- Where a body will be in `t` seconds if it goes on along the bend it is in, which way it will look, and how it will move
+function Late.pose(root: BasePart, t: number): (Vector3, Vector3, Vector3)
 	local pos, look, v = root.Position, root.CFrame.LookVector, root.AssemblyLinearVelocity
 	look = V3(look.X, 0, look.Z)
 	look = look.Magnitude > 0.05 and look.Unit or V3(0, 0, -1)
+	local flat = V3(v.X, 0, v.Z)
 	if t <= 0.01 then
-		return pos, look
+		return pos, look, flat
 	end
 	local turn = math.clamp(root.AssemblyAngularVelocity.Y * t, -0.7, 0.7)
-	local way = CFrame.fromAxisAngle(UP, turn / 2):VectorToWorldSpace(V3(v.X, 0, v.Z)) * t
-	return pos + way + V3(0, v.Y * t, 0), CFrame.fromAxisAngle(UP, turn):VectorToWorldSpace(look)
+	local half, all = CFrame.fromAxisAngle(UP, turn / 2), CFrame.fromAxisAngle(UP, turn)
+	return pos + half:VectorToWorldSpace(flat) * t + V3(0, v.Y * t, 0), all:VectorToWorldSpace(look), all:VectorToWorldSpace(flat)
 end
 
 Players.PlayerRemoving:Connect(function(player)

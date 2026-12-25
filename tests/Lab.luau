@@ -412,11 +412,16 @@ function Lab.client(car: string): { [string]: any }
 				end
 			end
 		end
-		local kinds = {}
-		for k in tostring(wrong):gmatch("%-%-%- %d+s (%u+)") do
-			kinds[k] = (kinds[k] or 0) + 1
+		-- what they ran into: you, each other, or something that stands there
+		local kinds = { you = 0, cars = 0, things = 0, WIDE = 0 }
+		for k, near in tostring(wrong):gmatch("%-%-%- %d+s (%u+)[^:]*:([^\n]*)") do
+			if k == "HIT" then
+				k = near:find(car, 1, true) and "you" or (near:find("Trunk") or near:find("Building") or near:find("Block %d")) and "things" or "cars"
+			end
+			kinds[k] += 1
 		end
-		return string.format("%d s, %d stars, you %.0f mph, ping %.0f: %.1f cruisers, first %.0f studs away, second %.0f, first within 60/110/200: %.0f/%.0f/%.0f %% | HIT %d WIDE %d | stars now %s, hp %s", secs, stars, own / n, me:GetNetworkPing() * 1000, count / n, first / n, second / n, sum[1] / n * 100, sum[2] / n * 100, sum[3] / n * 100, kinds.HIT or 0, kinds.WIDE or 0, tostring(me:GetAttribute("Heat")), tostring(L.mine() and L.mine():GetAttribute("Hp")))
+		local hours = count / n * secs / 3600 -- how long all of them drove together
+		return string.format("%d s, %d stars, you %.0f mph, ping %.0f: %.1f cruisers, first %.0f studs away, second %.0f, first within 60/110/200: %.0f/%.0f/%.0f %% | hit you %d, cars %d, THINGS %d (%.0f in an hour), WIDE %d | stars now %s, hp %s", secs, stars, own / n, me:GetNetworkPing() * 1000, count / n, first / n, second / n, sum[1] / n * 100, sum[2] / n * 100, sum[3] / n * 100, kinds.you, kinds.cars, kinds.things, kinds.things / hours, kinds.WIDE, tostring(me:GetAttribute("Heat")), tostring(L.mine() and L.mine():GetAttribute("Hp")))
 	end
 
 	L.B("ask Starter Pocket")

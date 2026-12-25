@@ -15,7 +15,9 @@ local Pilot = {}
 Pilot.Grip = 80 -- studs per second squared a car holds in a corner. u.skill multiplies it
 Pilot.Radius = 15 -- the tightest circle
 Pilot.Brakes = 58
+Pilot.Drift = 0.35 -- how far away from its nose a car can move and still be steered by that, in radians
 local WIDE = 8.4 -- two cars closer than this touch
+local BODY = V3(9.2, 3, 2) -- what has to fit through, well above every kerb
 local FAN = { 0, 0.16, -0.16, 0.36, -0.36, 0.64, -0.64, 1, -1 }
 local TIMES = { 0.2, 0.45, 0.75, 1.1, 1.6, 2.2 }
 
@@ -81,7 +83,7 @@ local function look(u, pos, left, k, reach, speed, near): (number, boolean, any?
 			break
 		end
 		-- the front half of the car is what arrives first
-		local p = onPath(pos, u.dir, left, k, math.min(s, reach) + 5)
+		local p = onPath(pos, u.way, left, k, math.min(s, reach) + 5)
 		for _, c in near do
 			local d = toCar(p, c.pos + c.vel * t, c.dir)
 			if d < WIDE and d < c.now - 0.4 and s < free then
@@ -94,27 +96,32 @@ local function look(u, pos, left, k, reach, speed, near): (number, boolean, any?
 	end
 	local a = pos - V3(0, u.rootY, 0)
 	local off = false
-	for i = 1, 2 do
-		local s = reach * i / 2
-		if s - reach / 2 >= free then
+	local parts = math.abs(k) * reach > 0.9 and 3 or 2 -- the tighter the bend, the shorter the straight pieces
+	local piece = reach / parts
+	for i = 1, parts do
+		local s = piece * i
+		if s - piece >= free then
 			break
 		end
-		local b = onPath(pos, u.dir, left, k, s)
+		local b = onPath(pos, u.way, left, k, s)
 		local ground = workspace:Raycast(V3(b.X, a.Y + 10, b.Z), V3(0, -44, 0), floor)
-		if not ground or math.abs(ground.Position.Y - a.Y) > reach / 2 * 0.62 + 1.5 then
-			free, by = math.min(free, s - reach / 2), nil -- a hole or a cliff
+		if not ground or math.abs(ground.Position.Y - a.Y) > piece * 0.62 + 1.5 then
+			free, by = math.min(free, s - piece), nil -- a hole or a cliff
 			break
 		end
 		off = off or ground.Instance == workspace.Terrain
 		b = ground.Position
 		local from = a + V3(0, 4.7, 0)
-		local wall = workspace:Spherecast(from, 3.3, b + V3(0, 4.7, 0) - from, solid)
-		if wall and wall.Normal.Y < 0.5 then
-			local room = s - reach / 2 + wall.Distance
-			if room < free then
-				free, by = room, nil
+		local to = b + V3(0, 4.7, 0)
+		if (to - from).Magnitude > 0.5 then
+			local wall = workspace:Blockcast(CFrame.lookAt(from, to), BODY, to - from, solid)
+			if wall and wall.Normal.Y < 0.5 then
+				local room = s - piece + wall.Distance
+				if room < free then
+					free, by = room, nil
+				end
+				break
 			end
-			break
 		end
 		a = b
 	end
@@ -142,15 +149,16 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 	end
 	u.thinkAt = now + 0.09
 	local pos, speed = u.pos, math.max(math.abs(u.speed), 9)
-	local left = UP:Cross(u.dir)
+	local way = u.way
+	local left = UP:Cross(way)
 	local most = math.min(1 / Pilot.Radius, Pilot.Grip * (u.skill or 1) / (speed * speed))
 	local to = Util.flat(goal - pos)
 	local dist = math.max(to.Magnitude, 0.1)
-	local angle = math.atan2(u.dir:Cross(to).Y, u.dir:Dot(to))
+	local angle = math.atan2(way:Cross(to).Y, way:Dot(to))
 	-- the circle that goes exactly through the goal. To turn around it picks a side once and stays with it
 	local ideal
 	if math.abs(angle) > 1.5 then
-		u.turning = u.turning or (math.abs(angle) < 2.2 and math.sign(angle) or roomier(pos, u.dir, left))
+		u.turning = u.turning or (math.abs(angle) < 2.2 and math.sign(angle) or roomier(pos, way, left))
 		ideal = u.turning * most
 	else
 		u.turning = nil

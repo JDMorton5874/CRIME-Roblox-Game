@@ -119,10 +119,9 @@ local function hit(p: MeshPart, car: Model, root: BasePart, vel: Vector3, own: b
 	c:ClearAllChildren()
 	c.LocalTransparencyModifier = 0
 	c.Anchored, c.CanCollide, c.Massless = false, true, false
-	c.CollisionGroup = "Npc" -- it never stops the car that is right on top of it
+	c.CanQuery, c.CanTouch = false, false
+	c.CollisionGroup = "Loose" -- it never stops the car that is right on top of it
 	c.CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.6, 0.15)
-	local n = Instance.new("NoCollisionConstraint")
-	n.Part0, n.Part1, n.Parent = c, car:FindFirstChild("BodyBox") or root, c
 	local away = (V3(at.X, 0, at.Z) - V3(root.Position.X, 0, root.Position.Z))
 	away = away.Magnitude > 0.1 and away.Unit or vel.Unit
 	c.Parent = workspace

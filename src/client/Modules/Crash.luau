@@ -308,6 +308,7 @@ State.on("impact", function(i)
 	own(mine, i.model)
 	local theirs = i.other and dentText(i.other, i.at, i.into, i.hard * 1.1)
 	if i.other then
+		Wreck.hit(i.other, i.at, i.into, i.other.PrimaryPart.AssemblyLinearVelocity + i.push * 0.6, i.hard)
 		own(theirs, i.other)
 		if i.push.Magnitude > 1 and i.other:GetAttribute("Kind") ~= "parked" then
 			Net.send("Knock", i.other, i.push, i.spin, theirs)

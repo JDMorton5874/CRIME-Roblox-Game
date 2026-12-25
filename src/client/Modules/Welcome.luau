@@ -186,7 +186,7 @@ local function tip(text: string, keys: { any }?, time: number?)
 			while me:GetAttribute("Mission") or State.opening or Missions.busy() do
 				task.wait(1) -- somebody else is talking
 			end
-			local q = table.remove(queue, 1)
+			local q = queue[1]
 			local touch = Ui.isTouch()
 			local f = new("Frame", { BackgroundColor3 = rgb(255, 255, 255), Size = UDim2.fromOffset(0, 60), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(0.5, 1), Position = touch and UDim2.new(0.5, 0, 0.62, 0) or UDim2.new(0.5, 0, 1, -110), Parent = tipGui }, { Ui.corner(18), Ui.shade("window"), Ui.stroke(C.amber, 2.5), Ui.glow(C.amber, 20, 0.5), Ui.pad(20, 0), Ui.list(11, true, { VerticalAlignment = Enum.VerticalAlignment.Center }) })
 			for i, pair in q[2] do
@@ -196,7 +196,13 @@ local function tip(text: string, keys: { any }?, time: number?)
 			Ui.label(q[1], 20, { FontFace = Ui.bodyBold, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 20, Parent = f })
 			local s = new("UIScale", { Scale = 0.6, Parent = f })
 			Ui.tween(s, { Scale = 1 }, Ui.pop)
-			task.wait(q[3])
+			local t0 = os.clock()
+			while os.clock() - t0 < q[3] and not Missions.busy() do
+				task.wait(0.2)
+			end
+			if os.clock() - t0 > q[3] * 0.6 then
+				table.remove(queue, 1) -- read. Otherwise it comes again once the talking is over
+			end
 			Ui.tween(s, { Scale = 0 })
 			task.wait(0.2)
 			f:Destroy()

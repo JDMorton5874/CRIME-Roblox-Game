@@ -26,7 +26,7 @@ local function spin(k: number): Vector3
 	return V3(rng:NextNumber(-k, k), rng:NextNumber(-k, k), rng:NextNumber(-k, k))
 end
 local function release(p: BasePart, vel: Vector3, turn: number, secs: number)
-	p.CollisionGroup = "Npc"
+	p.CollisionGroup = "Loose"
 	p.CanTouch, p.CanQuery = false, false
 	p.CustomPhysicalProperties = PhysicalProperties.new(0.5, 0.55, 0.28)
 	p.AssemblyLinearVelocity = vel

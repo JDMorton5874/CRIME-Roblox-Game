@@ -2,6 +2,7 @@
 	Loader: brings changed scripts from one uploaded model into Studio. Run it once in Edit, then use
 		_G.pull(assetId, "some text that is new in this upload")   takes the scripts over
 		_G.clean()                                                 takes the test tools out before saving
+		_G.arm(assetId)                                            and puts them back from the last upload
 		_G.runMulti()                                              three players on one server, result in _G.multi
 	Every script in the upload knows a checksum of what Studio should hold right now. If somebody changed it in Studio in
 	the meantime, nothing is overwritten.
@@ -97,6 +98,19 @@ function _G.pull(id: number, new: string?): string
 		task.wait(5)
 	end
 	return "FAILED: still the old upload"
+end
+
+function _G.arm(id: number): string
+	local box = game:GetService("InsertService"):LoadAsset(id)
+	local tests = box:FindFirstChild("_Tests", true)
+	if tests then
+		if SS:FindFirstChild("_Tests") then
+			SS._Tests:Destroy()
+		end
+		tests.Parent = SS
+	end
+	box:Destroy()
+	return tests and "tests armed" or "FAILED: no tests in this upload"
 end
 
 function _G.clean(): string

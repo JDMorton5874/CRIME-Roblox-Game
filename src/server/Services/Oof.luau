@@ -4,7 +4,6 @@
 	few seconds later the player is back right where it happened, behind the wheel. It costs time, never money.
 ]]
 local Players = game:GetService("Players")
-local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Impact = require(Shared.Impact)
@@ -115,13 +114,6 @@ local function onCharacter(char: Model)
 end
 
 function Oof.start()
-	-- bodies touch the ground, walls, cars and their own limbs, but not people or small loose things
-	if not PhysicsService:IsCollisionGroupRegistered("Body") then
-		PhysicsService:RegisterCollisionGroup("Body")
-	end
-	for _, other in { "People", "Npc", "NoCars" } do
-		PhysicsService:CollisionGroupSetCollidable("Body", other, false)
-	end
 	local function join(player: Player)
 		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then

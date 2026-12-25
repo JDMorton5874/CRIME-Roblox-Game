@@ -1,6 +1,7 @@
 --[[
 	Opening: the first minute. The title falls away, you are already rolling down Route 18 with two cruisers behind you, the
-	sea on your right and a ramp at the end of the beach. The car steers itself until you touch a key.
+	sea on your right and a ramp at the end of the beach. The car drives itself until you touch a key, and even then it
+	follows the road for as long as you don't steer, so holding the gas is enough to make the jump.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -180,16 +181,19 @@ local function run(ramp: string)
 		elseif Drive.photo then
 			Drive.photo = false
 		end
+		-- along the right lane, then up the middle of the ramp and straight on
+		local far = math.clamp(root.AssemblyLinearVelocity.Magnitude * 0.55, 40, 90)
+		local before = j.base:PointToObjectSpace(root.Position).Z
+		local lane = 11 * math.clamp((before - 90) / 160, 0, 1)
+		local goal = before < 90 and (j.base * CFrame.new(0, 0, before - far)).Position or ahead(line, root.Position, far)
+		local rel = root.CFrame:PointToObjectSpace(goal)
+		Drive.guide = Drive.air > 0 and 0 or math.clamp(math.atan2(rel.X + lane, -rel.Z) * 3.4, -1, 1)
 		if not handed then
-			local p = ahead(line, root.Position, 44)
-			local rel = root.CFrame:PointToObjectSpace(p + V3(0, 0, 0))
-			local ang = math.atan2(rel.X + 11, -rel.Z)
 			pedals.gas = true
-			pedals.left, pedals.right = ang < -0.05, ang > 0.05
 			if taken and t > 0.6 or t > SELF then
 				handed = true
 				Drive.photo = false
-				pedals.gas, pedals.left, pedals.right = false, false, false
+				pedals.gas = false
 				Ui.tween(top, { Position = UDim2.new(-0.2, 0, 0, -80) })
 				Ui.tween(bottom, { Position = UDim2.new(-0.2, 0, 1, 80) })
 				if not Ui.isTouch() then
@@ -210,9 +214,9 @@ local function run(ramp: string)
 			c:Disconnect()
 		end
 		if not handed then
-			pedals.gas, pedals.left, pedals.right = false, false, false
+			pedals.gas = false
 		end
-		Drive.photo = false
+		Drive.photo, Drive.guide = false, nil
 		State.set("opening", nil)
 		gui:Destroy()
 		task.delay(6, function()

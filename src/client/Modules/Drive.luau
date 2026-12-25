@@ -27,6 +27,8 @@ local me = Players.LocalPlayer
 
 local Drive = {}
 Drive.touch = { left = false, right = false, gas = false, brake = false, hand = false, nitro = false } -- set by the on-screen pedals
+Drive.guide = nil :: number? -- steers for whoever does not: -1 to 1, for the first minute of a new driver
+local steered = 0 -- when you last did it yourself
 Drive.mph = 0
 Drive.gear = "N"
 Drive.rpm = 0
@@ -133,6 +135,11 @@ local function readInput()
 		steer = -1
 	elseif t.right then
 		steer = 1
+	end
+	if math.abs(steer) > 0.05 then
+		steered = os.clock()
+	elseif Drive.guide and os.clock() - steered > 0.35 then
+		steer = Drive.guide
 	end
 	if lean == 0 then
 		lean = gas - brake

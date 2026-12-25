@@ -398,7 +398,7 @@ function play.deliver(player, s, st, dt, pos)
 	end
 	local b = Bays.near(st.to[1], st.to[3])
 	local parked = Bays.parked(b, pos, Vehicles.speed(player))
-	player:SetAttribute("DropBlocked", parked and Heat.get(player) > 0 or nil)
+	player:SetAttribute("DropBlocked", Bays.close(b, pos) and Heat.get(player) > 0 or nil)
 	if parked then
 		if Heat.get(player) == 0 then
 			s.parked = true -- from here on nothing can go wrong any more

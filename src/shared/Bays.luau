@@ -43,6 +43,10 @@ function Bays.holds(b: any, pos: Vector3, more: number?): boolean
 	local p, m = Bays.seen(b, pos), more or 0
 	return math.abs(p.X) < Bays.size.X / 2 + m and math.abs(p.Z) < Bays.size.Z / 2 + m and math.abs(p.Y) < 14
 end
+-- close enough to be told that the cops are too close
+function Bays.close(b: any, pos: Vector3): boolean
+	return Bays.seen(b, pos).Magnitude < 130
+end
 -- somewhere under the roof
 function Bays.indoors(b: any, pos: Vector3): boolean
 	local g, p = b.gate, Bays.seen(b, pos)

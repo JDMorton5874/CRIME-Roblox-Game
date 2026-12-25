@@ -433,12 +433,12 @@ local function step(dt: number)
 				e.lonely = 0
 				local b = Bays.near(e.drop.x, e.drop.z)
 				local parked = os.clock() > e.soonest and Bays.parked(b, root.Position, Vehicles.speed(player))
-				local stopped = parked and e.blocked < Config.DropBlockMax and chased(player, root.Position)
-				player:SetAttribute("DropBlocked", stopped or nil)
+				local shut = Bays.close(b, root.Position) and e.blocked < Config.DropBlockMax and chased(player, root.Position)
+				player:SetAttribute("DropBlocked", shut or nil)
 				if e.twist and not e.late and Util.dist2(pos, Vector3.new(e.drop.x, 0, e.drop.z)) < e.far * 0.5 then
 					twist(e, pos)
 				elseif parked then
-					if stopped then
+					if shut then
 						if e.blocked == 0 then
 							Net.send(player, "Toast", "Not with the cops outside! Hold on or shake them.", "warn")
 						end

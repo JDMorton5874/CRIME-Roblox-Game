@@ -68,7 +68,7 @@ local function dress(part: BasePart, kind: string)
 	local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = face }, { list })
 	local sign, over = Ui.floating(part, kinds[kind][1], WHITE, 10, 1.7, 5.4, SEEN, icon)
 	local q: Pad = {
-		part = part, kind = kind, w = part.Size.X * DOT, h = part.Size.Z * DOT, turn = 0, box = box, list = list, light = light, sign = sign, over = over,
+		part = part, kind = kind, w = part.Size.Z * DOT, h = part.Size.X * DOT, turn = 0, box = box, list = list, light = light, sign = sign, over = over,
 		icon = Ui.icon(icon, 60, { LayoutOrder = 1, Parent = box }),
 		text = Ui.label(kinds[kind][1], 30, { FontFace = Ui.title, Edge = true, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = 2, Parent = box }),
 	}
@@ -91,7 +91,7 @@ local function look()
 		local far = (part.Position - eye).Magnitude
 		if far < SEEN + 20 then
 			local d = part.CFrame:VectorToObjectSpace(ahead)
-			local a = math.deg(math.atan2(d.X, -d.Z))
+			local a = math.deg(math.atan2(d.X, -d.Z)) + 90 -- up on this face is where -X is
 			local off = (a - q.turn * 90 + 540) % 360 - 180
 			if math.abs(off) > 56 then
 				q.turn = math.round(a / 90) % 4

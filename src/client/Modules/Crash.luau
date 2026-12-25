@@ -28,6 +28,7 @@ local rng = Random.new()
 
 local MOST = 8 -- cars with bent bodywork at the same time, the furthest one gives its place away
 local DEEP = 2 -- studs a corner can move in all, however often it is hit
+local ON = 0.9 -- lamps and trim go in a little less than the paint they sit on, or it would come through them
 local soft = { Cabin = true, Boom = true, Boom2 = true, Bucket = true, Plate = true }
 
 -- ------------------------------------------------------------ bending
@@ -97,7 +98,7 @@ local function ready(model: Model)
 					for i, id in ids do
 						first[i] = em:GetPosition(id)
 					end
-					table.insert(b.layers, { part = p, mesh = em, ids = ids, first = first, now = table.clone(first), scale = p.Size / p.MeshSize, toCar = toCar, plain = p:Clone(), live = false })
+					table.insert(b.layers, { part = p, mesh = em, ids = ids, first = first, now = table.clone(first), scale = p.Size / p.MeshSize, toCar = toCar, plain = p:Clone(), live = false, far = p.Name == "Body" and 1 or ON })
 				elseif em then
 					em:Destroy()
 				end
@@ -147,14 +148,13 @@ function Crash.bend(model: Model, d)
 				local crease = math.noise(at.X * 0.62 + 3.1, at.Y * 0.7, at.Z * 0.62)
 				local ridge = math.abs(math.noise(at.X * 0.34, 7.7, at.Z * 0.34)) * 2
 				local above = math.clamp((at.Y - d.at.Y - 0.2) * 0.8, 0, 1)
-				local push = d.dir * (d.depth * f * (1 + crease * 0.85)) + side * (crease * f * d.depth * 0.3) + V3(0, f * d.depth * (above * ridge * 0.62 - 0.08), 0)
-				local to = l.now[i] + (back * push) / l.scale
-				local all = (to - l.first[i]) * l.scale
+				local push = d.dir * (d.depth * f * (1 + crease * (wall and 0.3 or 0.65))) + side * (crease * f * d.depth * 0.3) + V3(0, f * d.depth * (above * ridge * 0.62 - 0.08), 0)
+				local all = (l.now[i] - l.first[i]) * l.scale + back * push
 				if all.Magnitude > DEEP then
-					to = l.first[i] + all.Unit * DEEP / l.scale
+					all = all.Unit * DEEP
 				end
-				l.now[i] = to
-				l.mesh:SetPosition(id, to)
+				l.now[i] = l.first[i] + all / l.scale
+				l.mesh:SetPosition(id, l.first[i] + all * l.far / l.scale)
 				moved = true
 			end
 		end

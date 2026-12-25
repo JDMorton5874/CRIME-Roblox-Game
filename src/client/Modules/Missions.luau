@@ -152,11 +152,11 @@ end
 -- -------------------------------------------------------- big pictures
 
 local function titleCard(m)
-	local f = new("Frame", { Size = UDim2.fromOffset(860, 130), Position = UDim2.new(1, 60, 1, -230), AnchorPoint = Vector2.new(1, 1), Parent = gui })
+	local f = new("Frame", { Size = UDim2.fromOffset(860, 130), Position = UDim2.new(1, 60, 1, -290), AnchorPoint = Vector2.new(1, 1), Parent = gui })
 	Ui.label(m.from, 21, { FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.new(1, 0, 0, 30), Parent = f })
 	Ui.label(string.upper(m.name), 66, { FontFace = Ui.title, Edge = true, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 80), Snug = true, Parent = f })
 	Ui.lanes(f, { Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.new(0.4, 0, 0, 110) })
-	Ui.tween(f, { Position = UDim2.new(1, -40, 1, -230) }, Ui.pop)
+	Ui.tween(f, { Position = UDim2.new(1, -40, 1, -290) }, Ui.pop) -- above the rev counter
 	Audio.play("title")
 	task.delay(4, Ui.vanish, f, 0.6)
 end

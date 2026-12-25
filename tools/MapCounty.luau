@@ -377,7 +377,7 @@ function County.docks()
 	lampPart.Name = "LighthouseLamp"
 	CollectionService:AddTag(lampPart, "Lighthouse")
 	for x = -480, 180, 110 do
-		B.lamp(q, "modern", CFrame.new(x, 0.3, 850) * B.dirs.N)
+		B.lamp(q, "modern", CFrame.new(x == -150 and -128 or x, 0.3, 850) * B.dirs.N) -- not in the way into the Chop Dock
 		B.lamp(q, "modern", CFrame.new(x, 0.3, 1056) * B.dirs.N)
 	end
 end

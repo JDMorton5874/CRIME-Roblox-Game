@@ -30,7 +30,7 @@ local LANE = 9 -- arrows on the way in
 local folder: Folder
 local box, posts, frame, inner, lane = {}, {}, {}, {}, {}
 local sign: BillboardGui
-local spot: Attachment -- where the sign floats
+local spot: Part -- where the sign floats
 
 local function part(list: { any }, size: Vector3?): Part
 	local p = Instance.new("Part")
@@ -168,7 +168,7 @@ local function draw(q: any, pos: Vector3)
 	-- one sign: over the gate while you are outside, over the box once you are in
 	local out = gate ~= nil and seen.Z > gate.far - 4 or gate == nil and seen.Magnitude > 46
 	local over = gate and out and at * CFrame.new(0, gate.high * 0.62, gate.far + 1.5) or at * CFrame.new(0, 8.5, 0)
-	spot.WorldPosition = over.Position + V3(0, math.sin(now * 4) * 0.6, 0)
+	spot.CFrame = CFrame.new(over.Position + V3(0, math.sin(now * 4) * 0.6, 0))
 	local text = out and q.far or q.near
 	if last ~= text .. q.color:ToHex() then
 		last = text .. q.color:ToHex()
@@ -280,8 +280,8 @@ function Parking.start()
 	for _ = 1, LANE do
 		arrow(lane)
 	end
-	spot = Instance.new("Attachment")
-	spot.Parent = workspace.Terrain
+	spot = part({})
+	spot.Transparency = 1
 	sign = Ui.new("BillboardGui", { Name = "ParkingSign", Adornee = spot, Size = UDim2.fromOffset(330, 104), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false, Parent = me.PlayerGui })
 	local plate = Ui.new("Frame", { Name = "Plate", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), Parent = sign })
 	Ui.label("", 27, { Name = "Text", FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = plate })

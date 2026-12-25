@@ -386,4 +386,19 @@ function cmd.dummy(p, id, x, z, yaw, mph)
 	return best.model:GetAttribute("CarId") .. string.format(" mass %.0f", best.root.AssemblyMass)
 end
 function cmd.fire(p) R.Calls.make(p, "fire") return "fire" end
+-- one hard blow for the closest cars of the county: wreck <how many> <reach>
+function cmd.wreck(p, n, reach)
+	local at, list, out = R.Vehicles.position(p), {}, {}
+	for _, u in R.Npc.units do
+		local d = (u.root.Position - at).Magnitude
+		if u.hp > 0 and d < tonumber(reach or 200) then table.insert(list, { u = u, d = d }) end
+	end
+	table.sort(list, function(a, b) return a.d < b.d end)
+	for i = 1, math.min(tonumber(n), #list) do
+		local u = list[i].u
+		R.Npc.hurt(u.model, 500)
+		table.insert(out, string.format("%s %s %.0f studs away, burns %s", u.kind, u.model:GetAttribute("CarId"), list[i].d, tostring(u.model:GetAttribute("Burn") ~= nil)))
+	end
+	return table.concat(out, "\n")
+end
 print("TEST server ready")

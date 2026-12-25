@@ -42,7 +42,9 @@ local function makeTool(id: string): Tool
 	tool.RequiresHandle = true
 	tool:SetAttribute("Gear", id)
 	tool:SetAttribute("Ammo", info.clip)
-	for _, c in ReplicatedStorage.Assets.Gear[id]:Clone():GetChildren() do
+	local model = ReplicatedStorage.Assets.Gear[id]:Clone()
+	model:ScaleTo(info.size or 1)
+	for _, c in model:GetChildren() do
 		c.Parent = tool
 	end
 	return tool

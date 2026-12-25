@@ -245,11 +245,6 @@ end
 
 function Welcome.start()
 	showTitle()
-	Net.on("Away", function(pay, minutes)
-		task.wait(2.4)
-		local h = minutes // 60
-		Hud.banner("WHILE YOU WERE AWAY", { "Your garage earned " .. Util.short(pay), h > 0 and h .. "h " .. minutes % 60 .. "m of rent" or minutes .. " minutes of rent" }, C.good, "ching", "Cash")
-	end)
 	local began = false
 	local function begin()
 		if began then

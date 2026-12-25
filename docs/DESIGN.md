@@ -36,7 +36,7 @@ Working title only. The name lives in one place (`Config.GameName`) so it can ch
 | 0:25 | Marlow calls, arrows to a glowing hot car in Old Town | Boosts it (3 easy taps) | A faster car |
 | 1:00 | Alarm, one star, one cop behind | Runs, breaks line of sight | "Heat lost" |
 | 1:50 | The Chop Dock | Delivers | $25,000 and blueprint 1 of 3 |
-| 2:20 | Own garage with empty bays | Parks a car on display | Rent starts, also offline |
+| 2:20 | Own garage with empty bays | Parks a car on display | Rent starts |
 | 3:00 | The Hot List, the dealer, a crate falling | Free roam | |
 | 5:00 | Enough cash for car two | Buys it | Second car |
 
@@ -55,7 +55,7 @@ Working title only. The name lives in one place (`Config.GameName`) so it can ch
 
 ### Garage
 - 12 garages on Garage Row, one per player. Unclaimed ones are run by NPC owners with random cars, so there is always something to rob.
-- 8 bays, 4 open at the start. Cars on display earn rent every minute. Offline rent is 50% and stops at 8 hours.
+- 8 bays, 4 open at the start. Cars on display earn rent every minute, only while their owner is in the game (the owner's rule: nobody earns offline).
 - **Robbing a garage:** hold to boost a displayed car, 3 stars, drive it to a drop-off.
 - **What the owner loses:** nothing permanent. The car comes back after 2 minutes with a small insurance payout. Stopping the thief pays a bonus.
 - Lock: 90 seconds shut, 4 minute cooldown. New players (first 30 minutes) and starter cars cannot be robbed.

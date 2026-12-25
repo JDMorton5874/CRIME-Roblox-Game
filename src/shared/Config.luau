@@ -46,8 +46,6 @@ Config.ResprayCost = 500
 Config.Bays = 8
 Config.StartBays = 4
 Config.BayPrices = { [5] = 40000, [6] = 120000, [7] = 400000, [8] = 1500000 }
-Config.OfflineShare = 0.5
-Config.OfflineHours = 8
 
 -- ------------------------------------------------------------ driving
 Config.TuneCost = { 0.06, 0.12, 0.2, 0.3 } -- share of the car's price per stage. The last one needs mastery
@@ -106,7 +104,7 @@ Config.SupplyFlareWait = 240
 Config.Passes = {
 	Vip = { id = 2128939576, icon = 117992749688033, order = 1, price = 199, name = "VIP", text = "25% more cash from everything you do, even drifting. Plus a gold garage sign" },
 	Custom = { id = 2132768109, icon = 139785852154489, order = 2, price = 199, name = "Custom Shop", text = "Chrome, Gold, Neon and Holo paint. Colored smoke and nitro flames. Free paint jobs" },
-	Rent = { id = 2130470035, icon = 117605155349350, order = 3, price = 149, name = "Double Rent", text = "Your garage earns twice as much, also while you are away" },
+	Rent = { id = 2130470035, icon = 117605155349350, order = 3, price = 149, name = "Double Rent", text = "The cars in your garage earn twice as much rent while you play" },
 	Mastery = { id = 2132312074, icon = 134396381308694, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
 	Valet = { id = 2133168663, icon = 122148314063700, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
 	Radio = { id = 2130356164, icon = 112286273459193, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },

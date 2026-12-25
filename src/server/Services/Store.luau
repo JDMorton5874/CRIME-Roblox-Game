@@ -208,7 +208,7 @@ function Store.start()
 				end
 			end
 		end
-		player:SetAttribute("PassesChecked", true) -- Garages waits for this before it pays the rent for the time away
+		player:SetAttribute("PassesChecked", true)
 	end)
 	task.spawn(function()
 		while true do

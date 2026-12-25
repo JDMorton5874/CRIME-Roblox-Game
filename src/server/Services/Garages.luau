@@ -366,23 +366,7 @@ function Garages.start()
 		shown[n] = {}
 		Garages.refresh(n)
 	end
-	Data.onLoaded(function(player, data)
-		assign(player)
-		-- rent for the time away. Double Rent counts for it too, so first wait until Roblox has said who owns it
-		local seen, t = data.seen, os.clock()
-		while seen > 0 and not player:GetAttribute("PassesChecked") and os.clock() - t < 15 do
-			task.wait(0.2)
-		end
-		if seen > 0 and Data.get(player) == data then
-			local minutes = math.clamp((os.time() - seen) / 60, 0, Config.OfflineHours * 60)
-			local pay = math.floor(minutes * Garages.rent(player) * Config.OfflineShare)
-			if minutes >= 5 and pay > 0 then
-				data.seen = os.time()
-				Economy.give(player, pay, "Rent while you were away")
-				Net.send(player, "Away", pay, math.floor(minutes))
-			end
-		end
-	end)
+	Data.onLoaded(assign)
 	Players.PlayerRemoving:Connect(function(player)
 		local n = slot[player]
 		slot[player] = nil

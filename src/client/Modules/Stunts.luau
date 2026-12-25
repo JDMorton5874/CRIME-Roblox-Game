@@ -2,7 +2,6 @@
 	Stunts: the big jumps. Leave a stunt ramp fast enough and time stretches, a camera at the side watches you fly,
 	and you are back behind the car before it touches down.
 ]]
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -19,7 +18,6 @@ local Ui = require(script.Parent.Ui)
 
 local V3 = Vector3.new
 local C = Ui.color
-local me = Players.LocalPlayer
 local Stunts = {}
 local now: any = nil -- the jump in the air
 local labels = {}
@@ -166,7 +164,7 @@ function Stunts.start()
 		a.Name = "Stunt" .. j.id
 		a.CFrame = j.base * CFrame.new(0, Jumps.height + 15, -Jumps.length + 2)
 		a.Parent = workspace.Terrain
-		local g = Ui.new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(30, 8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+		local g = Ui.board(a, 30, 8, 0, 520)
 		labels[j.id] = Ui.label("", 20, { FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = g })
 	end
 	mark()

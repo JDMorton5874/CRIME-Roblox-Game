@@ -272,7 +272,7 @@ local function raceStarts()
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = p
 		p.Parent = holder
-		local g = new("BillboardGui", { Adornee = p, Size = UDim2.fromScale(26, 7), StudsOffsetWorldSpace = V3(0, 15, 0), MaxDistance = 420, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+		local g = Ui.board(p, 26, 7, 15, 420)
 		Ui.label(string.upper(r.name) .. "\nTIME TRIAL", 20, { FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.amber, Size = UDim2.fromScale(1, 1), Parent = g })
 		prompt.Triggered:Connect(function()
 			Boost.race(r)

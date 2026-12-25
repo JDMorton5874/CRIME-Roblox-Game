@@ -110,7 +110,7 @@ games.wires = {
 		local rightOrder = shuffled(rng, 4)
 		for slot, i in shuffled(rng, 4) do
 			local b
-			b = Ui.button(utf8.char(wireShape[i]), { Color = wireColor[i], TextColor3 = C.ink, Size = UDim2.fromOffset(92, 56), Position = UDim2.fromOffset(40, 14 + (slot - 1) * 78), Parent = area }, function()
+			b = Ui.button(utf8.char(wireShape[i]), { Color = wireColor[i], TextColor3 = C.ink, TextSize = 34, Size = UDim2.fromOffset(92, 56), Position = UDim2.fromOffset(40, 14 + (slot - 1) * 78), Parent = area }, function()
 				if b:GetAttribute("Done") then
 					return
 				end
@@ -127,7 +127,7 @@ games.wires = {
 		for slot, i in rightOrder do
 			local y = 14 + (slot - 1) * 78
 			local b
-			b = Ui.button(utf8.char(wireShape[i]), { Color = rgb(52, 56, 64), TextColor3 = wireColor[i], Size = UDim2.fromOffset(92, 56), Position = UDim2.fromOffset(W - 132, y), Parent = area }, function()
+			b = Ui.button(utf8.char(wireShape[i]), { Color = rgb(52, 56, 64), TextColor3 = wireColor[i], TextSize = 34, Size = UDim2.fromOffset(92, 56), Position = UDim2.fromOffset(W - 132, y), Parent = area }, function()
 				if not from or b:GetAttribute("Done") then
 					return
 				end
@@ -361,7 +361,8 @@ function Puzzle.open(d)
 	for i = 1, #list do
 		q.pips[i] = new("Frame", { BackgroundColor3 = C.soft, Size = UDim2.fromOffset(26, 11), Position = UDim2.new(1, -32 * (#list - i + 1), 0, 9), Parent = body }, { Ui.corner(5) })
 	end
-	q.area = Ui.card(body, { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, 36) })
+	local card = Ui.card(body, { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, 36) })
+	q.area = new("Frame", { Size = UDim2.fromScale(1, 1), Parent = card }) -- emptied after every step, the card stays
 	step(q, 1)
 end
 

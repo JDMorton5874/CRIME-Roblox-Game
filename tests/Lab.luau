@@ -21,6 +21,7 @@ function Lab.server(): string
 	b.Parent = keep
 	b.Enabled = true
 	T.Lab:Clone().Parent = RS
+	game.Players:GetPlayers()[1]:SetAttribute("AllowRoof", true) -- tp may go indoors
 	task.wait(3)
 	return tostring(game.ServerStorage.TestCtl:Invoke("level Street 6"))
 end
@@ -37,7 +38,7 @@ end
 -- Picks a first car, waits until the opening is over and hands out the car for the test
 function Lab.client(car: string): { [string]: any }
 	local me = game.Players.LocalPlayer
-	local L = {}
+	local L = { Net = require(RS.Shared.Net) }
 	local ask, bot = RS:WaitForChild("TestAsk"), RS:WaitForChild("BotCtl")
 	function L.S(c)
 		return ask:InvokeServer(c)
@@ -149,6 +150,112 @@ function Lab.client(car: string): { [string]: any }
 		fn()
 		c:Disconnect()
 		return table.concat(out, "\n")
+	end
+
+	-- everything on the screen on or off, for pictures
+	function L.gui(on: boolean)
+		for _, g in me.PlayerGui:GetChildren() do
+			if g:IsA("ScreenGui") then
+				if not on then
+					if g:GetAttribute("Was") == nil then
+						g:SetAttribute("Was", g.Enabled)
+					end
+					g.Enabled = false
+				elseif g:GetAttribute("Was") ~= nil then
+					g.Enabled = g:GetAttribute("Was")
+					g:SetAttribute("Was", nil)
+				end
+			end
+		end
+	end
+	-- where a text is on the screen, in the coordinates mouse clicks use
+	function L.find(text: string): string
+		for _, o in me.PlayerGui:GetDescendants() do
+			if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text:find(text, 1, true) and o.AbsoluteSize.X > 0 then
+				local p = o.AbsolutePosition + o.AbsoluteSize / 2
+				return string.format("%s %d %d", o:GetFullName(), p.X, p.Y)
+			end
+		end
+		return "no " .. text
+	end
+	-- steals the hot car with this name and sends it to garage n: 1 dock, 2 barn, 3 hangar, 4 boneyard
+	function L.steal(car: string, n: number): string
+		local x, y, z = tostring(L.S("hot")):match(car .. " tier %d+ at (%-?%d+),(%-?%d+),(%-?%d+)")
+		if not x then
+			return "not on the list"
+		end
+		if L.mine() then
+			L.S("eject")
+			task.wait(0.8)
+		end
+		local r = ""
+		for _, o in { { 6.5, 0 }, { -6.5, 0 }, { 6.5, 6 }, { -6.5, 6 }, { 0, 14 }, { 0, -14 } } do
+			r = tostring(L.S(string.format("tp %.1f %.1f %.1f 0", x + o[1], y + 2, z + o[2])))
+			if not r:find("REFUSED") then
+				break
+			end
+		end
+		task.wait(1.6)
+		local m
+		for _, o in workspace.Vehicles:GetChildren() do
+			if o:GetAttribute("Kind") == "hot" and o:GetAttribute("CarId") == car and not o:GetAttribute("BoostedBy") then
+				m = o
+			end
+		end
+		if not m then
+			return r .. ", not here"
+		end
+		local id = m:GetAttribute("HotId")
+		local a, why = L.Net.ask("BoostStart", id)
+		task.wait(1.6)
+		local b = L.Net.ask("BoostDone", id)
+		task.wait(1)
+		return string.format("%s start %s %s done %s, %s to %s", r, tostring(a), tostring(why), tostring(b), car, tostring(L.S("drop " .. n)))
+	end
+	-- Drives into something at this speed. The parts that come off stop in the air a moment later, and the camera stays
+	-- free for pictures until look off
+	function L.crash(mph: number, x: number, z: number, yaw: number, secs: number, freeze: number?): string
+		L.S("fix")
+		L.S(string.format("tp %d 7 %d %d", x, z, yaw))
+		task.wait(1.3)
+		local m = L.mine()
+		local scrap = workspace:WaitForChild("Scrap")
+		for _, p in scrap:GetChildren() do
+			p:Destroy()
+		end
+		local got, first, worst, all, n = {}, nil, 0, 0, 0
+		local held, stopped = {}, false
+		local c = scrap.ChildAdded:Connect(function(p)
+			got[p.Name] = (got[p.Name] or 0) + 1
+			first = first or os.clock()
+			table.insert(held, p)
+		end)
+		local r = RunService.PostSimulation:Connect(function(dt)
+			if first then
+				n += 1
+				all += dt
+				worst = math.max(worst, dt)
+				if freeze and not stopped and os.clock() - first > freeze then
+					stopped = true
+					for _, p in held do
+						if p.Parent then
+							p.Anchored = true
+						end
+					end
+				end
+			end
+		end)
+		L.B(string.format("pad %d %.1f gas", mph, secs))
+		c:Disconnect()
+		r:Disconnect()
+		local t = {}
+		for k, v in got do
+			table.insert(t, k .. " x" .. v)
+		end
+		table.sort(t)
+		local p = m and m.PrimaryPart and m.PrimaryPart.Position or Vector3.zero
+		L.B(string.format("look %.0f %.0f %.0f %.0f %.0f %.0f", p.X + 20, p.Y + 10, p.Z, p.X, p.Y, p.Z))
+		return string.format("%s | hp %.0f dents %d | after the hit %.0f fps, worst frame %.0f ms | car at %.0f %.1f %.0f", table.concat(t, " "), m:GetAttribute("Hp") or 100, L.dents(m), n / math.max(all, 0.001), worst * 1000, p.X, p.Y, p.Z)
 	end
 
 	L.B("ask Starter Pocket")

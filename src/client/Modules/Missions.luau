@@ -96,7 +96,7 @@ local function mark()
 	a.Name = "Mission" .. m.id
 	a.CFrame = CFrame.new(m.pos + V3(0, 14, 0))
 	a.Parent = workspace.Terrain
-	local g = new("BillboardGui", { Adornee = a, Size = UDim2.fromScale(24, 10.8), MaxDistance = 520, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	local g = Ui.board(a, 24, 10.8, 0, 520)
 	Ui.icon("Missions", 0, { Size = UDim2.fromScale(0.27, 0.6), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
 	Ui.label(string.upper(m.name), 20, mid({ FontFace = Ui.title, TextScaled = true, Edge = true, TextColor3 = GOLD, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), Parent = g }))
 	marker = { m = m, part = p, glow = glow, gui = g, at = a }

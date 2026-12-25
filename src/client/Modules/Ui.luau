@@ -188,11 +188,32 @@ end
 Ui.setIcon = Art.show
 Ui.hasIcon = Art.has
 
+-- A sign that hangs in the world, w by h studs. From NEAR on it stops growing, or it would fill the screen of whoever
+-- stands under it. (Roblox has DistanceLowerLimit for that, which does nothing.)
+local NEAR = 34
+local boards: { [BillboardGui]: { w: number, h: number, k: number } } = {}
+function Ui.board(at: Instance, w: number, h: number, up: number, far: number): BillboardGui
+	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, h), StudsOffsetWorldSpace = Vector3.new(0, up, 0), MaxDistance = far, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	boards[g] = { w = w, h = h, k = 1 }
+	g.Destroying:Connect(function()
+		boards[g] = nil
+	end)
+	return g
+end
+local function keepSmall()
+	for g, b in boards do
+		local k = math.clamp(math.ceil(g.CurrentDistance / NEAR * 25) / 25, 0.12, 1)
+		if k ~= b.k then
+			b.k = k
+			g.Size = UDim2.fromScale(b.w * k, b.h * k)
+		end
+	end
+end
 -- text that floats over something in the world, with an icon above it if you name one
 function Ui.floating(at: Instance, text: string, color: Color3, w: number, h: number, up: number, far: number, icon: string?): (BillboardGui, TextLabel)
 	local pic = icon and h * 1.7 or 0
 	local all = h + pic
-	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, all), StudsOffsetWorldSpace = Vector3.new(0, up + pic / 2, 0), MaxDistance = far, DistanceLowerLimit = 34, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	local g = Ui.board(at, w, all, up + pic / 2, far)
 	if icon then
 		Ui.icon(icon, 0, { Size = UDim2.fromScale(pic / w, pic / all), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
 	end
@@ -779,6 +800,7 @@ end
 function Ui.start()
 	layer = Ui.screen("Panels", 20)
 	task.spawn(ready)
+	RunService.PreRender:Connect(keepSmall)
 	local cam = workspace.CurrentCamera
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(Ui.fit)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(Ui.fit)

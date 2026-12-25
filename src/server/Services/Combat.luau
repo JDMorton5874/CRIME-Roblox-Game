@@ -264,7 +264,7 @@ local rams: { [string]: number } = {}
 local function ram(player: Player, mine: Model, model: Model, push: Vector3, spin: number, dent: string?)
 	local victim = model.Parent == Vehicles.folder and Vehicles.driver(model) or nil
 	local root = victim and model.PrimaryPart
-	if not root or victim == player or (mine.PrimaryPart.Position - root.Position).Magnitude > 46 then
+	if not root or victim == player or (mine.PrimaryPart.Position - root.Position).Magnitude > 46 + Vehicles.behind(mine) + Vehicles.behind(model) then
 		return
 	end
 	local key = player.UserId .. " " .. victim.UserId

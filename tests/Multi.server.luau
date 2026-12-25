@@ -79,9 +79,9 @@ if a then
 	task.wait(1) on(A, "pad 60 1.5 gas") task.wait(0.3)
 	check("and stays in the seat while driving", a.PassengerSeat.Occupant ~= nil and R.Vehicles.position(C) and (C.Character.PrimaryPart.Position - a.PrimaryPart.Position).Magnitude < 8)
 	-- the driver has a hand on the dial
-	on(A, "radio soul") task.wait(1.5)
+	on(A, "radio palm") task.wait(1.5)
 	local ra, rc = on(A, "radio"), on(C, "radio")
-	check("the friend hears the driver's station", ra:sub(1, 4) == "soul" and rc:match("^[^|]+|[^|]+") == ra:match("^[^|]+|[^|]+"), ra .. "  //  " .. rc)
+	check("the friend hears the driver's station", ra:sub(1, 4) == "palm" and rc:match("^[^|]+|[^|]+") == ra:match("^[^|]+|[^|]+"), ra .. "  //  " .. rc)
 	on(A, "radio off") task.wait(1)
 	check("and nothing when the driver turns it off", on(C, "radio"):sub(1, 3) == "off", on(C, "radio"))
 	check("the way out is on the friend's screen", on(C, "shown Ride") == "true", on(C, "shown Ride"))

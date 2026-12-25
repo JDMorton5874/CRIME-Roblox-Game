@@ -34,10 +34,11 @@ function Opening.place(): CFrame
 	for try = 0, 11 do
 		local p = a + d:Cross(V3(0, 1, 0)) * (try % 2 == 0 and 20 or 7) - d * (try // 2 * 30)
 		at = CFrame.lookAt(V3(p.X, a.Y + 0.2, p.Z), V3(p.X, a.Y + 0.2, p.Z) + d)
-		if not Vehicles.near(at.Position, 13) then
+		if not Vehicles.near(at.Position, 13) and not Vehicles.taken(at.Position, 13) then
 			break
 		end
 	end
+	Vehicles.promise(at.Position, 8)
 	return at
 end
 

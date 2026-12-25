@@ -431,10 +431,20 @@ function Crash.start()
 		Crash.smooth(m :: Model)
 	end)
 	Net.on("Crash", function(model: Model?, at: Vector3, hard: number)
-		if model and model.PrimaryPart and model ~= State.driving then
-			local out = at - model.PrimaryPart.Position
-			show(model, at, out.Magnitude > 0.1 and out.Unit or V3(0, 1, 0), model.PrimaryPart.AssemblyLinearVelocity, hard)
+		local root = model and model.PrimaryPart
+		if not model or not root or model == State.driving then
+			return
 		end
+		-- somebody else's car gets here a moment later than its crash does: the sparks wait for it
+		local reach, t = root.Size.Z / 2 + 3, os.clock()
+		while (at - root.Position).Magnitude > reach and os.clock() - t < 0.5 do
+			task.wait()
+			if not root.Parent then
+				return
+			end
+		end
+		local out = at - root.Position
+		show(model, at, out.Magnitude > 0.1 and out.Unit or V3(0, 1, 0), root.AssemblyLinearVelocity, hard)
 	end)
 	-- your own car is made ready while you drive off, so the very first bump already bends it
 	State.on("driving", function(model)

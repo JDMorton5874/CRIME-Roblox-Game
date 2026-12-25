@@ -77,6 +77,13 @@ function Vehicles.inside(model: Model): { Player }
 	end
 	return list
 end
+-- The server sees a car a moment later than the person who drives it, and so does everybody else. This is how many studs
+-- that can be at its speed, on a bad connection
+function Vehicles.behind(model: Model): number
+	local root, w = model.PrimaryPart, watch[model]
+	local v = root and root.AssemblyLinearVelocity.Magnitude or 0
+	return math.min(math.max(v, w and w.vel.Magnitude or 0), 400) * 0.6
+end
 -- mph
 function Vehicles.speed(player: Player): number
 	local m = driving[player]
@@ -600,6 +607,20 @@ overlap.FilterType = Enum.RaycastFilterType.Include
 
 -- Places given away a moment ago. The car for it is still on its way, and nobody else may get the same one meanwhile
 local promised: { { at: Vector3, ends: number } } = {}
+function Vehicles.promise(at: Vector3, seconds: number)
+	table.insert(promised, { at = at, ends = os.clock() + seconds })
+end
+function Vehicles.taken(at: Vector3, gap: number): boolean
+	local now = os.clock()
+	for i = #promised, 1, -1 do
+		if now > promised[i].ends then
+			table.remove(promised, i)
+		elseif (promised[i].at - at).Magnitude < gap then
+			return true
+		end
+	end
+	return false
+end
 
 -- A free stretch of kerb near a point, facing along the road
 function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
@@ -611,20 +632,7 @@ function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
 	local pts, kind = edge.pts, edge.data.kind
 	overlap.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Npc") or folder }
 	local half = require(Shared.MapData).RoadTypes[kind].width / 2
-	local now = os.clock()
-	for i = #promised, 1, -1 do
-		if now > promised[i].ends then
-			table.remove(promised, i)
-		end
-	end
-	local function free(at: Vector3): boolean
-		for _, p in promised do
-			if (p.at - at).Magnitude < (length or 20) + 3 then
-				return false
-			end
-		end
-		return true
-	end
+	local gap = (length or 20) + 3
 	for try = 0, 9 do
 		local i = math.clamp(k + (try % 2 == 0 and 1 or -1) * math.ceil(try / 2) * 2, 2, math.max(2, #pts - 1))
 		local dir = (pts[math.min(i + 1, #pts)] - pts[math.max(i - 1, 1)]).Unit
@@ -634,8 +642,8 @@ function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
 		end
 		local at = pts[i] + right * (half - 6)
 		local cf = CFrame.lookAt(at, at + dir)
-		if free(at) and #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 3, 0), V3(9, 5, (length or 20) + 3), overlap) == 0 then
-			table.insert(promised, { at = at, ends = now + 5 })
+		if not Vehicles.taken(at, gap) and #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 3, 0), V3(9, 5, gap), overlap) == 0 then
+			Vehicles.promise(at, 5)
 			return cf
 		end
 	end
@@ -826,8 +834,15 @@ local function watchCars()
 				w.jumps = 0
 				local speed = math.min(Util.flat(vel).Magnitude, moved / dt * 1.3 + 4)
 				local drop = Util.flat(w.vel).Magnitude - Util.flat(vel).Magnitude -- a hard landing is free, a wall is not
-				if drop > 46 and dt < 0.4 and now > (w.grace or 0) and now - (w.hitAt or -9) > 0.7 then
-					Vehicles.crashed(model, drop * 0.9, Impact.WALL, "front") -- the device did not say anything about it
+				if drop > 46 and dt < 0.4 and now > (w.grace or 0) and not w.slam then
+					w.slam = { at = now, hard = drop * 0.9 }
+				end
+				-- the driver's device knows what it was. Only when it says nothing the server judges by itself
+				if w.slam and now - w.slam.at > 0.7 then
+					if (w.hitAt or -9) < w.slam.at - 0.7 then
+						Vehicles.crashed(model, w.slam.hard, Impact.WALL, "front")
+					end
+					w.slam = nil
 				end
 				-- road money: a stretch of road pays once every 90 seconds
 				local cell = math.floor(pos.X / 48) * 10000 + math.floor(pos.Z / 48)
@@ -955,7 +970,7 @@ function Vehicles.start()
 	Net.on("Dent", { "string", "Vector3", "number" }, 4, function(player, text, at, hard)
 		local m = driving[player]
 		local root = m and m.PrimaryPart
-		if not root or (at - root.Position).Magnitude > 40 then
+		if not root or (at - root.Position).Magnitude > 40 + Vehicles.behind(m) then
 			return
 		end
 		hard = hard == hard and math.clamp(hard, 0, 240) or 0

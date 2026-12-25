@@ -37,7 +37,7 @@ your garage, or clock in as police, rescue or county works.
 | `src/client` | Driving, menus, phone, sky, sounds and effects (`StarterPlayerScripts`) |
 | `tools` | Builds the map, cars and textures inside Studio (`ServerStorage.BuildTools`) |
 | `tools/art` | Blender icons and the map picture |
-| `tools/engines`, `tools/stings`, `tools/sirens` | How the sounds were made, and where they come from |
+| `tools/engines`, `tools/stings` | How the sounds were made, and where they come from |
 | `tools/upload` | How the scripts get from here into Studio |
 | `tests` | Playtest helpers. Not in the place, put them in only for a test |
 | `assets` | Mesh ids, icons, sounds and map pictures as uploaded |

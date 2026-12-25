@@ -73,13 +73,10 @@ local taken = {
 	go = { "go", 0.7 }, dap = { "dap", 0.4 }, bills = { "bills", 0.3 }, tune = { "tune", 0.13 }, gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
--- sirens, made for this game (tools/sirens). Each has two loops: slow from far away, and fast. { from, to, how loud it is }
-local SIRENS = "rbxassetid://103174081357690"
-local sirens = {
-	police = { { 0.15, 9.35, 0.43 }, { 9.85, 13.63, 0.41 } },
-	sheriff = { { 14.13, 24.93, 0.34 }, { 25.43, 29.75, 0.45 } }, -- deeper, for big cars
-	rescue = { { 30.25, 43.45, 0.35 }, { 43.95, 48.15, 0.44 } }, -- deeper still
-}
+-- Two sweeps of a real siren, slow and fast. They are cut where they begin and end on the same note, so they go round and
+-- round like the siren of a police car. { id, from, to, how loud it is }
+local sirens = { { 9119165162, 1.675, 3.34, 0.15 }, { 9119164838, 0.52, 0.99, 0.1 } }
+local deep = { police = 1, sheriff = 0.88, rescue = 0.78 } -- big cars and rescue sound deeper
 Audio.tyres = "rbxassetid://9120398490" -- one long skid, tires only
 Audio.tyresPart = NumberRange.new(3.62, 5.08)
 Audio.road = "rbxassetid://9118747525" -- a low rumble with some wind in it: tyres on tarmac, heard from inside
@@ -282,16 +279,16 @@ end
 
 -- A siren, silent at first: { the slow loop, the fast one }. Its two volumes follow what the car is doing
 function Audio.siren(kind: string, parent: Instance): any
-	local pitch = 0.97 + math.random() * 0.06 -- no two of them are quite the same
+	local pitch = deep[kind] * (0.97 + math.random() * 0.06) -- no two of them are quite the same
 	local two = {}
-	for i, r in sirens[kind] do
-		local s = Audio.loop(SIRENS, parent, 700)
+	for i, r in sirens do
+		local s = Audio.loop("rbxassetid://" .. r[1], parent, 700)
 		s.PlaybackRegionsEnabled = true
-		s.LoopRegion = NumberRange.new(r[1], r[2])
-		s.TimePosition = r[1] + math.random() * (r[2] - r[1])
+		s.LoopRegion = NumberRange.new(r[2], r[3])
+		s.TimePosition = r[2] + math.random() * (r[3] - r[2])
 		s.PlaybackSpeed = pitch
 		s.RollOffMinDistance = 60
-		two[i] = { s = s, gain = 0.4 / r[3] }
+		two[i] = { s = s, gain = 0.4 / r[4] }
 	end
 	return two
 end

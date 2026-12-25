@@ -723,8 +723,8 @@ local function hunterStep(u, dt)
 	u.press = dist < 19 and u.speed < 12 and vel.Magnitude < 14 and (u.press or 0) + dt or 0
 	if u.press > 0.5 then
 		u.press = 0
-		u.rest = now + rng:NextNumber(3, 4.6)
-		backUp(u, goal, 1.5)
+		u.rest = now + rng:NextNumber(4.6, 6.6)
+		backUp(u, goal, 3) -- far enough for a real run-up
 	end
 	if now < (u.rest or 0) and vel.Magnitude < 20 then
 		steer(u, goal, 0, dt, 30)

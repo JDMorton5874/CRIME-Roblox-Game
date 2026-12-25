@@ -202,6 +202,8 @@ function cmd.shield(p, n)
 	local t = p.Character:FindFirstChildOfClass("Tool")
 	return table.concat(out, ", ") .. " hp " .. tostring(t and t:GetAttribute("Hp"))
 end
+-- how cops follow you, changed while the game runs: tune <key> <number>
+function cmd.tune(_, key, n) local T = R.Cops.Tune if key then T[key] = tonumber(n) end local o = {} for k, v in T do table.insert(o, k .. " " .. v) end table.sort(o) return table.concat(o, ", ") end
 -- the same for another player on this server: as <number> <command...>
 function cmd.as(_, i, word, ...) return cmd[word](Players:GetPlayers()[tonumber(i)], ...) end
 -- hangs a car on my hook: hitch <id>

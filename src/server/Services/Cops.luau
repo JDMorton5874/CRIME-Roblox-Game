@@ -28,6 +28,20 @@ local PULL = { 44, 48, 53, 58, 63 } -- how hard they accelerate
 local KNOW = { 1.6, 2.2, 3, 4.5, 6 } -- seconds they still know where you went after the last one lost sight of you
 local PUSH = { 0, 0.3, 0.65, 1, 1.15 } -- how much faster they get while they are behind
 local TRAIL = 70 -- how many places of your way they remember, one every five studs
+-- how they follow it
+local T = {
+	hold = 80, -- studs per second squared they plan corners with, times SKILL
+	brakes = 46, -- and how hard they plan to brake
+	look = 11, -- how far ahead they aim: studs, and seconds on top of that
+	lead = 0.34,
+	find = 13, -- studs from it to get on it, and to stay on it
+	keep = 32,
+	near = 55, -- studs behind you from which on they get faster, and over how many studs that grows
+	span = 110,
+	push = 1,
+	pull = 1,
+}
+Cops.Tune = T
 local kit: any -- units, steer, patrol, spot, clearView, remove: from Npc
 local memory: { [Player]: any } = {}
 
@@ -94,21 +108,27 @@ end
 local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number, number, any)
 	local t = m.trail
 	local at = nil
+	local wide, best = u.on and T.keep or T.find, nil
 	for i = #t, 1, -1 do
-		if Util.dist2(t[i], pos) < 13 and math.abs(t[i].Y - pos.Y) < 9 then
+		local d = Util.dist2(t[i], pos)
+		if d < T.find and math.abs(t[i].Y - pos.Y) < 9 then
 			at = i
 			break
+		elseif d < (best or wide) and math.abs(t[i].Y - pos.Y) < 9 then
+			at, best = i, d -- slid off it in a corner: back to the closest piece
 		end
 	end
+	u.on = at ~= nil
 	if not at then
 		return nil, 0, 0, nil
 	end
 	-- you came back this way: it has to turn around first
 	local way = Util.flat((t[at + 1] or goal) - (t[at - 1] or t[at]))
 	if way.Magnitude > 1 and way.Unit:Dot(u.dir) < -0.2 then
+		u.on = false
 		return nil, 0, 0, nil
 	end
-	local reach = 11 + math.max(u.speed, 0) * 0.34
+	local reach = T.look + math.max(u.speed, 0) * T.lead
 	local gap, to, allowed = 0, nil, math.huge
 	local last = t[at]
 	local line = { p = { last }, s = { 0 } }
@@ -129,7 +149,7 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 			local l1, l2 = v1.Magnitude, v2.Magnitude
 			if l1 > 8 and l2 > 8 then
 				local bend = math.acos(math.clamp(v1:Dot(v2) / (l1 * l2), -1, 1)) / ((l1 + l2) / 2) * 1.15
-				allowed = math.min(allowed, math.sqrt(math.max(400, 80 * u.skill / math.max(bend, 0.0004)) + 92 * gap))
+				allowed = math.min(allowed, math.sqrt(math.max(400, T.hold * u.skill / math.max(bend, 0.0004)) + 2 * T.brakes * gap))
 			end
 		end
 	end
@@ -274,12 +294,12 @@ function Cops.step(u, dt: number, now_: number)
 	local age = now - m.at
 	-- whoever is behind drives a little better than he really could. Next to you everything is as it should be
 	-- It fades slowly, because a corner planned with more grip than there is when it gets there ends in a wall
-	local push = PUSH[stars] * math.clamp((far - 55) / 110, 0, 1)
+	local push = PUSH[stars] * T.push * math.clamp((far - T.near) / T.span, 0, 1)
 	push = math.max(push, (u.push or 0) - dt * 0.25)
 	u.push = push
 	Chassis.push(u.body, push)
 	u.model:SetAttribute("Push", math.round(push * 10) / 10)
-	u.skill, u.pullBest, u.stunts = SKILL[stars] * (1 + push * Chassis.Push), PULL[stars] * (1 + push * Chassis.Push), stars >= 2
+	u.skill, u.pullBest, u.stunts = SKILL[stars] * (1 + push * Chassis.Push), PULL[stars] * T.pull * (1 + push * Chassis.Push), stars >= 2
 
 	if age < KNOW[stars] then
 		m.hunt = nil

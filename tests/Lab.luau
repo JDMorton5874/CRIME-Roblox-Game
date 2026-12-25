@@ -371,6 +371,54 @@ function Lab.client(car: string): { [string]: any }
 		return string.format("%d s at %d mph, ping %.0f: %.1f cars around, changed hands %d times, jumped %d times (%d within 150 studs, worst %.1f), wobbles %d | mishaps %d: %s | stars %s hp %s", secs, mph, me:GetNetworkPing() * 1000, cars / math.max(frames, 1), handed, jumps, near, worst, wobbles, total, table.concat(out, ", "), tostring(me:GetAttribute("Heat")), tostring(mine and mine:GetAttribute("Hp")))
 	end
 
+	-- how close the cruisers stay during a chase through town
+	function L.tail(secs: number, mph: number, stars: number): string
+		if not L.mine() then
+			L.S("own Vandal")
+			task.wait(3)
+		end
+		L.S("fix")
+		L.S("heat 0")
+		L.S("tp 480 8 0 270")
+		task.wait(1.5)
+		L.S("heat " .. stars)
+		task.spawn(pcall, L.flee, mph)
+		local wrong: string? = nil
+		task.spawn(function()
+			wrong = tostring(L.S("mishaps " .. (secs - 3) .. " 60"))
+		end)
+		local t0 = os.clock()
+		task.wait(6)
+		local first, second, n, count, own, sum = 0, 0, 0, 0, 0, { 0, 0, 0 }
+		while os.clock() - t0 < secs do
+			task.wait(0.25)
+			local m = L.mine()
+			local root = m and m.PrimaryPart
+			if root then
+				local d = {}
+				for _, c in workspace.Npc:GetChildren() do
+					if c:GetAttribute("Role") == "cop" and c.PrimaryPart and not c:GetAttribute("Wrecked") then
+						table.insert(d, (c.PrimaryPart.Position - root.Position).Magnitude)
+					end
+				end
+				table.sort(d)
+				n += 1
+				count += #d
+				own += L.mph(m)
+				first += d[1] or 500
+				second += d[2] or 500
+				for i, reach in { 60, 110, 200 } do
+					sum[i] += (d[1] or 500) < reach and 1 or 0
+				end
+			end
+		end
+		local kinds = {}
+		for k in tostring(wrong):gmatch("%-%-%- %d+s (%u+)") do
+			kinds[k] = (kinds[k] or 0) + 1
+		end
+		return string.format("%d s, %d stars, you %.0f mph, ping %.0f: %.1f cruisers, first %.0f studs away, second %.0f, first within 60/110/200: %.0f/%.0f/%.0f %% | HIT %d WIDE %d | stars now %s, hp %s", secs, stars, own / n, me:GetNetworkPing() * 1000, count / n, first / n, second / n, sum[1] / n * 100, sum[2] / n * 100, sum[3] / n * 100, kinds.HIT or 0, kinds.WIDE or 0, tostring(me:GetAttribute("Heat")), tostring(L.mine() and L.mine():GetAttribute("Hp")))
+	end
+
 	L.B("ask Starter Pocket")
 	local t = os.clock()
 	while me:GetAttribute("Opening") ~= nil and os.clock() - t < 80 do

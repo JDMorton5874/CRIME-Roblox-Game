@@ -202,6 +202,31 @@ function cmd.shield(p, n)
 	local t = p.Character:FindFirstChildOfClass("Tool")
 	return table.concat(out, ", ") .. " hp " .. tostring(t and t:GetAttribute("Hp"))
 end
+-- every cop twice a second: distance/speed/speed it wants/what it does. film <seconds>
+function cmd.film(p, secs)
+	local out, t0, share, n = {}, os.clock(), {}, 0
+	while os.clock() - t0 < tonumber(secs) do
+		task.wait(0.5)
+		local pos = R.Vehicles.position(p)
+		local row = {}
+		for _, u in R.Npc.units do
+			if u.kind == "cop" and u.target == p and pos then
+				local what = u.hp <= 0 and "wreck" or os.clock() < u.limp and "limp" or (u.back or 0) > 0 and "back" or u.spin and "spin" or u.held and "held" or u.doing or "?"
+				local d = (u.root.Position - pos).Magnitude
+				table.insert(row, { u.born, string.format("%.0f/%.0f/%.0f/%s%s", d, u.speed, u.go or 0, what, u.blocked and "!" or "") })
+				share[what] = share[what] or { 0, 0, 0 }
+				share[what][1] += 1 share[what][2] += d share[what][3] += u.speed
+				n += 1
+			end
+		end
+		table.sort(row, function(a, b) return a[1] < b[1] end)
+		local t = {} for _, r in row do table.insert(t, r[2]) end
+		table.insert(out, string.format("%.1f you %.0f | %s", os.clock() - t0, R.Vehicles.speed(p) * 1.2, table.concat(t, "  ")))
+	end
+	local s = {} for k, v in share do table.insert(s, string.format("%s %.0f%% (away %.0f, speed %.0f)", k, v[1] / n * 100, v[2] / v[1], v[3] / v[1])) end
+	table.sort(s)
+	return table.concat(s, ", ") .. "\n" .. table.concat(out, "\n")
+end
 -- how cops follow you, changed while the game runs: tune <key> <number>
 function cmd.tune(_, key, n) local T = R.Cops.Tune if key then T[key] = tonumber(n) end local o = {} for k, v in T do table.insert(o, k .. " " .. v) end table.sort(o) return table.concat(o, ", ") end
 -- the same for another player on this server: as <number> <command...>

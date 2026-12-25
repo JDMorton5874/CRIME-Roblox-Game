@@ -172,7 +172,7 @@ local function aimPoint(): (Vector3, Vector3)
 	local camera = workspace.CurrentCamera
 	local size = camera.ViewportSize
 	local spot = size / 2
-	if not State.driving and UserInputService.MouseEnabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+	if not State.inside() and UserInputService.MouseEnabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 		spot = UserInputService:GetMouseLocation()
 	end
 	local ray = camera:ViewportPointToRay(spot.X, spot.Y)
@@ -292,7 +292,7 @@ local function useItem()
 		Audio.play("swish", 1.2, 0.8)
 		-- a short step forward
 		local root = me.Character and me.Character.PrimaryPart
-		if root and not State.driving then
+		if root and not State.inside() then
 			root.AssemblyLinearVelocity += root.CFrame.LookVector * V3(1, 0, 1) * 22
 		end
 	elseif info.kind == "drop" then
@@ -302,7 +302,7 @@ local function useItem()
 			nextShot = os.clock() + 1
 			return
 		end
-		if State.driving and not info.car then
+		if State.inside() and not info.car then
 			Hud.toast("Get out first.")
 			nextShot = os.clock() + 1
 			return
@@ -402,7 +402,7 @@ local function unequip(t: Instance)
 			water:Destroy()
 			water = nil
 		end
-		if not State.driving then
+		if not State.inside() then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
 		UserInputService.MouseIconEnabled = true

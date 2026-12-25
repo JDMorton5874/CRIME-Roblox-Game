@@ -1,7 +1,7 @@
 -- Multi: three players on one server, played by a script. Started with StudioTestService:ExecuteMultiplayerTestAsync(3, "multi").
 local STS = game:GetService("StudioTestService")
 local ok, args = pcall(function() return STS:GetTestArgs() end)
-if not ok or args ~= "multi" then return end
+if not ok or args ~= "multi" and args ~= "hand" then return end
 local Players, RS, SS = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
 local log = {}
 local function say(...) table.insert(log, table.concat({ ... }, " ")) print("[MULTI]", ...) end
@@ -42,6 +42,17 @@ local function own(p, id, x, z, yaw) -- a car of their own at a place
 end
 local function done() for _, e in game:GetService("LogService"):GetLogHistory() do if e.messageType == Enum.MessageType.MessageError and not e.message:find("EditableMesh") then say("SERVER ERROR", e.message:sub(1, 200)) end end end
 local A, B, C = list[1], list[2], list[3]
+if args == "hand" then
+	-- C rides with A, B is parked further on. Commands: ReplicatedStorage.MultiDo:InvokeClient(player, "pad 60 2 gas")
+	all(function(p, i) on(p, "ask Starter " .. ({ "Pocket", "Regent", "Grit" })[i]) end)
+	task.wait(3) for _, p in list do R.Opening.cancel(p) p:SetAttribute("Opening", nil) R.Heat.clear(p) R.Data.get(p).tut = 99 R.Data.touch(p, "tut") end
+	task.wait(1) local a = own(A, "Vandal", 1440, 1330) own(B, "Pocket", 1455, 1100)
+	R.Vehicles.eject(C) task.wait(0.4) R.Vehicles.sit(C, a, "PassengerSeat")
+	workspace:SetAttribute("Hand", "ready")
+	while workspace:GetAttribute("Hand") ~= "done" do task.wait(0.5) end
+	STS:EndTest("by hand, done")
+	return
+end
 
 -- everybody picks a car in the same second
 local g = {}

@@ -304,7 +304,7 @@ function Lab.client(car: string): { [string]: any }
 
 	-- A chase through town, measured: cars that jump on the screen, how often they change hands, and what the server saw
 	-- them do wrong (see the command mishaps)
-	function L.chase(secs: number, mph: number, stars: number?): string
+	function L.hunted(secs: number, mph: number, stars: number?): string
 		if not L.mine() then
 			L.S("own Vandal")
 			task.wait(3)

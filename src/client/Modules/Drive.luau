@@ -53,6 +53,7 @@ Drive.scrape = nil :: any -- { at, along, out, speed } while the bodywork rubs a
 Drive.comp = { FL = 0, FR = 0, RL = 0, RR = 0 } -- spring travel for the wheel pictures
 
 local car: any = nil
+local ride: any = nil -- the car somebody else drives this player around in: only the camera is ours
 local SAG = 0.62 -- a car on the hook. Cars that are driven use Config.Feel
 -- the room a wheel has above it before it would touch its arch, measured from where it was built
 local function room(r: number): number
@@ -1240,7 +1241,7 @@ Drive.shake = 0
 local noise = 0
 
 local function cameraStep(dt: number)
-	local c = car
+	local c = car or ride
 	local camera = workspace.CurrentCamera
 	if not c or not c.root.Parent then
 		return
@@ -1249,6 +1250,9 @@ local function cameraStep(dt: number)
 		return -- another part of the game is showing something
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	if c == ride then
+		Drive.back = not typing() and UserInputService:IsKeyDown(K.V)
+	end
 	local root = c.root
 	local vel = Util.flat(root.AssemblyLinearVelocity)
 	local fwd = Util.flat(root.CFrame.LookVector)
@@ -1343,6 +1347,26 @@ end
 
 -- ---------------------------------------------------- getting in and out
 
+-- back to Roblox's own camera
+local function release()
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Custom
+	camera.FieldOfView = 70
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		camera.CameraSubject = hum
+		hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	end
+end
+
+local function takeCamera(root: BasePart)
+	local look = Util.flat(root.CFrame.LookVector)
+	cam.dir = look.Magnitude > 0.05 and look.Unit or cam.dir
+	cam.yaw, cam.pitch, cam.idle = 0, 0, 9
+	params.FilterDescendantsInstances = { workspace.Map, workspace.Terrain }
+end
+
 local function stop()
 	Drive.scrape = nil
 	if not car then
@@ -1359,15 +1383,7 @@ local function stop()
 	for k in Drive.touch do
 		Drive.touch[k] = false
 	end
-	local camera = workspace.CurrentCamera
-	camera.CameraType = Enum.CameraType.Custom
-	camera.FieldOfView = 70
-	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-	if hum then
-		camera.CameraSubject = hum
-		hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-	end
+	release()
 	State.set("driving", nil)
 end
 
@@ -1375,14 +1391,31 @@ local function begin(model: Model)
 	stop()
 	Drive.lightsTouched = false
 	car = setup(model)
-	cam.dir = Util.flat(car.root.CFrame.LookVector).Unit
-	cam.yaw, cam.pitch, cam.idle = 0, 0, 9
-	params.FilterDescendantsInstances = { workspace.Map, workspace.Terrain }
+	takeCamera(car.root)
 	local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	end
 	State.set("driving", model)
+end
+
+-- Riding along with somebody, or nil when that is over
+local function along(model: Model?)
+	if model == State.riding then
+		return
+	end
+	local root = model and model.PrimaryPart
+	ride = root and { model = model, root = root } or nil
+	if root then
+		cam.y = nil
+		takeCamera(root)
+	else
+		Drive.back = false
+		if not car then
+			release()
+		end
+	end
+	State.set("riding", model)
 end
 
 local function watchCharacter(char: Model)
@@ -1393,22 +1426,24 @@ local function watchCharacter(char: Model)
 	local function check()
 		local seat = hum.SeatPart
 		local model = seat and seat.Parent
-		local along = seat and seat.Name == "PassengerSeat" and model or nil
-		if along ~= State.riding then
-			State.set("riding", along)
-		end
 		if seat and seat.Name == "DriverSeat" and model and model:IsA("Model") then
 			if not car or car.model ~= model then
 				begin(model)
 			end
 		else
 			stop()
+		end
+		along(seat and seat.Name == "PassengerSeat" and model or nil)
+		if not car then
 			-- passengers must not pop out by jumping by accident either
 			hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, seat == nil)
 		end
 	end
 	hum:GetPropertyChangedSignal("SeatPart"):Connect(check)
-	hum.Died:Connect(stop)
+	hum.Died:Connect(function()
+		stop()
+		along(nil)
+	end)
 	check()
 end
 
@@ -1488,7 +1523,7 @@ function Drive.start()
 		end
 	end, Enum.StepFrequency.Hz60)
 	RunService:BindToRenderStep("CarCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
-		if car then
+		if car or ride then
 			cameraStep(math.min(dt, 0.1))
 		end
 	end)
@@ -1496,7 +1531,10 @@ function Drive.start()
 		task.spawn(watchCharacter, me.Character)
 	end
 	me.CharacterAdded:Connect(watchCharacter)
-	me.CharacterRemoving:Connect(stop)
+	me.CharacterRemoving:Connect(function()
+		stop()
+		along(nil)
+	end)
 	-- another player drove into this car. Their device has worked out the momentum, this one owns the car and moves it
 	Net.on("Rammed", function(by: Model?, push: Vector3, spin: number)
 		local c = car

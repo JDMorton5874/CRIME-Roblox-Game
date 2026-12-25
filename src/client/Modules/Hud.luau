@@ -404,7 +404,7 @@ local function buildPedals()
 		end
 	end)
 	UserInputService.TouchMoved:Connect(function(i)
-		if last[i] and State.driving then
+		if last[i] and State.inside() then
 			local d = i.Position - last[i]
 			Drive.swipe = Vector2.new(d.X, d.Y) + (Drive.swipe or Vector2.zero)
 			last[i] = i.Position

@@ -48,6 +48,11 @@ function State.setting(key: string, default: any): any
 	return default
 end
 
+-- the car this player sits in, at the wheel or next to it
+function State.inside(): Model?
+	return State.driving or State.riding
+end
+
 function State.position(): Vector3?
 	local car = State.driving
 	if car and car.PrimaryPart then

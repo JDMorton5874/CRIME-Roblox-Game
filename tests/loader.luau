@@ -130,7 +130,8 @@ function _G.clean(): string
 	return table.concat(t, ",")
 end
 
-function _G.runMulti()
+-- "multi" runs the whole test and closes everything again, "hand" only sets the scene and waits (see Multi)
+function _G.runMulti(kind: string?)
 	_G.multi = nil
 	if SSS:FindFirstChild("Multi") then
 		SSS.Multi:Destroy()
@@ -140,7 +141,7 @@ function _G.runMulti()
 	m.Parent = SSS
 	task.spawn(function()
 		local ok, r = pcall(function()
-			return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, "multi")
+			return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, kind or "multi")
 		end)
 		_G.multi = tostring(ok) .. "\n" .. tostring(r)
 		if SSS:FindFirstChild("Multi") then

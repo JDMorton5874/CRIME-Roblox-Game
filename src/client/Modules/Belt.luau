@@ -121,7 +121,7 @@ end
 
 local function redraw()
 	local have = tools()
-	local driving = State.driving ~= nil
+	local driving = State.inside() ~= nil
 	local touch = Ui.isTouch()
 	shown = {}
 	for _, id in Gear.order do
@@ -186,7 +186,7 @@ local function place()
 		row.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	else
 		-- the phone stands next to the dashboard while driving, so the belt goes to the middle of what is left
-		row.AnchorPoint, row.Position = Vector2.new(0.5, 1), UDim2.new(0.5, State.driving and -170 or 0, 1, -18)
+		row.AnchorPoint, row.Position = Vector2.new(0.5, 1), UDim2.new(0.5, State.inside() and -170 or 0, 1, -18)
 		row.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	end
 	redraw()
@@ -207,6 +207,7 @@ function Belt.start()
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	State.on("driving", place)
+	State.on("riding", place)
 
 	local soon = false
 	local function later()

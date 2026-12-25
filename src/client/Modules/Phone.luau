@@ -635,7 +635,7 @@ local function spot(): UDim2
 	end
 	body.Size, body.AnchorPoint = UDim2.fromOffset(316, 580), Vector2.new(1, 0)
 	-- next to the dashboard while driving
-	local x = State.driving and -262 or -20
+	local x = State.inside() and -262 or -20
 	return UDim2.new(1, x, 1, isOpen and -604 or -PEEK)
 end
 
@@ -835,9 +835,11 @@ function Phone.start()
 			Phone.page("home")
 		end
 	end)
-	State.on("driving", function()
-		Ui.tween(body, { Position = spot() }, slide)
-	end)
+	for _, k in { "driving", "riding" } do
+		State.on(k, function()
+			Ui.tween(body, { Position = spot() }, slide)
+		end)
+	end
 	-- a big panel takes the place of the phone
 	task.spawn(function()
 		while true do

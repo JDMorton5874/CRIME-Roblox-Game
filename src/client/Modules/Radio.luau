@@ -123,20 +123,24 @@ end
 local function build()
 	local gui = Ui.screen("Radio", 6)
 	local touch = Ui.isTouch()
-	local home = touch and UDim2.new(0.5, 0, 0, 10) or UDim2.fromOffset(22, 124)
-	local away = touch and UDim2.new(0.5, 0, 0, -90) or UDim2.fromOffset(-340, 124)
+	local home = touch and UDim2.new(0.5, 0, 0, 10) or UDim2.fromOffset(22, 172) -- below the goal
+	local away = touch and UDim2.new(0.5, 0, 0, -90) or UDim2.fromOffset(-340, 172)
 	local edge, glow = Ui.stroke(Ui.color.pink, 2.5), Ui.glow(Ui.color.pink, 18, 0.55)
-	local f = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromOffset(306, 66), AnchorPoint = Vector2.new(touch and 0.5 or 0, 0), Position = away, Visible = false, Parent = gui }, { Ui.corner(16), Ui.shade("window"), edge, glow })
+	local f = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromOffset(touch and 306 or 342, 66), AnchorPoint = Vector2.new(touch and 0.5 or 0, 0), Position = away, Visible = false, Parent = gui }, { Ui.corner(16), Ui.shade("window"), edge, glow })
 	local bars = {}
-	local box = new("Frame", { Size = UDim2.fromOffset(32, 26), Position = UDim2.new(1, -14, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = f })
+	if not touch then
+		Ui.key("Q", 13, { Position = UDim2.new(1, -12, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = f })
+	end
+	local room = touch and 0 or 36
+	local box = new("Frame", { Size = UDim2.fromOffset(32, 26), Position = UDim2.new(1, -14 - room, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = f })
 	for i = 1, 4 do
 		bars[i] = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.new(0, 5, 0.3, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, (i - 1) * 9, 1, 0), Parent = box }, { Ui.corner(2) })
 	end
 	card = {
 		frame = f, edge = edge, glow = glow, home = home, away = away, bars = bars, open = false, until_ = 0,
 		icon = Ui.icon("Radio", 56, { Position = UDim2.fromOffset(8, 4), Parent = f }),
-		name = Ui.label("", 20, { FontFace = Ui.title, Edge = true, Position = UDim2.fromOffset(74, 9), Size = UDim2.new(1, -130, 0, 26), Snug = true, Parent = f }),
-		song = Ui.label("", 15, { FontFace = Ui.bodyBold, TextColor3 = Ui.color.dim, Position = UDim2.fromOffset(74, 35), Size = UDim2.new(1, -130, 0, 21), Snug = true, Parent = f }),
+		name = Ui.label("", 20, { FontFace = Ui.title, Edge = true, Position = UDim2.fromOffset(74, 9), Size = UDim2.new(1, -130 - room, 0, 26), Snug = true, Parent = f }),
+		song = Ui.label("", 15, { FontFace = Ui.bodyBold, TextColor3 = Ui.color.dim, Position = UDim2.fromOffset(74, 35), Size = UDim2.new(1, -130 - room, 0, 21), Snug = true, Parent = f }),
 	}
 end
 
@@ -204,12 +208,11 @@ function Radio.pick(id: string)
 	tune(st)
 	show()
 end
--- one further on the dial, 1 or -1. Off is a place on it too
-function Radio.turn(way: number)
-	local n = #Stations.list
+-- one further on the dial. Off is a place on it too
+function Radio.turn()
 	local i = station and table.find(Stations.list, station) or 0
-	i = (i + way) % (n + 1)
-	Radio.pick(i == 0 and "off" or Stations.list[i].id)
+	local st = Stations.list[i + 1]
+	Radio.pick(st and st.id or "off")
 end
 function Radio.skip()
 	if station and song then
@@ -363,10 +366,8 @@ function Radio.start()
 		if used or not State.driving or UserInputService:GetFocusedTextBox() then
 			return
 		end
-		if i.KeyCode == Enum.KeyCode.Period then
-			Radio.turn(1)
-		elseif i.KeyCode == Enum.KeyCode.Comma then
-			Radio.turn(-1)
+		if i.KeyCode == Enum.KeyCode.Q or i.KeyCode == Enum.KeyCode.DPadDown then
+			Radio.turn()
 		end
 	end)
 	task.spawn(run)

@@ -22,7 +22,7 @@ local short = {
 	good = { 0.55, 4.844, 6.44 }, -- two soft notes
 	wrong = { 0.4, 6.944, 7.40 }, -- two low ones
 	message = { 0.7, 21.344, 23.03 }, -- a phone that hums on a table
-	cash = { 0.7, 0.244, 1.81 },
+	cash = { 0.5, 0.244, 1.81 },
 	ching = { 0.8, 2.344, 4.40 },
 	-- while driving
 	objective = { 0.7, 7.844, 9.57 }, -- the mission wants something new
@@ -58,7 +58,7 @@ Audio.hits = {
 local lost = { failed = true, busted = true, oof = true }
 -- real things that belong to some of them: { name in Takes, loudness, seconds later }
 local with = {
-	cash = { { "coin", 0.2, 0 } },
+	cash = { { "flick", 0.3, 0 }, { "coin", 0.2, 0.07 } },
 	ching = { { "till", 0.3, 0 }, { "coins", 0.2, 0.35 } },
 	delivered = { { "till", 0.26, 1.02 }, { "coins", 0.2, 1.35 } },
 	passed = { { "till", 0.24, 3.78 }, { "coins", 0.22, 4.05 } }, -- the drawer opens on the last hit
@@ -73,7 +73,13 @@ local taken = {
 	go = { "go", 0.7 }, dap = { "dap", 0.4 }, bills = { "bills", 0.3 }, tune = { "tune", 0.13 }, gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
-Audio.siren = "rbxassetid://9112871822"
+-- sirens, made for this game (tools/sirens). Each has two loops: slow from far away, and fast. { from, to, how loud it is }
+local SIRENS = "rbxassetid://103174081357690"
+local sirens = {
+	police = { { 0.15, 9.35, 0.43 }, { 9.85, 13.63, 0.41 } },
+	sheriff = { { 14.13, 24.93, 0.34 }, { 25.43, 29.75, 0.45 } }, -- deeper, for big cars
+	rescue = { { 30.25, 43.45, 0.35 }, { 43.95, 48.15, 0.44 } }, -- deeper still
+}
 Audio.tyres = "rbxassetid://9120398490" -- one long skid, tires only
 Audio.tyresPart = NumberRange.new(3.62, 5.08)
 Audio.road = "rbxassetid://9118747525" -- a low rumble with some wind in it: tyres on tarmac, heard from inside
@@ -272,6 +278,28 @@ function Audio.horn(kind: string, parent: Instance, range: number): Sound
 	s.TimePosition = t[2]
 	s.Volume = 0.5 * t[4]
 	return s
+end
+
+-- A siren, silent at first: { the slow loop, the fast one }. Its two volumes follow what the car is doing
+function Audio.siren(kind: string, parent: Instance): any
+	local pitch = 0.97 + math.random() * 0.06 -- no two of them are quite the same
+	local two = {}
+	for i, r in sirens[kind] do
+		local s = Audio.loop(SIRENS, parent, 560)
+		s.PlaybackRegionsEnabled = true
+		s.LoopRegion = NumberRange.new(r[1], r[2])
+		s.TimePosition = r[1] + math.random() * (r[2] - r[1])
+		s.PlaybackSpeed = pitch
+		s.RollOffMinDistance = 42
+		two[i] = { s = s, gain = 0.4 / r[3] }
+	end
+	return two
+end
+function Audio.wail(two: any, loud: number, fast: boolean, dt: number)
+	for i, q in two do
+		local want = (i == 2) == fast and loud * q.gain or 0
+		q.s.Volume += (want - q.s.Volume) * math.min(1, dt * 7)
+	end
 end
 
 -- a looping sound that somebody else controls

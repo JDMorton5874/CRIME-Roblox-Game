@@ -55,6 +55,7 @@ Takes.list = {
 	coins = { { 9119218550, 0.98, 2.9, 1.2 } },
 	till = { { 9113728049, 0, 1.5, 3.4 }, { 9113728042, 0.04, 2.1, 1.25 } },
 	keys = { { 9116169917, 0.1, 1.05, 10 } },
+	flick = { { 9113948777, 0.45, 0.95, 1.6 }, { 9113948777, 1.95, 2.4, 2 }, { 9113948777, 2.6, 3.05, 2 } }, -- a few bills in a hand
 	bills = { { 9113948777, 2, 3.85, 2.2 }, { 9113948680, 1.2, 3.05, 4 } }, -- somebody counts paper money, quickly
 	-- the band again (see Audio): one hit for a trick that worked, and one that starts a race
 	dap = { { 1840355172, 6.8, 8.1, 1 } },

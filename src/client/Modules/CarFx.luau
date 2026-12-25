@@ -349,7 +349,7 @@ local function update(dt: number)
 			if s and model:GetAttribute("Bar") ~= "amber" then
 				table.insert(sirens, c)
 			elseif c.siren then
-				c.siren.Volume = 0
+				Audio.wail(c.siren, 0, false, 1)
 			end
 		end
 
@@ -465,13 +465,16 @@ local function update(dt: number)
 	end)
 	for i, c in sirens do
 		if i <= 3 then
+			local own = State.driving == c.model
 			if not c.siren then
-				c.siren = Audio.loop(Audio.siren, c.root, 420)
-				c.siren.TimePosition = math.random() * 40
+				local big = (c.model:GetAttribute("Height") or 0) > 5.4
+				c.siren = Audio.siren(c.model:GetAttribute("Bar") == "rescue" and "rescue" or big and "sheriff" or "police", c.root)
 			end
-			c.siren.Volume = State.driving == c.model and 0.16 or 0.3
+			-- fast right behind you, or while its driver leans on the horn
+			local fast = c.model:GetAttribute("Horn") ~= nil or not own and c.d < 100 and State.heat() > 0
+			Audio.wail(c.siren, own and 0.05 or 0.1, fast, dt)
 		elseif c.siren then
-			c.siren.Volume = 0
+			Audio.wail(c.siren, 0, false, dt)
 		end
 	end
 

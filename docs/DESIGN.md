@@ -112,7 +112,9 @@ Day and night cycle, 20 minutes. Nights are the showpiece.
 
 ## Look
 
-Road signs and licence plates. Highway green for directions, amber for actions, white plates for cars and cash. Red and blue only ever mean police.
+Road signs and licence plates in the world: green for directions, amber for actions. Red and blue only ever mean police.
+Menus are dark glass with neon edges, heavy slanted titles and painted icons (`Ui.luau`, `Art.luau`, made in Blender with
+`tools/art`). The phone is where everything starts.
 
 ## Technical contract
 
@@ -148,9 +150,33 @@ The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for
 
 - The speed both cars had along the line of impact is shared out by mass, like two billiard balls that lose some energy.
   A hit off the centre turns into spin. A scrape along a wall costs little speed.
+- Damage grows with the square of the speed change, the way real energy does. A tree or a pole goes in deep and narrow, a
+  wall wide and flat, a car in between.
 - Dents bend the body mesh (`Crash.luau`, EditableMesh). They need "Allow Mesh / Image APIs" and are skipped without it.
-- Street furniture and the thin trees downtown give way (`Smash.luau`), on the player's own device only. Forest trees,
-  palms outside downtown and rocks are solid.
+- Bumpers, doors, hoods, mirrors, lamps and wheels come off (`Wreck.luau`, modeled in Blender), in the color of the car, from
+  both cars. Everything that lies around belongs to the collision group "Loose": it touches the ground and nothing else.
+- Street furniture gives way (`Smash.luau`), on the player's own device only. **Trees never break and always stop you.**
+- Cars smoke, then burn, then blow up, and that takes a lot of abuse.
+- Going down: the body is a double with real physics. Out through the windshield only head first above 100 mph. In an
+  explosion the driver stays in the seat. No blood, no gore.
+
+## Garages
+
+- A box on the floor with arrows that run where the car has to go, a lit gate, a sign with the distance. Anywhere under the
+  roof counts once the car stands still. The gate rolls down behind you, then a short scene shows the workshop.
+- Red while cops are close: they would see where the cars go.
+
+## Sound
+
+- Nothing generic, nothing from random uploads, nothing that costs money: Roblox's licensed libraries (Pro Sound Effects,
+  APM, Monstercat), recordings in the public domain, or made here.
+- Engines come from a simulation of the gas in the pipes, a set for every kind of engine. Shifting is a short cut of the gas
+  and a lower note, never a pop.
+- Winning and losing is one real band (`tools/stings/README.md`). Good news lands on the hits of the music. Before bad news,
+  whatever is on the radio slows down and dies.
+- Four radio stations that are on the air all the time, and chase music that starts where the song gets going
+  (`Stations.luau`, `Radio.luau`).
+- Menus stay quiet: one small click.
 
 ## Coming back
 

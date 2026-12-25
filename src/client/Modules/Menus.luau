@@ -760,7 +760,7 @@ end)
 local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" }, { "stuntcam", "Side camera on stunt jumps" } }
 local help = {
 	{ "W A S D", "Drive" }, { "SPACE", "Drift" }, { "SHIFT", "Nitro" }, { "F", "Get in or out" }, { "H", "Horn" }, { "J", "Siren" }, { "V", "Look back" }, { "R", "Back on the road" }, { "L", "Lights" }, { "U", "High beam" }, { "Z  C", "Indicators" }, { "X", "Hazards" }, { "P", "Phone" }, { "SPACE + A D", "Roll in the air" }, { "SPACE + W S", "Flip in the air" },
-	{ "<  >", "Radio station" }, { "M", "Map" }, { "G", "Your cars" },
+	{ "Q", "Next radio station" }, { "M", "Map" }, { "G", "Your cars" },
 }
 
 -- a line with a picture, two texts and a button

@@ -3,7 +3,7 @@
 	A song is { id, who and what, how loud the recording is to an ear, its length in seconds }. Chase songs also have the
 	second where they get going, so nobody runs from the cops to a slow intro.
 	Everything comes from the official accounts of Monstercat and APM, who let every game on Roblox use their music. The
-	numbers were measured in Studio with an AudioAnalyzer (docs/SOUNDS.md).
+	numbers were measured in Studio with an AudioAnalyzer.
 ]]
 local rgb = Color3.fromRGB
 local Stations = {}

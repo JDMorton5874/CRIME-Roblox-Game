@@ -1,5 +1,5 @@
 --[[
-	Audio: every sound in one place, and a shuffled radio.
+	Audio: every sound in one place. The music is in Radio.
 	The jingles and the menu sounds were made for this game: one funk band of real instruments (tools/stings).
 	Everything else is a real recording from Roblox's own licensed library (Pro Sound Effects, APM), see Takes and Crunch.
 	Nothing here comes from another player, and none of the sounds that every Roblox game has.
@@ -60,7 +60,7 @@ local later = { busted = 0.5 } -- the music waits for the door
 local taken = {
 	shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 },
 	swish = { "swish", 0.3 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
-	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
+	tune = { "tune", 0.13 }, gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
 Audio.siren = "rbxassetid://9112871822"
@@ -260,59 +260,7 @@ function Audio.loop(id: string, parent: Instance, range: number): Sound
 	return s
 end
 
--- ------------------------------------------------------------- radio
--- id, title, how loud the recording is. The last number makes every song play at the same volume.
-local stations = {
-	cruise = {
-		{ 9043873958, "We On Top", 107 }, { 9042104909, "Stop 'Til the Break", 234 }, { 1840007094, "Good Lookin", 217 }, { 1845738513, "Backseat Rock", 195 },
-		{ 1840398535, "Big City", 121 }, { 1845739242, "The Right Groove", 139 }, { 1841266468, "Hot Weather", 229 }, { 9047859694, "Streets of Chicago", 267 },
-		{ 1848346919, "Jump", 155 }, { 9048433849, "Dream Machine", 231 }, { 1846915608, "In the Lead", 277 }, { 1836705964, "Chart Toppers", 359 }, { 1839954239, "Fuzz and Roll", 325 },
-	},
-	chase = { { 1837560230, "Classic Chase", 395 }, { 1846910402, "King's Race", 372 }, { 1838687364, "Contender", 325 } },
-}
-local LEVEL = { cruise = 27, chase = 46 } -- wanted loudness
-local rng = Random.new()
-local channel = {} -- one Sound for each station
-
--- The next song of a shuffled list. A list is played to the end before any song comes back
-local function nextSong(name: string)
-	local c = channel[name]
-	if #c.queue == 0 then
-		c.queue = table.clone(stations[name])
-		rng:Shuffle(c.queue)
-		if #c.queue > 1 and c.song and c.queue[#c.queue][1] == c.song[1] then
-			c.queue[1], c.queue[#c.queue] = c.queue[#c.queue], c.queue[1] -- never the same one twice in a row
-		end
-	end
-	c.song = table.remove(c.queue)
-	c.since = os.clock()
-	c.full = LEVEL[name] / c.song[3]
-	c.sound:Stop()
-	c.sound.Volume = 0
-	c.sound.SoundId = "rbxassetid://" .. c.song[1]
-	c.sound.TimePosition = 0
-	State.fire("song", c.song[2])
-end
-
-function Audio.song(): string
-	return channel.cruise and channel.cruise.song and channel.cruise.song[2] or ""
-end
-function Audio.skip()
-	nextSong("cruise")
-end
-
--- A song of your own, playing from the car you sit in
-local function ownRadio(): boolean
-	local car = State.driving
-	if car then
-		for _, r in game:GetService("CollectionService"):GetTagged("Radio") do
-			if r:IsDescendantOf(car) and r.Playing then
-				return true
-			end
-		end
-	end
-	return false
-end
+-- ------------------------------------------------------------- start
 
 function Audio.start()
 	task.spawn(function() -- a click has to be there right away
@@ -338,52 +286,10 @@ function Audio.start()
 			s:Destroy()
 		end
 	end)
-	for name in stations do
-		local sound = Instance.new("Sound")
-		sound.Name = "Radio " .. name
-		sound.SoundGroup = music
-		sound.Volume = 0
-		sound.Parent = SoundService
-		channel[name] = { sound = sound, queue = {} }
-		nextSong(name)
-		sound.Ended:Connect(function()
-			nextSong(name)
-		end)
-	end
-	-- another car, another song
-	local lastCar = nil
-	State.on("driving", function(car)
-		if car and car ~= lastCar then
-			if lastCar and os.clock() - channel.cruise.since > 20 then
-				nextSong("cruise")
-			end
-			lastCar = car
-		end
-	end)
+	-- everything makes room for the big moments. The radio has a module of its own, this is only its volume
 	task.spawn(function()
-		local chasing = false
 		while true do
 			local dt = task.wait(0.1)
-			local on = State.ready and State.setting("music", true) and not ownRadio()
-			local hot = State.heat() > 0
-			if hot and not chasing then
-				nextSong("chase")
-			end
-			chasing = hot
-			for name, want in { cruise = on and not hot, chase = on and hot } do
-				local c = channel[name]
-				local q = c.sound
-				q.Volume += ((want and c.full or 0) - q.Volume) * math.min(1, dt * 1.6)
-				if want and not q.IsPlaying then
-					if q.TimePosition > 0 then
-						q:Resume()
-					else
-						q:Play()
-					end
-				elseif not want and q.Volume < 0.004 and q.IsPlaying then
-					q:Pause()
-				end
-			end
 			local sounds = State.setting("sounds", true)
 			local back = Audio.isQuiet()
 			local rate = math.min(1, dt * (back and 9 or 1.3)) -- steps back at once, returns slowly

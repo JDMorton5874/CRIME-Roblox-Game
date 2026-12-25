@@ -83,11 +83,14 @@ local function room(cf: CFrame): CFrame
 	return cf
 end
 
--- A car that belongs to the mission. Only this player can drive it.
+-- A car that belongs to the mission. Only this player can drive it. It takes a third less damage than others, because it
+-- has to last through a chase and often may not arrive as a wreck
+local STURDY = 0.35
 local function missionCar(player: Player, s, id: string, cf: CFrame): Model
 	local model = Vehicles.spawn({ id = id, cf = cf, kind = "hot", look = { paint = Cars.get(id).paint, plate = "ROUTE 18" } })
 	model:SetAttribute("BoostedBy", player.UserId)
 	model:SetAttribute("Mission", s.m.id)
+	model:SetAttribute("Armor", math.max(model:GetAttribute("Armor") or 0, STURDY))
 	local old = model.PrimaryPart:FindFirstChild("BoostPrompt")
 	if old then
 		old:Destroy()

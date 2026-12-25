@@ -17,6 +17,7 @@ local Net = require(Shared.Net)
 local Perks = require(Shared.Perks)
 local Races = require(Shared.Races)
 local Spots = require(Shared.MapSpots)
+local Stations = require(Shared.Stations)
 local Story = require(Shared.Story)
 local Teams = require(Shared.Teams)
 local Goals = require(Shared.Goals)
@@ -25,6 +26,7 @@ local Art = require(script.Parent.Art)
 local Audio = require(script.Parent.Audio)
 local Gps = require(script.Parent.Gps)
 local Hud = require(script.Parent.Hud)
+local Radio = require(script.Parent.Radio)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -550,20 +552,27 @@ pages.radio = {
 	title = "RADIO",
 	draw = function(f)
 		local on = State.setting("music", true)
-		local card = Ui.card(f, { Size = UDim2.new(1, 0, 0, 190), Accent = on and C.pink or C.line })
-		Ui.light(card, C.pink, { Size = UDim2.new(1, 0, 0, 150), Position = UDim2.fromOffset(0, -6), ImageTransparency = on and 0.35 or 0.9 })
-		Ui.icon("Radio", 110, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Parent = card })
-		Ui.label(on and "NOW PLAYING" or "RADIO OFF", 13, mid({ FontFace = Ui.head, TextColor3 = C.dim, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 20), Parent = card }))
-		Ui.label(on and Audio.song() or "", 19, mid({ FontFace = Ui.head, Position = UDim2.fromOffset(10, 142), Size = UDim2.new(1, -20, 0, 32), Snug = true, Parent = card }))
-		Ui.enable(Ui.button("NEXT SONG", { Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 202), Color = C.pink, Icon = "skip", IconSize = 0.6, TextSize = 18, Parent = f }, function()
-			Audio.skip()
-		end), on)
-		Ui.button(on and "TURN IT OFF" or "TURN IT ON", { Size = UDim2.new(1, 0, 0, 48), Position = UDim2.fromOffset(0, 264), Color = C.soft, Icon = "power", IconSize = 0.6, Parent = f }, function()
-			State.data.settings.music = not on
-			Net.send("Setting", "music", not on)
+		local now = on and Radio.station() or nil
+		local card = Ui.card(f, { Size = UDim2.new(1, 0, 0, 92), Accent = now and now.color or C.line })
+		Ui.icon("Radio", 74, { Position = UDim2.fromOffset(6, 7), ImageTransparency = now and 0 or 0.5, Parent = card })
+		Ui.label(now and now.name or "RADIO OFF", 19, { FontFace = Ui.title, Edge = true, TextColor3 = now and now.color or C.dim, Position = UDim2.fromOffset(86, 12), Size = UDim2.new(1, -94, 0, 26), Snug = true, Parent = card })
+		Ui.label(now and Radio.song() or "Nothing but the engine", 14, { FontFace = Ui.bodyBold, Position = UDim2.fromOffset(86, 38), Size = UDim2.new(1, -94, 0, 20), Snug = true, Parent = card })
+		Ui.label(now and now.about or "", 12, { TextColor3 = C.dim, Position = UDim2.fromOffset(86, 59), Size = UDim2.new(1, -94, 0, 18), Snug = true, Parent = card })
+		for i, st in Stations.list do
+			Ui.button(st.name, { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 102 + (i - 1) * 53), Color = now == st and st.color or C.soft, TextSize = 18, Parent = f }, function()
+				if not on then
+					State.data.settings.music = true
+					Net.send("Setting", "music", true)
+				end
+				Radio.pick(st.id)
+				Phone.page("radio")
+			end)
+		end
+		Ui.enable(Ui.button("NEXT SONG", { Size = UDim2.new(0.6, -4, 0, 48), Position = UDim2.fromOffset(0, 318), Color = C.pink, Icon = "skip", IconSize = 0.6, TextSize = 16, Parent = f }, Radio.skip), now ~= nil)
+		Ui.enable(Ui.button("OFF", { Size = UDim2.new(0.4, -4, 0, 48), Position = UDim2.new(0.6, 4, 0, 318), Color = C.red, Icon = "power", IconSize = 0.6, TextSize = 16, Parent = f }, function()
+			Radio.pick("off")
 			Phone.page("radio")
-		end)
-		Ui.label("The list is shuffled. Another car brings another song.", 14, mid({ TextColor3 = C.dim, TextWrapped = true, Position = UDim2.fromOffset(0, 320), Size = UDim2.new(1, 0, 0, 44), Parent = f }))
+		end), now ~= nil)
 	end,
 }
 

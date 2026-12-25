@@ -212,6 +212,42 @@ function Lab.client(car: string): { [string]: any }
 		task.wait(1)
 		return string.format("%s start %s %s done %s, %s to %s", r, tostring(a), tostring(why), tostring(b), car, tostring(L.S("drop " .. n)))
 	end
+	-- one stunt jump, by id
+	local jumped = nil
+	RS.Remotes.Event.OnClientEvent:Connect(function(n, d)
+		if n == "Stunt" then
+			jumped = d
+		end
+	end)
+	function L.jump(id: string, mph: number?, run: number?): string
+		local j = require(RS.Shared.StuntJumps)[id]
+		L.S("fix")
+		local s = (j.base * CFrame.new(0, 3, run or 95)).Position
+		local r = tostring(L.S(string.format("tp %.1f %.1f %.1f %d", s.X, s.Y, s.Z, j.yaw)))
+		task.wait(1.1)
+		local m = L.mine()
+		local p = m and m.PrimaryPart
+		if not m or not p then
+			return id .. ": no car " .. r
+		end
+		jumped = nil
+		local y0, peak, low = p.Position.Y, 0, 1
+		local c = RunService.PostSimulation:Connect(function()
+			if p.Parent then
+				peak = math.max(peak, p.Position.Y - y0)
+				low = math.min(low, p.CFrame.UpVector.Y)
+			end
+		end)
+		L.B(string.format("pad %d 2.6 gas", mph or 100))
+		local t0 = os.clock()
+		while os.clock() - t0 < 3.4 and not jumped do
+			task.wait()
+		end
+		task.wait(0.9)
+		c:Disconnect()
+		local e = p.Position
+		return string.format("%-7s %s %s | peak %.0f, lowest up %.2f, now %.2f, hp %s, at %.0f %.0f %.0f %s", id, jumped and "landed after" or "NOTHING", jumped and tostring(jumped.far) or "", peak, low, p.CFrame.UpVector.Y, tostring(m:GetAttribute("Hp")), e.X, e.Y, e.Z, r:find("REFUSED") and r or "")
+	end
 	-- Drives into something at this speed. The parts that come off stop in the air a moment later, and the camera stays
 	-- free for pictures until look off
 	function L.crash(mph: number, x: number, z: number, yaw: number, secs: number, freeze: number?): string

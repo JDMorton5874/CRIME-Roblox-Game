@@ -39,7 +39,7 @@ end
 function State.heat(): number
 	return me:GetAttribute("Heat") or 0
 end
-function State.setting(key: string, default: boolean): boolean
+function State.setting(key: string, default: any): any
 	local s = State.data.settings
 	if s and s[key] ~= nil then
 		return s[key]

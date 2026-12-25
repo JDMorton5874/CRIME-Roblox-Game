@@ -49,6 +49,7 @@ Takes.list = {
 	startFour = { { 9112994669, 0.17, 1.15, 4.4 } },
 	startTruck = { { 9125347271, 0.17, 1.6, 2.6 } },
 
+	tune = { { 9118028337, 0.08, 0.86, 1.6 }, { 9118028978, 0.78, 1.45, 1.1 }, { 9118027586, 0.14, 0.56, 1.5 } }, -- between two stations
 	-- money: a coin on a table, coins falling into a tray, the drawer of a cash register. And keys for a new car
 	coin = { { 9113849011, 0, 0.42, 3 }, { 9125445376, 0, 0.95, 1.7 } },
 	coins = { { 9119218550, 0.98, 2.9, 1.2 } },

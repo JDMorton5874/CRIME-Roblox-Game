@@ -760,6 +760,7 @@ end)
 local toggles = { { "music", "Music" }, { "sounds", "Sounds" }, { "alerts", "Phone messages" }, { "radios", "Other players' radios" }, { "arrows", "Arrows on the road" }, { "autolights", "Automatic headlights" }, { "stuntcam", "Side camera on stunt jumps" } }
 local help = {
 	{ "W A S D", "Drive" }, { "SPACE", "Drift" }, { "SHIFT", "Nitro" }, { "F", "Get in or out" }, { "H", "Horn" }, { "J", "Siren" }, { "V", "Look back" }, { "R", "Back on the road" }, { "L", "Lights" }, { "U", "High beam" }, { "Z  C", "Indicators" }, { "X", "Hazards" }, { "P", "Phone" }, { "SPACE + A D", "Roll in the air" }, { "SPACE + W S", "Flip in the air" },
+	{ "<  >", "Radio station" }, { "M", "Map" }, { "G", "Your cars" },
 }
 
 -- a line with a picture, two texts and a button
@@ -859,7 +860,7 @@ tabs.SETTINGS = function(s)
 end
 
 tabs.HELP = function(s)
-	local f = Ui.card(s, { Size = UDim2.new(1, -8, 0, 5 * 44 + 22), LayoutOrder = 1 })
+	local f = Ui.card(s, { Size = UDim2.new(1, -8, 0, math.ceil(#help / 3) * 44 + 22), LayoutOrder = 1 })
 	new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0, 38), CellPadding = UDim2.fromOffset(8, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
 	Ui.pad(12, 12).Parent = f
 	for i, q in help do

@@ -13,6 +13,7 @@ local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Races = require(Shared.Races)
+local Stations = require(Shared.Stations)
 local Roads = require(Shared.Roads)
 local Spots = require(Shared.MapSpots)
 local Util = require(Shared.Util)
@@ -411,6 +412,13 @@ function Extras.start()
 		local data = Data.get(player)
 		if data and settingKeys[key] then
 			data.settings[key] = value
+			Data.touch(player, "settings")
+		end
+	end)
+	Net.on("Station", { "string" }, 4, function(player, id)
+		local data = Data.get(player)
+		if data and (id == "off" or type(Stations[id]) == "table" and Stations[id].songs) then
+			data.settings.station = id
 			Data.touch(player, "settings")
 		end
 	end)

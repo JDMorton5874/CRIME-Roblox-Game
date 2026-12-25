@@ -60,7 +60,7 @@ local later = { busted = 0.5 } -- the music waits for the door
 local taken = {
 	shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 },
 	swish = { "swish", 0.3 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
-	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.5 },
+	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
 Audio.siren = "rbxassetid://9112871822"

@@ -416,7 +416,7 @@ end
 local function into(pos: Vector3, b: any): { Vector3 }
 	local seen, far = Bays.seen(b, pos), b.gate and b.gate.far or Bays.size.Z / 2
 	local list
-	if seen.Z < far + 30 and seen.Z > -Bays.size.Z / 2 and math.abs(seen.X) < 26 then
+	if Bays.indoors(b, pos) or seen.Z < far + 30 and seen.Z > -Bays.size.Z / 2 and math.abs(seen.X) < 26 then
 		list = { pos }
 	else
 		list = plan(pos, Bays.front(b))

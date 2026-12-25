@@ -320,7 +320,12 @@ end
 function Hud.film(on: boolean)
 	E.corner.Visible, E.dash.Visible = not on, not on and State.driving ~= nil
 	State.film = on
-	State.fire("film", on)
+	for _, name in { "Belt", "Phone", "Events", "Tips" } do
+		local g = me.PlayerGui:FindFirstChild(name)
+		if g then
+			g.Enabled = not on
+		end
+	end
 end
 
 -- red dots: something new in this part of the phone

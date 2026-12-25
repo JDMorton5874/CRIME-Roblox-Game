@@ -27,6 +27,21 @@ local function bay(id: string): any
 	error("no bay " .. id)
 end
 
+-- work goes on day and night in here
+local function burn(p: BasePart, range: number, bright: number, color: Color3, spot: boolean?): Light
+	local l = B.light(p, range, bright, color, spot)
+	l:RemoveTag("NightLight")
+	l.Enabled = true
+	return l
+end
+-- light from the ceiling, over the whole hall
+local function ceiling(m, b, high: number, spots: { { number } })
+	for _, q in spots do
+		local p = B.part(m, b.at * CFrame.new(q[1], high, q[2]), V3(1, 0.2, 1), rgb(255, 255, 255), Mat.SmoothPlastic, nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
+		burn(p, 46, 1.5, rgb(255, 240, 214))
+	end
+end
+
 -- half: from the middle of the building to its side wall. top: how high the opening was, seen from the floor
 local function front(m, b, half: number, top: number, wall: any, glow: Color3)
 	local g = b.gate
@@ -34,12 +49,16 @@ local function front(m, b, half: number, top: number, wall: any, glow: Color3)
 	local side = half - g.wide / 2
 	for _, s in { -1, 1 } do
 		B.part(m, cf * CFrame.new(s * (g.wide / 2 + side / 2), top / 2, 0), V3(side, top, 2), wall.color, wall.mat, wall.variant)
-		Props.put(m, "GatePost", cf * CFrame.new(s * (g.wide / 2 + 0.8), 0, 1.3) * CFrame.Angles(0, s < 0 and math.pi or 0, 0), 1, { CanCollide = true })
+		local post = Props.get("GatePost")
+		post.Size = V3(post.Size.X, g.high, post.Size.Z)
+		post.CanCollide = true
+		post.CFrame = cf * CFrame.new(s * (g.wide / 2 + 0.8), g.high / 2, 1.3) * CFrame.Angles(0, s < 0 and math.pi or 0, 0)
+		post.Parent = m
 		if side > 15 then
 			Props.put(m, "Shutter", cf * CFrame.new(s * (g.wide / 2 + side / 2 + 0.6), 0, 1.25))
-		end
-		for k = 0, 1 do
-			Props.put(m, "Bollard", cf * CFrame.new(s * (g.wide / 2 + 2.2), 0, 5 + k * 5.5), 1, { CanCollide = true })
+			for k = 0, 1 do
+				Props.put(m, "Bollard", cf * CFrame.new(s * (g.wide / 2 + 2.2), 0, 5 + k * 5.5), 1, { CanCollide = true })
+			end
 		end
 		-- painted lines lead in from the street
 		B.part(m, cf * CFrame.new(s * (g.wide / 2 - 3), 0.04, 13), V3(0.7, 0.08, 24), rgb(246, 188, 36), Mat.SmoothPlastic, nil, B.ghost)
@@ -47,7 +66,7 @@ local function front(m, b, half: number, top: number, wall: any, glow: Color3)
 	B.part(m, cf * CFrame.new(0, (g.high + top) / 2 + 0.6, 0), V3(g.wide, top - g.high - 1.2, 2), wall.color, wall.mat, wall.variant)
 	B.part(m, cf * CFrame.new(0, g.high + 0.6, 0.7), V3(g.wide + 3.2, 1.2, 2.8), rgb(246, 188, 36), Mat.SmoothPlastic)
 	local tube = B.neon(m, cf * CFrame.new(0, g.high - 0.3, 1.2), V3(g.wide - 3, 0.35, 0.5), glow)
-	B.light(tube, 34, 1.6, glow)
+	burn(tube, 34, 1.6, glow)
 end
 
 local function put(m, b, name: string, x: number, z: number, turn: number?, solid: boolean?)
@@ -58,7 +77,7 @@ local function lamp(m, b, x: number, z: number, turn: number)
 	put(m, b, "WorkLight", x, z, turn, false)
 	local cf = b.at * CFrame.new(x, 6.35, z) * CFrame.Angles(0, rad(turn), 0) * CFrame.new(0, 0, 0.55) * CFrame.Angles(rad(12), math.pi, 0)
 	local p = B.neon(m, cf, V3(2.9, 0.8, 0.12), rgb(255, 240, 204))
-	B.light(p, 34, 1.7, rgb(255, 232, 190), true)
+	burn(p, 34, 1.7, rgb(255, 232, 190), true)
 end
 
 function MapGarages.build()
@@ -85,6 +104,7 @@ function MapGarages.build()
 	put(m, b, "TireStack", -31, 24, 20)
 	lamp(m, b, -15.5, -20, -40)
 	lamp(m, b, 16.5, -20, 40)
+	ceiling(m, b, 26, { { -20, 14 }, { 20, 14 }, { -14, -18 }, { 14, -18 } })
 
 	-- the barn: wood outside, and nobody asks what is inside
 	b = bay("Barn")
@@ -107,6 +127,7 @@ function MapGarages.build()
 	put(m, b, "PartsShelf", 0, -23.4)
 	put(m, b, "EngineStand", 16.4, -17, -140)
 	lamp(m, b, -13, -20, -35)
+	ceiling(m, b, 15, { { 0, 12 }, { 0, -12 } })
 
 	-- the hangar: big doors that slide, and enough room for a plane that is not there today
 	b = bay("Hangar")
@@ -125,6 +146,7 @@ function MapGarages.build()
 	end
 	lamp(m, b, -15, -19, -40)
 	lamp(m, b, 15, -19, 40)
+	ceiling(m, b, 30, { { -20, 14 }, { 20, 14 }, { -14, -16 }, { 14, -16 } })
 
 	-- the boneyard has no roof, just light
 	b = bay("Boneyard")

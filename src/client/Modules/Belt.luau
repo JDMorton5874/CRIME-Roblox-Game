@@ -203,9 +203,6 @@ function Belt.start()
 		end
 	end)
 	local gui = Ui.screen("Belt", 6)
-	State.on("film", function(on)
-		gui.Enabled = not on
-	end)
 	row = new("Frame", { Name = "Belt", Size = UDim2.fromOffset(10 * (SLOT + GAP), SLOT), Parent = gui }, { Ui.list(GAP, true) })
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)

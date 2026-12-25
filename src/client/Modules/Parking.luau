@@ -30,6 +30,7 @@ local LANE = 9 -- arrows on the way in
 local folder: Folder
 local box, posts, frame, inner, lane = {}, {}, {}, {}, {}
 local sign: BillboardGui
+local spot: Attachment -- where the sign floats
 
 local function part(list: { any }, size: Vector3?): Part
 	local p = Instance.new("Part")
@@ -166,8 +167,8 @@ local function draw(q: any, pos: Vector3)
 
 	-- one sign: over the gate while you are outside, over the box once you are in
 	local out = gate ~= nil and seen.Z > gate.far - 4 or gate == nil and seen.Magnitude > 46
-	local spot = (gate and out and at * CFrame.new(0, gate.high * 0.62, gate.far + 1.5) or at * CFrame.new(0, 8.5, 0)).Position
-	sign.StudsOffsetWorldSpace = spot + V3(0, math.sin(now * 4) * 0.6, 0)
+	local over = gate and out and at * CFrame.new(0, gate.high * 0.62, gate.far + 1.5) or at * CFrame.new(0, 8.5, 0)
+	spot.WorldPosition = over.Position + V3(0, math.sin(now * 4) * 0.6, 0)
 	local text = out and q.far or q.near
 	if last ~= text .. q.color:ToHex() then
 		last = text .. q.color:ToHex()
@@ -210,6 +211,7 @@ local function rolldown(b: any, secs: number): () -> ()
 		end
 	end)
 	Audio.at("shutter", home.Position + V3(0, 6, 0), 1, 1, 260)
+	task.delay(secs - 0.1, Audio.at, "latch", home.Position + V3(0, 2, 0), 1, 1, 260)
 	return function()
 		conn:Disconnect()
 		for _, p in list do
@@ -278,7 +280,9 @@ function Parking.start()
 	for _ = 1, LANE do
 		arrow(lane)
 	end
-	sign = Ui.new("BillboardGui", { Name = "ParkingSign", Adornee = workspace.Terrain, Size = UDim2.fromOffset(330, 104), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false, Parent = me.PlayerGui })
+	spot = Instance.new("Attachment")
+	spot.Parent = workspace.Terrain
+	sign = Ui.new("BillboardGui", { Name = "ParkingSign", Adornee = spot, Size = UDim2.fromOffset(330, 104), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false, Parent = me.PlayerGui })
 	local plate = Ui.new("Frame", { Name = "Plate", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), Parent = sign })
 	Ui.label("", 27, { Name = "Text", FontFace = Ui.title, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = plate })
 	Ui.icon("down", 52, { Name = "Arrow", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 44), Parent = sign })

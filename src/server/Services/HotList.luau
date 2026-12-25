@@ -395,7 +395,7 @@ local function step(dt: number)
 			if inside then
 				e.lonely = 0
 				local b = Bays.near(e.drop.x, e.drop.z)
-				local parked = os.clock() > e.soonest and Bays.holds(b, root.Position, 3) and Vehicles.speed(player) < Bays.slow
+				local parked = os.clock() > e.soonest and Bays.parked(b, root.Position, Vehicles.speed(player))
 				local stopped = parked and e.blocked < Config.DropBlockMax and chased(player, root.Position)
 				player:SetAttribute("DropBlocked", stopped or nil)
 				if parked then

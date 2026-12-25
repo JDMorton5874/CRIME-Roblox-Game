@@ -66,7 +66,7 @@ Story.list = {
 				{ "MRS. CALLOWAY", "He borrowed it in spring. It is no longer spring." }, { "MRS. CALLOWAY", "Dents are fine. Losing him is not." } } },
 			{ kind = "steal", text = "Get into the Raiju", car = "Raiju", say = { { "MRS. CALLOWAY", "Lovely. Now drive it home." } } },
 			{ kind = "escape", text = "Lose the cops", heat = 3, say = { { "MRS. CALLOWAY", "Ah. He called the police. On me, in my own car." } } },
-			{ kind = "deliver", text = "Bring her car back", to = { -1080, 0.6, 336, "Behind the Atelier" }, hp = 35, crew = 1, say = { { "MRS. CALLOWAY", "Behind the Atelier. Mind the hedge." }, { "MRS. CALLOWAY", "Is that one of his friends? How rude." } } },
+			{ kind = "deliver", text = "Bring her car back", to = { -1082, 0.6, 314, "Behind the Atelier" }, hp = 35, crew = 1, say = { { "MRS. CALLOWAY", "Behind the Atelier. Mind the hedge." }, { "MRS. CALLOWAY", "Is that one of his friends? How rude." } } },
 		},
 	},
 	{

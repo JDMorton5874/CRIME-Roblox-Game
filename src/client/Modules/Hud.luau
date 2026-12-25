@@ -319,6 +319,8 @@ end
 -- a scene is on: everything about driving goes away
 function Hud.film(on: boolean)
 	E.corner.Visible, E.dash.Visible = not on, not on and State.driving ~= nil
+	State.film = on
+	State.fire("film", on)
 end
 
 -- red dots: something new in this part of the phone
@@ -614,7 +616,7 @@ local function update(dt: number)
 
 	-- goal card
 	local g = Gps.current()
-	E.goal.Visible = g ~= nil and not Ui.isOpen()
+	E.goal.Visible = g ~= nil and not Ui.isOpen() and not State.film
 	if g then
 		if E.goalTitle.Text ~= string.upper(g.title) then
 			E.goalTitle.Text = string.upper(g.title)

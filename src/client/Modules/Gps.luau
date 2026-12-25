@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Spots = require(Shared.MapSpots)
+local Bays = require(Shared.Bays)
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
@@ -67,7 +68,21 @@ local function firstCar()
 	return nil
 end
 
--- What the player should do now: { title, detail, pos, color, ends, pay }
+-- What to do next with a car that belongs into a box
+local function hint(b: any): string
+	local pos = State.position()
+	local p = pos and Bays.seen(b, pos)
+	if not p or p.Magnitude > 230 then
+		return b.name
+	elseif me:GetAttribute("DropBlocked") then
+		return "Not while the cops are this close!"
+	elseif b.gate and p.Z > b.gate.far - 4 or math.abs(p.X) > 60 then
+		return b.gate and "Drive in through the lit gate" or "Drive up to the glowing box"
+	end
+	return "Stop in the glowing box"
+end
+
+-- What the player should do now: { title, detail, pos, color, ends, pay, bay }
 function Gps.goal(): any
 	if State.opening then
 		return State.opening
@@ -78,7 +93,8 @@ function Gps.goal(): any
 	end
 	local job = State.job
 	if job and (job.x or not State.waypoint) then -- a job without a place leaves room for your own marker
-		return { title = job.title, detail = job.place, pos = job.x and V3(job.x, job.y or 0, job.z) or nil, color = C.good, ends = job.ends, pay = job.pay, icon = jobIcon[job.kind] or "Jobs" }
+		local b = job.x and Bays.near(job.x, job.z)
+		return { title = job.title, detail = b and hint(b) or job.place, pos = b and b.at.Position or job.x and V3(job.x, job.y or 0, job.z) or nil, color = C.good, ends = job.ends, pay = job.pay, icon = jobIcon[job.kind] or "Jobs", bay = b }
 	end
 	local team = State.team()
 	local pos = State.position()
@@ -396,6 +412,23 @@ local function plan(pos: Vector3, goal: Vector3): { Vector3 }
 	return list
 end
 
+-- To a box: line up in front of the gate, go through the middle of it, and straight on
+local function into(pos: Vector3, b: any): { Vector3 }
+	local seen, far = Bays.seen(b, pos), b.gate and b.gate.far or Bays.size.Z / 2
+	local list
+	if seen.Z < far + 30 and seen.Z > -Bays.size.Z / 2 and math.abs(seen.X) < 26 then
+		list = { pos }
+	else
+		list = plan(pos, Bays.front(b))
+		table.insert(list, Bays.front(b))
+	end
+	if b.gate and seen.Z > far + 4 then
+		table.insert(list, (b.at * CFrame.new(0, 0, far)).Position)
+	end
+	table.insert(list, b.at.Position)
+	return list
+end
+
 local goalNow: any = nil
 local routeAt = 0
 
@@ -414,7 +447,7 @@ local function rebuild(pos: Vector3)
 			Gps.route = Roads.route(pos, g.pos)
 		end
 	else
-		Gps.route = plan(pos, g.pos)
+		Gps.route = g.bay and into(pos, g.bay) or plan(pos, g.pos)
 	end
 	Gps.left = Roads.length(Gps.route)
 end
@@ -480,10 +513,10 @@ local function drawBeacon(pos: Vector3)
 	local g = goalNow
 	local on = g ~= nil and g.pos ~= nil
 	-- fades away when you are there, so it does not colour everything around you
-	local close = on and not g.race and math.clamp(((g.pos - pos).Magnitude - 16) / 34, 0, 1) or 1
+	local close = on and not g.race and math.clamp(((g.pos - pos).Magnitude - (g.bay and 120 or 16)) / 34, 0, 1) or 1
 	beacon.Transparency = on and 1 - 0.28 * close or 1
-	ring.Transparency = on and 1 - 0.45 * math.max(close, 0.25) or 1
-	tag.Enabled = on
+	ring.Transparency = on and not g.bay and 1 - 0.45 * math.max(close, 0.25) or 1 -- a box is drawn by Parking
+	tag.Enabled = on and not (g.bay and close < 0.5)
 	if on then
 		local d = (g.pos - pos).Magnitude
 		local wide = math.clamp(d / 60, 1.4, 14)

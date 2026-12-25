@@ -6,8 +6,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Bays = require(Shared.Bays)
 local Cars = require(Shared.Cars)
-local Config = require(Shared.Config)
 local Jumps = require(Shared.StuntJumps)
 local Map = require(Shared.MapData)
 local Net = require(Shared.Net)
@@ -161,6 +161,7 @@ local function quiet(player: Player, s)
 	Npc.callOff(player)
 	player:SetAttribute("Bomb", nil)
 	player:SetAttribute("BombLow", nil)
+	player:SetAttribute("DropBlocked", nil)
 end
 
 local function over(player: Player, s, text: string?)
@@ -256,6 +257,9 @@ local function pass(player: Player, s)
 	if last then
 		Net.all("News", player.DisplayName .. " finished the whole story", player.UserId)
 	end
+	if s.parked then
+		task.wait(Bays.scene - Bays.pay)
+	end
 	if s.car then
 		dropCar(player, s)
 		task.wait(0.25)
@@ -264,7 +268,7 @@ local function pass(player: Player, s)
 end
 
 fail = function(player: Player, s, why: string)
-	if s.failed or active[player] ~= s then
+	if s.failed or s.parked or active[player] ~= s then
 		return
 	end
 	s.failed = os.clock()
@@ -392,9 +396,18 @@ function play.deliver(player, s, st, dt, pos)
 		fail(player, s, "The car was worth something. Was.")
 		return
 	end
-	if Util.dist2(pos, V3(st.to[1], 0, st.to[3])) < Config.DropRadius + 2 and Vehicles.speed(player) < 28 then
+	local b = Bays.near(st.to[1], st.to[3])
+	local parked = Bays.holds(b, pos, 3) and Vehicles.speed(player) < Bays.slow
+	player:SetAttribute("DropBlocked", parked and Heat.get(player) > 0 or nil)
+	if parked then
 		if Heat.get(player) == 0 then
-			done(player, s)
+			s.parked = true -- from here on nothing can go wrong any more
+			Net.send(player, "Parked", b.id)
+			task.delay(Bays.pay, function()
+				if active[player] == s and player.Parent then
+					done(player, s)
+				end
+			end)
 		elseif os.clock() > (s.told or 0) then
 			s.told = os.clock() + 5
 			Net.send(player, "Toast", "Not with the cops outside! Shake them first.", "warn")
@@ -500,7 +513,7 @@ local function step(dt: number)
 			continue
 		end
 		local pos = Vehicles.position(player)
-		if not pos then
+		if not pos or s.parked then
 			continue
 		end
 		local st = stage(s)

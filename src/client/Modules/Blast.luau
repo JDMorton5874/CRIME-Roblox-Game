@@ -13,11 +13,11 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(script.Parent.Audio)
 local Crunch = require(script.Parent.Crunch)
 local Drive = require(script.Parent.Drive)
+local Wreck = require(script.Parent.Wreck)
 
 local V3 = Vector3.new
 local rgb = Color3.fromRGB
 local Blast = {}
-local rng = Random.new()
 local FAR = 900 -- studs from which an explosion is worth showing
 local pace = 1 / 60 -- how long a frame takes here, on average
 
@@ -101,28 +101,6 @@ local function some(n: number): number
 	return math.ceil(n * math.clamp(1.6 - pace * 38, 0.34, 1))
 end
 
-local function chunk(at: Vector3, src: BasePart?, size: Vector3, color: Color3)
-	local p: BasePart
-	if src then
-		p = src:Clone()
-		p:ClearAllChildren()
-		p.Anchored = false
-	else
-		p = Instance.new("Part")
-		p.Size, p.Material = size, Enum.Material.CorrodedMetal
-	end
-	p.Color = color
-	p.CollisionGroup = "Npc"
-	p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = true, false, false, false, false
-	p.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.6, 0.35)
-	p.CFrame = CFrame.new(at + V3(rng:NextNumber(-3, 3), rng:NextNumber(1, 3), rng:NextNumber(-3, 3))) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
-	local a = rng:NextNumber(0, math.pi * 2)
-	p.AssemblyLinearVelocity = V3(math.cos(a), 0, math.sin(a)) * rng:NextNumber(18, 58) + V3(0, rng:NextNumber(40, 92), 0)
-	p.AssemblyAngularVelocity = V3(rng:NextNumber(-16, 16), rng:NextNumber(-16, 16), rng:NextNumber(-16, 16))
-	p.Parent = workspace
-	Debris:AddItem(p, rng:NextNumber(6, 9))
-end
-
 -- the burnt out shell: black, no glass, no lamps
 local function char(model: Model)
 	for _, p in model:GetDescendants() do
@@ -179,15 +157,7 @@ function Blast.boom(at: Vector3, model: Model?, hop: Vector3?, turn: Vector3?)
 	end)
 	Drive.shake = math.max(Drive.shake, math.clamp(1.9 - d / 110, 0, 1.6))
 	if d < 420 then
-		for _ = 1, some(6) do
-			chunk(at, nil, V3(rng:NextNumber(0.6, 2.2), 0.12, rng:NextNumber(0.5, 1.4)), rgb(40, 38, 37))
-		end
-		local visual = model and model:FindFirstChild("Visual")
-		local wheel = model and (model:FindFirstChild("WheelFL", true) or model:FindFirstChild("WheelRL", true))
-		if visual and wheel and wheel:IsA("BasePart") then
-			chunk(at, wheel, wheel.Size, rgb(34, 33, 33))
-			chunk(at, wheel, wheel.Size, rgb(34, 33, 33))
-		end
+		Wreck.burst(at, some(100) / 100)
 	end
 	if model then
 		char(model)

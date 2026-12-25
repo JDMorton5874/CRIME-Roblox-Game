@@ -25,7 +25,6 @@ Config.ClassOrder = { "D", "C", "B", "A", "S" }
 Config.HotCount = 5
 Config.HotTime = { 240, 270, 300, 330, 360 } -- seconds to deliver, by tier
 Config.HotRefresh = 420 -- an untouched hot car is swapped after this long
-Config.DropRadius = 24
 Config.DropBlockRange = 120
 Config.DropBlockMax = 15
 Config.RareChance = 0.09

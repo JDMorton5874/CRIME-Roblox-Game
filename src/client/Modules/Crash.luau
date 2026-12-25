@@ -19,6 +19,7 @@ local Audio = require(script.Parent.Audio)
 local Crunch = require(script.Parent.Crunch)
 local Drive = require(script.Parent.Drive)
 local State = require(script.Parent.State)
+local Wreck = require(script.Parent.Wreck)
 
 local V3 = Vector3.new
 local rgb = Color3.fromRGB
@@ -230,7 +231,6 @@ end
 
 -- -------------------------------------------------------------- pieces
 
-local scrap: Folder
 local function burst(at: Vector3, o, n: number)
 	local a = Instance.new("Attachment")
 	a.WorldPosition = at
@@ -255,39 +255,6 @@ local PUFF = {
 	Color = ColorSequence.new(rgb(150, 148, 144)), LightInfluence = 0.9, RotSpeed = NumberRange.new(-60, 60), Rotation = NumberRange.new(0, 360),
 }
 
-local quiet = RaycastParams.new()
-quiet.FilterType = Enum.RaycastFilterType.Include
-
--- a loose piece: thin plates of painted metal, dark plastic and glass
-local function piece(at: Vector3, vel: Vector3, size: Vector3, color: Color3, material: Enum.Material, clear: number)
-	local p = Instance.new("Part")
-	p.Size, p.Color, p.Material, p.Transparency = size, color, material, clear
-	p.CFrame = CFrame.new(at) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
-	p.CollisionGroup = "Npc"
-	p.CanTouch, p.CanQuery, p.CastShadow = false, false, false
-	p.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.5, 0.25)
-	p.AssemblyLinearVelocity = vel
-	p.AssemblyAngularVelocity = V3(rng:NextNumber(-20, 20), rng:NextNumber(-20, 20), rng:NextNumber(-20, 20))
-	p.Parent = scrap
-	Debris:AddItem(p, rng:NextNumber(3.5, 6))
-end
-
-local function scatter(model: Model, at: Vector3, away: Vector3, vel: Vector3, hard: number)
-	if not scrap or #scrap:GetChildren() > 40 then
-		return
-	end
-	local body = model:FindFirstChild("Visual") and model.Visual:FindFirstChild("Body")
-	local paint = body and body.Color or rgb(90, 90, 96)
-	local function throw()
-		return vel * rng:NextNumber(0.3, 0.8) + away * rng:NextNumber(6, 24) + V3(rng:NextNumber(-13, 13), rng:NextNumber(8, 28), rng:NextNumber(-13, 13))
-	end
-	for _ = 1, math.floor(math.clamp((hard - 40) / 16, 0, 5)) do
-		piece(at, throw(), V3(rng:NextNumber(0.5, 1.5), 0.08, rng:NextNumber(0.3, 0.8)), rng:NextNumber() < 0.55 and paint or rgb(28, 29, 32), Enum.Material.SmoothPlastic, 0)
-	end
-	for _ = 1, math.floor(math.clamp((hard - 55) / 9, 0, 9)) do
-		piece(at + V3(0, 1, 0), throw(), V3(rng:NextNumber(0.12, 0.35), 0.05, rng:NextNumber(0.12, 0.35)), rgb(196, 222, 232), Enum.Material.Glass, 0.35)
-	end
-end
 
 -- what everybody close by sees and hears
 local function show(model: Model, at: Vector3, away: Vector3, vel: Vector3, hard: number, kind: number?, thing: string?)
@@ -300,7 +267,7 @@ local function show(model: Model, at: Vector3, away: Vector3, vel: Vector3, hard
 	if hard > 55 then
 		burst(at, PUFF, math.floor(math.clamp(hard / 9, 5, 14)))
 	end
-	scatter(model, at, away, vel, hard)
+	Wreck.hit(model, at, away, vel, hard)
 end
 
 local function line(v: Vector3): string
@@ -360,7 +327,7 @@ State.on("windshield", function(w)
 	end
 	Audio.at("glass", w.at, 1.4, 0.9)
 	for _ = 1, 16 do
-		piece(w.at + V3(rng:NextNumber(-2.4, 2.4), rng:NextNumber(-0.8, 0.6), rng:NextNumber(-1, 1)), w.vel * rng:NextNumber(0.25, 0.8) + V3(rng:NextNumber(-9, 9), rng:NextNumber(2, 16), rng:NextNumber(-9, 9)), V3(rng:NextNumber(0.12, 0.42), 0.05, rng:NextNumber(0.12, 0.42)), rgb(196, 222, 232), Enum.Material.Glass, 0.35)
+		Wreck.glass(w.at + V3(rng:NextNumber(-2.4, 2.4), rng:NextNumber(-0.8, 0.6), rng:NextNumber(-1, 1)), w.vel * rng:NextNumber(0.25, 0.8) + V3(rng:NextNumber(-9, 9), rng:NextNumber(2, 16), rng:NextNumber(-9, 9)))
 	end
 end)
 
@@ -455,9 +422,6 @@ end
 Crash.bent = bent
 
 function Crash.start()
-	scrap = Instance.new("Folder")
-	scrap.Name = "Scrap"
-	scrap.Parent = workspace
 	for _, m in CollectionService:GetTagged("Car") do
 		watch(m)
 	end

@@ -749,6 +749,9 @@ end
 
 function Phone.start()
 	gui = Ui.screen("Phone", 12)
+	State.on("film", function(on)
+		gui.Enabled = not on
+	end)
 	-- a dark metal frame with a shiny edge, two keys at the side, and the county at night as wallpaper
 	body = new("Frame", { Name = "Phone", BackgroundColor3 = rgb(9, 10, 18), Active = true, Parent = gui }, { Ui.corner(40) })
 	local rim = Ui.stroke(rgb(255, 255, 255), 4)

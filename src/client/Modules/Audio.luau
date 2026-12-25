@@ -18,14 +18,14 @@ local SHORT = "rbxassetid://130680377725587"
 local short = {
 	-- everything a menu does stays quiet: a small click, never a whoosh or a beep
 	click = { 0.55, 23.544, 23.63 },
-	good = { 0.7, 4.844, 6.44 }, -- two soft notes
-	wrong = { 0.5, 6.944, 7.40 }, -- two low ones
+	good = { 0.55, 4.844, 6.44 }, -- two soft notes
+	wrong = { 0.4, 6.944, 7.40 }, -- two low ones
 	message = { 0.7, 21.344, 23.03 }, -- a phone that hums on a table
 	cash = { 0.7, 0.244, 1.81 },
 	ching = { 0.8, 2.344, 4.40 },
 	-- while driving
-	objective = { 0.6, 7.844, 9.57 }, -- the mission wants something new
-	checkpoint = { 0.5, 10.044, 11.63 },
+	objective = { 0.7, 7.844, 9.57 }, -- the mission wants something new
+	checkpoint = { 0.65, 10.044, 11.63 },
 	count = { 0.6, 12.144, 13.35 }, -- 3, 2, 1
 	go = { 0.6, 13.844, 16.04 }, -- and the band jumps in
 	dap = { 0.5, 16.544, 18.32 }, -- one hit of the horns for a trick that worked
@@ -34,12 +34,12 @@ local short = {
 }
 -- the big moments: { id, loudness, seconds until the radio may come back }
 local big = {
-	passed = { 135595489688106, 0.5, 4.6 },
-	delivered = { 114596252015703, 0.45, 2.6 },
-	levelup = { 134432972075407, 0.45, 2.9 },
-	medal = { 80557515320202, 0.42, 1.8 },
-	yours = { 81114100933001, 0.45, 3 },
-	escaped = { 118529461436504, 0.45, 3 },
+	passed = { 135595489688106, 0.56, 4.6 },
+	delivered = { 114596252015703, 0.52, 2.6 },
+	levelup = { 134432972075407, 0.5, 2.9 },
+	medal = { 80557515320202, 0.46, 1.8 },
+	yours = { 81114100933001, 0.5, 3 },
+	escaped = { 118529461436504, 0.5, 3 },
 	failed = { 79502104511109, 0.5, 3.4 },
 	busted = { 79090758950681, 0.5, 3.2 },
 	oof = { 110084831720012, 0.5, 3 },
@@ -59,8 +59,8 @@ local later = { busted = 0.5 } -- the music waits for the door
 -- short sounds that are recordings with several takes: { name in Takes, loudness }
 local taken = {
 	shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 },
-	swish = { "swish", 0.16 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
-	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.5 },
+	swish = { "swish", 0.3 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
+	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.5 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
 Audio.siren = "rbxassetid://9112871822"
@@ -270,7 +270,7 @@ local stations = {
 	},
 	chase = { { 1837560230, "Classic Chase", 395 }, { 1846910402, "King's Race", 372 }, { 1838687364, "Contender", 325 } },
 }
-local LEVEL = { cruise = 19, chase = 44 } -- wanted loudness
+local LEVEL = { cruise = 27, chase = 46 } -- wanted loudness
 local rng = Random.new()
 local channel = {} -- one Sound for each station
 

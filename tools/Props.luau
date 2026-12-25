@@ -921,14 +921,55 @@ function make.Spikes(m)
 	end
 end
 
+-- --------------------------------------------------------- from Blender
+
+-- The workshop and the broken car parts are modelled in Blender (tools/blender/parts.py) and come as text
+local ABC = {}
+do
+	local n = 0
+	for c = 33, 126 do
+		if c ~= 34 and c ~= 92 and c ~= 93 then
+			ABC[c] = n
+			n += 1
+		end
+	end
+end
+local function unpack(m, data: { string })
+	local paints = {}
+	for hex in data[1]:gmatch("%x+") do
+		table.insert(paints, Color3.fromHex(hex))
+	end
+	local function num(s: string, i: number): number
+		local a, b = s:byte(i, i + 1)
+		return ABC[a] * 91 + ABC[b]
+	end
+	for i = 1, #data[2], 6 do
+		Kit.vert(m, V3(num(data[2], i) - 4000, num(data[2], i + 2) - 4000, num(data[2], i + 4) - 4000) / 100)
+	end
+	for i = 1, #data[3], 7 do
+		m.c = paints[ABC[data[3]:byte(i + 6)]]
+		Kit.tri(m, num(data[3], i), num(data[3], i + 2), num(data[3], i + 4), 1)
+	end
+end
+for _, box_ in { "BlendA", "BlendB" } do
+	for name, data in require(script.Parent[box_]) do
+		make[name] = function(m)
+			unpack(m, data)
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- access
 
+-- these need more than a box around them. A lift is something you can stand under
+local HULL, PRECISE = Enum.CollisionFidelity.Hull, Enum.CollisionFidelity.PreciseConvexDecomposition
+local tight = { Hood = HULL, Door = HULL, Bumper = HULL, Fender = HULL, Wheel = HULL, TireStack = HULL, Lift = PRECISE }
 local cache = {}
 function Props.get(name): MeshPart
 	if not cache[name] then
 		local m = Kit.new(name)
 		make[name](m)
-		cache[name] = Prefab.mesh(m, "Prop " .. name, { smooth = 40, name = name, props = { Anchored = true, Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic } })
+		cache[name] = Prefab.mesh(m, "Prop " .. name, { smooth = 40, name = name, collision = tight[name], props = { Anchored = true, Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic } })
 	end
 	return cache[name]:Clone()
 end

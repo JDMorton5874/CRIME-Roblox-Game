@@ -793,7 +793,6 @@ function County.boneyard()
 		local plane = Props.put(f, "Plane", CFrame.new(d.x + q[1], y - (k % 2) * 1.6, d.z + q[2]) * CFrame.Angles(0, rad(q[3]), k % 2 == 0 and rad(6) or 0), 1.15, { Color = k % 2 == 0 and rgb(206, 196, 176) or rgb(232, 232, 226) })
 		plane.CanCollide = true
 	end
-	B.part(f, CFrame.new(d.x, y + 0.1, d.z), V3(30, 0.2, 30), rgb(255, 190, 40), Mat.Neon, nil, { CanCollide = false, CanQuery = false, Transparency = 0.7 })
 	B.sign(f, CFrame.new(d.x, y + 18, d.z - 50) * B.dirs.N, 48, 7, "PLANE BONEYARD", { color = rgb(120, 255, 90), back = rgb(28, 30, 26), far = 900 })
 	for _, s in { -20, 20 } do
 		B.box(f, d.x + s, y, d.z - 49.4, 1.4, 18, 1.4, rgb(70, 72, 78), Mat.Metal)

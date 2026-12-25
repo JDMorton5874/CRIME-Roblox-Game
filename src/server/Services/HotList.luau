@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Bays = require(Shared.Bays)
 local Cars = require(Shared.Cars)
 local Config = require(Shared.Config)
 local Map = require(Shared.MapData)
@@ -67,6 +68,9 @@ local function drop(e)
 	end
 	if e.garage then
 		Garages.release(e.garage)
+	end
+	if e.by then
+		e.by:SetAttribute("DropBlocked", nil)
 	end
 	if e.model and e.model.Parent then
 		Vehicles.remove(e.model)
@@ -328,6 +332,7 @@ local function deliver(e)
 	local xp = Economy.xp(player, "Street", 80 + e.tier * 90)
 	Heat.clear(player)
 	Net.send(player, "Delivered", { car = e.car, pay = paid, tier = e.tier, xp = xp, print = gotPrint, have = have, need = need, finish = newFinish, late = e.late, shape = math.floor(shape * 100) })
+	task.wait(Bays.scene - Bays.pay) -- a last look at it behind the closed gate
 	local d = e.drop
 	e.by = nil
 	player:SetAttribute("Moving", true)
@@ -389,9 +394,12 @@ local function step(dt: number)
 			local inside = Vehicles.of(player) == e.model
 			if inside then
 				e.lonely = 0
-				local d = e.drop
-				if os.clock() > e.soonest and Util.dist2(root.Position, Vector3.new(d.x, 0, d.z)) < Config.DropRadius and Vehicles.speed(player) < 28 then
-					if chased(player, root.Position) and e.blocked < Config.DropBlockMax then
+				local b = Bays.near(e.drop.x, e.drop.z)
+				local parked = os.clock() > e.soonest and Bays.holds(b, root.Position, 3) and Vehicles.speed(player) < Bays.slow
+				local stopped = parked and e.blocked < Config.DropBlockMax and chased(player, root.Position)
+				player:SetAttribute("DropBlocked", stopped or nil)
+				if parked then
+					if stopped then
 						if e.blocked == 0 then
 							Net.send(player, "Toast", "Not with the cops outside! Hold on or shake them.", "warn")
 						end
@@ -399,6 +407,8 @@ local function step(dt: number)
 					else
 						e.closing = true
 						task.spawn(function()
+							Net.send(player, "Parked", b.id)
+							task.wait(Bays.pay)
 							local ok, err = pcall(deliver, e)
 							if not ok then
 								warn("[HotList] deliver", err)

@@ -22,7 +22,7 @@ local Ui = require(script.Parent.Ui)
 local new = Ui.new
 local me = Players.LocalPlayer
 local Radio = {}
-local CRUISE, CHASE = 0.016, 0.0227 -- how loud the two are. Divided by the loudness of a song, so all songs are the same
+local CRUISE, CHASE = 0.016, 0.027 -- how loud the two are. Divided by the loudness of a song, so all songs are the same
 local AWAY = 0.3 -- on foot you only hear it from outside
 
 local rng = Random.new()

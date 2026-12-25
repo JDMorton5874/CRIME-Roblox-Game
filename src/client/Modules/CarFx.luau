@@ -472,7 +472,7 @@ local function update(dt: number)
 			end
 			-- fast right behind you, or while its driver leans on the horn
 			local fast = c.model:GetAttribute("Horn") ~= nil or not own and c.d < 100 and State.heat() > 0
-			Audio.wail(c.siren, own and 0.05 or 0.1, fast, dt)
+			Audio.wail(c.siren, own and 0.028 or 0.038, fast, dt) -- three of them are as loud as the music
 		elseif c.siren then
 			Audio.wail(c.siren, 0, false, dt)
 		end

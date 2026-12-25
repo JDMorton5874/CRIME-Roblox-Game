@@ -285,12 +285,12 @@ function Audio.siren(kind: string, parent: Instance): any
 	local pitch = 0.97 + math.random() * 0.06 -- no two of them are quite the same
 	local two = {}
 	for i, r in sirens[kind] do
-		local s = Audio.loop(SIRENS, parent, 560)
+		local s = Audio.loop(SIRENS, parent, 700)
 		s.PlaybackRegionsEnabled = true
 		s.LoopRegion = NumberRange.new(r[1], r[2])
 		s.TimePosition = r[1] + math.random() * (r[2] - r[1])
 		s.PlaybackSpeed = pitch
-		s.RollOffMinDistance = 42
+		s.RollOffMinDistance = 60
 		two[i] = { s = s, gain = 0.4 / r[3] }
 	end
 	return two

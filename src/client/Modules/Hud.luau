@@ -99,18 +99,19 @@ function Hud.banner(title: string, lines: { string }, color: Color3?, sound: str
 			if b[4] then
 				Audio.play(b[4])
 			end
+			local hits = b[4] and Audio.hits[b[4]]
 			for i, t in b[2] do
 				if t ~= "" then
 					local l = Ui.leaning(40, { Name = "Line", ImageColor3 = BLACK, ImageTransparency = 0.08, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.new(0.5, -(i - 1) * 11, 0, 68 + i * 45), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2, Parent = f })
 					local w = Ui.label(t, 19, center({ FontFace = Ui.head, TextColor3 = i == 1 and happy and rgb(116, 240, 150) or C.text, Edge = true, Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X, Parent = l }))
 					new("UIPadding", { PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, 26), Parent = w })
 					local q = new("UIScale", { Scale = 0, Parent = l })
-					task.delay(0.16 + i * 0.13, function()
+					task.delay(hits and hits[i] or 0.16 + i * 0.13, function()
 						Ui.tween(q, { Scale = 1 }, Ui.pop)
 					end)
 				end
 			end
-			local ends = os.clock() + 2.6 + #b[2] * 0.45
+			local ends = os.clock() + math.max(2.6 + #b[2] * 0.45, hits and hits.stay or 0)
 			while os.clock() < ends do
 				local dt = RunService.PreRender:Wait()
 				if rays then

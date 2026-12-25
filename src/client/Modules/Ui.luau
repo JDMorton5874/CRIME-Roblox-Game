@@ -297,6 +297,33 @@ function Ui.vanish(o: Instance, secs: number?)
 	end)
 end
 
+-- things fly out of a point and fall
+function Ui.burst(parent: Instance, at: UDim2, name: string, n: number)
+	local rng = Random.new()
+	local all = {}
+	for i = 1, n do
+		local size = rng:NextInteger(26, 46)
+		local a = math.rad(-90 + ((i - 0.5) / n - 0.5) * 170 + rng:NextNumber(-8, 8))
+		local v = rng:NextNumber(420, 860)
+		all[i] = { o = Ui.icon(name, size, { Position = at, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 8, Parent = parent }), x = math.cos(a) * v, y = math.sin(a) * v, turn = rng:NextNumber(-420, 420) }
+	end
+	task.spawn(function()
+		local t = 0
+		while t < 1.5 do
+			t += RunService.PreRender:Wait()
+			for _, q in all do
+				local air = 1 - math.exp(-2.2 * t) -- they lose their speed quickly and then sail down
+				q.o.Position = at + UDim2.fromOffset(q.x * air / 2.2, q.y * air / 2.2 + 330 * t * t)
+				q.o.Rotation = q.turn * t
+				q.o.ImageTransparency = math.clamp((t - 0.9) / 0.5, 0, 1)
+			end
+		end
+		for _, q in all do
+			q.o:Destroy()
+		end
+	end)
+end
+
 -- ----------------------------------------------------------- buttons
 
 local looks: { [Instance]: any } = setmetatable({}, { __mode = "k" }) :: any

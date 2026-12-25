@@ -227,7 +227,7 @@ local function run(ramp: string)
 		Missions.say({
 			{ "MARLOW", landed and "HA! Did you see their faces? You're hired." or "Well. You're not in a cell. You're hired." },
 			{ "MARLOW", "There's a Kitsune in Old Town with nobody watching it. Go get it." },
-		}, 2.4)
+		}, landed and 4.2 or 2.4) -- after the last big hit
 	end
 end
 

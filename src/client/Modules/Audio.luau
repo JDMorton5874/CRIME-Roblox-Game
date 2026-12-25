@@ -1,7 +1,8 @@
 --[[
 	Audio: every sound in one place. The music is in Radio.
-	The jingles and the menu sounds were made for this game: one funk band of real instruments (tools/stings).
-	Everything else is a real recording from Roblox's own licensed library (Pro Sound Effects, APM), see Takes and Crunch.
+	Winning and losing is played by a real band (APM), money, metal and everything else are real recordings (Pro Sound
+	Effects), all from Roblox's own licensed library, see Takes and Crunch. The small menu sounds were made for this game
+	out of recordings of real instruments (tools/stings).
 	Nothing here comes from another player, and none of the sounds that every Roblox game has.
 ]]
 local ContentProvider = game:GetService("ContentProvider")
@@ -27,31 +28,40 @@ local short = {
 	objective = { 0.7, 7.844, 9.57 }, -- the mission wants something new
 	checkpoint = { 0.65, 10.044, 11.63 },
 	count = { 0.6, 12.144, 13.35 }, -- 3, 2, 1
-	go = { 0.6, 13.844, 16.04 }, -- and the band jumps in
-	dap = { 0.5, 16.544, 18.32 }, -- one hit of the horns for a trick that worked
 	note = { 0.5, 18.844, 19.75 }, -- one note, higher and higher when things go well
 	plate = { 0.5, 20.244, 20.81 }, -- a bullet on a steel target
 }
--- the big moments: { id, loudness, seconds until the radio may come back }
+-- The big moments: one real band. Most of it is an album that studio musicians recorded for cop shows (KPM, part of APM, whose
+-- music every game on Roblox may use, also one that earns money). Cut on the beat, see tools/stings/README.md.
+-- { id, loudness, seconds until the radio may come back, from, to, seconds it takes to fade out }
 local big = {
-	passed = { 135595489688106, 0.56, 4.6 },
-	delivered = { 114596252015703, 0.52, 2.6 },
-	levelup = { 134432972075407, 0.5, 2.9 },
-	medal = { 80557515320202, 0.46, 1.8 },
-	yours = { 81114100933001, 0.5, 3 },
-	escaped = { 118529461436504, 0.5, 3 },
-	failed = { 79502104511109, 0.5, 3.4 },
-	busted = { 79090758950681, 0.5, 3.2 },
-	oof = { 110084831720012, 0.5, 3 },
-	wanted = { 130005035366188, 0.4, 1 },
-	title = { 108466191944784, 0.42, 2.4 },
+	passed = { 1840354965, 0.64, 5.1, 0.04, 5.65 }, -- 69th Precinct: five hits, a swell, a drum fill, and one last big hit
+	delivered = { 1840355016, 0.54, 2.5, 2.86, 5.35 }, -- how the same song ends another time
+	levelup = { 1840145306, 0.54, 3.4, 2.86, 6.7, 0.9 }, -- Power House: nothing but brass
+	medal = { 1840513331, 0.64, 1.7, 3.05, 5.2 }, -- On the Limit
+	yours = { 1840372251, 0.6, 4.6, 0.1, 5.5, 0.9 }, -- Cue the Action: the curtain goes up
+	escaped = { 1840323941, 0.52, 3.4, 0.1, 5.6, 1 }, -- Night Wheels Rollin': a guitar drives off into the night
+	failed = { 1840354847, 0.7, 5.6, 0.05, 7.2 }, -- Alone in the City: nobody is left but a saxophone
+	busted = { 1840354898, 0.85, 4, 0.04, 5.2, 1.4 }, -- the same song, and the band has heard about it
+	oof = { 1842838957, 0.4, 4.6, 0.6, 5.2, 2 }, -- It Was Dark Outside
+	wanted = { 1840513035, 0.7, 1.1, 2.13, 3.5 }, -- Classic Action: three low notes
+	title = { 1840513035, 0.66, 2.2, 0.24, 2.12, 0.12 }, -- and how it begins
 }
+-- when the hits come, for screens that move with them. big: the last one, stay: how long to look at it
+Audio.hits = {
+	passed = { 0.6, 0.92, 1.26, big = 3.81, stay = 5.2 },
+	delivered = { 0.36, 0.68, 1.04, 1.24 },
+	yours = { 0.73, 1.39, 2.2, stay = 4.4 },
+	medal = { 0.39, 0.55, 0.7 },
+}
+-- losing: whatever plays slows down and dies first, like somebody pulled the plug
+local lost = { failed = true, busted = true, oof = true }
 -- real things that belong to some of them: { name in Takes, loudness, seconds later }
 local with = {
 	cash = { { "coin", 0.2, 0 } },
 	ching = { { "till", 0.3, 0 }, { "coins", 0.2, 0.35 } },
-	delivered = { { "till", 0.26, 1.1 }, { "coins", 0.2, 1.4 } },
-	passed = { { "coins", 0.2, 2.85 } },
+	delivered = { { "till", 0.26, 1.02 }, { "coins", 0.2, 1.35 } },
+	passed = { { "till", 0.24, 3.78 }, { "coins", 0.22, 4.05 } }, -- the drawer opens on the last hit
 	yours = { { "keys", 0.2, 0.15 } },
 	busted = { { "cell", 0.42, 0 } }, -- a cell door slams, then the music starts
 }
@@ -60,7 +70,7 @@ local later = { busted = 0.5 } -- the music waits for the door
 local taken = {
 	shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 },
 	swish = { "swish", 0.3 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
-	tune = { "tune", 0.13 }, gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
+	go = { "go", 0.7 }, dap = { "dap", 0.4 }, bills = { "bills", 0.3 }, tune = { "tune", 0.13 }, gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.4 }, shutter = { "shutter", 0.32 }, latch = { "latch", 0.45 },
 }
 local BELL = "rbxassetid://133386472596338" -- goes round without a seam
 Audio.siren = "rbxassetid://9112871822"
@@ -163,6 +173,11 @@ end
 -- One of the big moments. The radio and the engines step back for it, and a new one takes over from the last one
 local playing: Sound? = nil
 local quiet = 0 -- until when the radio stays down
+local dying = 0 -- until when it is still slowing down
+-- Radio puts the real one here: slows its music down until it stands still. False when there was none
+Audio.pull = function(): boolean
+	return false
+end
 function Audio.sting(name: string, volume: number?)
 	local d = big[name]
 	local old = playing
@@ -173,13 +188,27 @@ function Audio.sting(name: string, volume: number?)
 	s.Name = name
 	s.SoundId = "rbxassetid://" .. d[1]
 	s.Volume = d[2] * (volume or 1)
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(d[4], d[5])
 	s.SoundGroup = stings
 	s.Parent = SoundService
 	playing = s
-	quiet = os.clock() + d[3] + (later[name] or 0)
+	local wait_ = later[name] or 0
+	dying = 0
+	if lost[name] and Audio.pull() then
+		dying = os.clock() + 0.7
+		wait_ = math.max(wait_, 0.6)
+	end
+	quiet = os.clock() + d[3] + wait_
 	add(name, volume or 1)
-	task.delay(later[name] or 0, s.Play, s)
-	Debris:AddItem(s, 9)
+	local secs = d[5] - d[4]
+	task.delay(wait_, function()
+		s:Play()
+		if d[6] then
+			TweenService:Create(s, TweenInfo.new(d[6], Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, secs - d[6]), { Volume = 0 }):Play()
+		end
+	end)
+	Debris:AddItem(s, secs + wait_ + 1.5)
 end
 function Audio.isQuiet(): boolean
 	return os.clock() < quiet
@@ -291,7 +320,7 @@ function Audio.start()
 		while true do
 			local dt = task.wait(0.1)
 			local sounds = State.setting("sounds", true)
-			local back = Audio.isQuiet()
+			local back = Audio.isQuiet() and os.clock() > dying
 			local rate = math.min(1, dt * (back and 9 or 1.3)) -- steps back at once, returns slowly
 			music.Volume += ((sounds and back and 0.1 or 1) - music.Volume) * rate
 			effects.Volume = sounds and effects.Volume + ((back and 0.6 or 1) - effects.Volume) * rate or 0

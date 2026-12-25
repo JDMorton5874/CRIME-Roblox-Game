@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -255,6 +256,25 @@ local function ownSong(): boolean
 	return false
 end
 
+-- somebody pulls the plug: the song slows down until it stands still, and stays silent until the bad news is over
+local pulled = false
+local function pull(): boolean
+	local heard = false
+	for _, s in { air, hunt } do
+		if s.Playing and s.Volume > 0.004 and s.PlaybackSpeed == 1 then
+			heard = true
+			TweenService:Create(s, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { PlaybackSpeed = 0.06 }):Play()
+			task.delay(0.72, function()
+				s:Pause()
+				s.Volume = 0
+				s.PlaybackSpeed = 1
+			end)
+		end
+	end
+	pulled = pulled or heard
+	return heard
+end
+
 local function towards(s: Sound, want: number, rate: number)
 	s.Volume += (want - s.Volume) * math.min(1, rate)
 end
@@ -262,6 +282,17 @@ end
 local function run()
 	while true do
 		local dt = task.wait(0.1)
+		if pulled then
+			if Audio.isQuiet() then
+				continue
+			end
+			pulled = false
+			if hunting then
+				hunt:Resume()
+			else
+				tune(station)
+			end
+		end
 		local on = State.ready and State.setting("music", true) and not ownSong()
 		local hot = State.heat() > 0
 		if hot and not hunting then
@@ -293,6 +324,7 @@ end
 
 function Radio.start()
 	build()
+	Audio.pull = pull
 	air.Ended:Connect(function()
 		if station then
 			tune(station, 2) -- the clock may be a second behind the end of the song

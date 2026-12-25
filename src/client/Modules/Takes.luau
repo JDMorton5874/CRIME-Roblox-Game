@@ -55,6 +55,10 @@ Takes.list = {
 	coins = { { 9119218550, 0.98, 2.9, 1.2 } },
 	till = { { 9113728049, 0, 1.5, 3.4 }, { 9113728042, 0.04, 2.1, 1.25 } },
 	keys = { { 9116169917, 0.1, 1.05, 10 } },
+	bills = { { 9113948777, 2, 3.85, 2.2 }, { 9113948680, 1.2, 3.05, 4 } }, -- somebody counts paper money, quickly
+	-- the band again (see Audio): one hit for a trick that worked, and one that starts a race
+	dap = { { 1840355172, 6.8, 8.1, 1 } },
+	go = { { 1840372251, 0.1, 0.8, 1 } },
 	-- the law: a cell door that slides and slams (the slam is 0.2 s in), and handcuffs. And a lock that gives in
 	cell = { { 9117915383, 1.85, 4.3, 2.2 }, { 9117908810, 1.52, 3.9, 2.6 }, { 9117908505, 1.98, 4.3, 4.5 } },
 	cuffs = { { 9114764161, 2.13, 2.9, 6.8 } },

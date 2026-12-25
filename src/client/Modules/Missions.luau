@@ -186,7 +186,7 @@ local function band(title: string, color: Color3, h: number, icon: string?)
 	for _, y in { 0, 1 } do
 		new("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 4), Position = UDim2.fromScale(0, y), AnchorPoint = Vector2.new(0, y), ZIndex = 2, Parent = f })
 	end
-	local l = Ui.label(title, 70, mid({ FontFace = Ui.title, Edge = true, TextColor3 = color, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 84), ZIndex = 2, Parent = f }))
+	local l = Ui.label(title, 70, mid({ FontFace = Ui.title, Edge = true, TextColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.new(1, 0, 0, 84), ZIndex = 2, Parent = f }))
 	local s = new("UIScale", { Scale = 1.6, Parent = l })
 	Ui.tween(f, { Size = UDim2.new(1, 0, 0, h) }, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 	Ui.tween(s, { Scale = 1 }, Ui.pop)
@@ -202,24 +202,49 @@ local function shut(f)
 	end)
 end
 
+-- Every hit of the music brings a line: the name, the medal, the time. The pay counts up while the horns swell, and lands on
+-- the last big hit.
 local function passed(d)
 	local m = Story[d.id]
+	local hit = Audio.hits.passed
 	hush()
 	Missions.pick = nil
 	Hud.held = true
 	local f = band("MISSION PASSED", GOLD, 256, "Mastery")
 	Audio.play("passed")
+	local function slam(o: GuiObject, secs: number, from: number)
+		local k = new("UIScale", { Scale = 0, Parent = o })
+		task.delay(secs, function()
+			k.Scale = from
+			Ui.tween(k, { Scale = 1 }, Ui.pop)
+		end)
+	end
+	local function line(text: string, size: number, y: number, h: number, color: Color3, font: Font): TextLabel
+		return Ui.label(text, size, mid({ FontFace = font, Edge = true, TextColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, 0, 0, h), ZIndex = 2, Parent = f }))
+	end
+	slam(line(string.upper(m.name), 23, 115, 30, C.text, Ui.head), hit[1], 1.7)
 	local medal = ({ "Gold", "Silver", "Bronze" })[d.medal]
-	Ui.label(string.upper(m.name), 23, mid({ FontFace = Ui.head, Edge = true, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 30), ZIndex = 2, Parent = f }))
 	local row = new("Frame", { Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 58), ZIndex = 2, Parent = f }, { Ui.list(12, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }) })
-	local pic = Ui.icon(medal, 58, { LayoutOrder = 1, Parent = row })
-	local k = new("UIScale", { Scale = 0, Parent = pic })
-	task.delay(0.35, function()
-		Ui.tween(k, { Scale = 1 }, Ui.pop)
+	slam(Ui.icon(medal, 58, { LayoutOrder = 1, Parent = row }), hit[2], 2)
+	slam(Ui.label(Story.medals[d.medal] .. "  " .. Util.lap(d.time) .. (d.medal > 1 and "   (gold: " .. Util.lap(m.gold) .. ")" or ""), 21, { FontFace = Ui.head, Edge = true, TextColor3 = medalColor[d.medal], Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = row }), hit[3], 1.7)
+	local pay = line("", 30, 219, 42, rgb(96, 232, 136), Ui.title)
+	task.delay(2, function()
+		Audio.play("bills")
+		local secs, t = hit.big - 2, 0
+		while t < secs do
+			pay.Text = "+$" .. Util.commas(d.pay * (t / secs) ^ 2)
+			t += RunService.PreRender:Wait()
+		end
+		pay.Text = "+" .. Util.short(d.pay) .. (d.last and "   and " .. Story.paint .. " paint for every car" or "")
+		slam(pay, 0, 1.8)
+		Ui.burst(gui, UDim2.new(0.5, 0, 0.42, 92), "Cash", 16)
+		local rays = f:FindFirstChild("Rays")
+		if rays then
+			rays.ImageTransparency = 0
+			Ui.tween(rays, { ImageTransparency = 0.6 }, TweenInfo.new(0.9))
+		end
 	end)
-	Ui.label(Story.medals[d.medal] .. "  " .. Util.lap(d.time) .. (d.medal > 1 and "   (gold: " .. Util.lap(m.gold) .. ")" or ""), 21, { FontFace = Ui.head, Edge = true, TextColor3 = medalColor[d.medal], Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = row })
-	Ui.label("+" .. Util.short(d.pay) .. (d.last and "   and " .. Story.paint .. " paint for every car" or ""), 30, mid({ FontFace = Ui.title, Edge = true, TextColor3 = rgb(96, 232, 136), Position = UDim2.fromOffset(0, 198), Size = UDim2.new(1, 0, 0, 42), ZIndex = 2, Parent = f }))
-	task.wait(5.2)
+	task.wait(5.6)
 	shut(f)
 	Hud.held = false
 	mark()

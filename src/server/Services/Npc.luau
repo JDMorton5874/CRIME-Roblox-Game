@@ -894,7 +894,7 @@ local function manage()
 				wantCops[player] = nil
 			end
 		elseif (perTarget[player] or 0) < want.n and cops < COPS_MAX then
-			local m = Vehicles.of(player)
+			local m = Vehicles.with(player)
 			local vel = m and m.PrimaryPart and m.PrimaryPart.AssemblyLinearVelocity or Vector3.zero
 			-- Most of them come up from behind, at your speed. Every third one is waiting further down the road
 			local n = player:GetAttribute("CopCount") or 0

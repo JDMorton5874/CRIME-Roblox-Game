@@ -202,6 +202,8 @@ function cmd.shield(p, n)
 	local t = p.Character:FindFirstChildOfClass("Tool")
 	return table.concat(out, ", ") .. " hp " .. tostring(t and t:GetAttribute("Hp"))
 end
+-- the same for another player on this server: as <number> <command...>
+function cmd.as(_, i, word, ...) return cmd[word](Players:GetPlayers()[tonumber(i)], ...) end
 -- hangs a car on my hook: hitch <id>
 function cmd.hitch(p, id)
 	local truck = R.Vehicles.of(p) or R.Vehicles.out(p)

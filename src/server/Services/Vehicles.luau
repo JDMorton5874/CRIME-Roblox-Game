@@ -91,11 +91,20 @@ function Vehicles.speed(player: Player): number
 	local w = m and watch[m]
 	return w and w.speed / MPH or 0
 end
+-- the car they sit in, at the wheel or next to it
+function Vehicles.with(player: Player): Model?
+	if driving[player] then
+		return driving[player]
+	end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local model = hum and hum.SeatPart and hum.SeatPart.Parent
+	return model and model.Parent == folder and model or nil
+end
 -- where they will be when something the server decides now gets to the cars around them
 function Vehicles.soon(player: Player): Vector3?
-	local m = driving[player]
+	local m = Vehicles.with(player)
 	if m and m.PrimaryPart then
-		return (Late.pose(m.PrimaryPart, Late.of(player)))
+		return (Late.pose(m.PrimaryPart, Late.of(Vehicles.driver(m))))
 	end
 	return Vehicles.position(player)
 end

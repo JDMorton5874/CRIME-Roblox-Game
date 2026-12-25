@@ -210,7 +210,7 @@ function Cops.step(u, dt: number, now_: number)
 		return
 	end
 	local now, pos = os.clock(), u.pos
-	local model = Vehicles.of(target)
+	local model = Vehicles.with(target)
 	-- where you were a moment ago is known, and that is the way they follow. They aim for where you are by now
 	local soon = Vehicles.soon(target) or real
 	local root = model and model.PrimaryPart

@@ -173,7 +173,7 @@ local function busted(player: Player, officers: { Player })
 	player:SetAttribute("Close", nil)
 	Net.send(player, "Busted", took, #officers > 0 and officers[1].DisplayName or "the county", stars)
 	-- the cops stay where they are until it is over (see Arrest on the player's side)
-	task.wait(Vehicles.of(player) and 2.7 or 1)
+	task.wait(Vehicles.with(player) and 2.7 or 1)
 	if not player.Parent then
 		return
 	end

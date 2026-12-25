@@ -30,7 +30,8 @@ local function closest(pos: Vector3): Vector3?
 end
 
 local function scene()
-	local root = State.driving and State.driving.PrimaryPart
+	local car = State.inside()
+	local root = car and car.PrimaryPart
 	if not root then
 		return
 	end

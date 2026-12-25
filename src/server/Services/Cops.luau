@@ -235,6 +235,7 @@ function Cops.step(u, dt: number, now_: number)
 	elseif not m.met then
 		-- until the first of them sees you, the dispatcher knows where you are
 		m.pos, m.vel, m.at = real, vel, now
+		remember(m, real)
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
 		end
@@ -296,12 +297,21 @@ function Cops.step(u, dt: number, now_: number)
 			u.path = nil
 			chase(u, dt, m, goal, m.vel, top)
 		else
-			u.doing = "come"
 			-- far away nobody sees how he does it: he hurries more
 			local hurry = math.clamp((dist - 140) / 160, 0, 1)
 			-- fast enough to catch up, but not three times as fast as you through the middle of town
-			local to, want = route(u, pos, goal, now, math.min(top * 1.15, math.max(vel.Magnitude * 1.6, 110 + stars * 9)))
-			kit.steer(u, to, want, dt, u.pullBest + hurry * 16, { road = true })
+			local fast = math.min(top * 1.15, math.max(vel.Magnitude * 1.6, 110 + stars * 9))
+			-- on the way you took he takes the same way, corner by corner. Everybody else comes along the roads
+			local to, _, allowed, line = track(u, m, pos, goal)
+			if to then
+				u.doing = "trail"
+				u.path = nil
+				to, fast = Pilot.lane(u, line.p, line.s, 1, #line.p, to, math.min(fast, allowed))
+			else
+				u.doing = "come"
+				to, fast = route(u, pos, goal, now, fast)
+			end
+			kit.steer(u, to, fast, dt, u.pullBest + hurry * 16, { road = true })
 		end
 	else
 		u.doing = "search"

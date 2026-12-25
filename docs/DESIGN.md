@@ -178,6 +178,16 @@ The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for
   (`Stations.luau`, `Radio.luau`).
 - Menus stay quiet: one small click.
 
+## Together, and from far away
+
+- Riding along is a seat worth having: the driver's camera, the driver's radio and chase music, shooting out of the window, and
+  the same crashes. Cops chase the car a wanted player sits in, whoever drives it. One button gets you out, also at speed.
+- The driver's device works out his own car and the computer cars next to it. The server sees all of that a moment late, so
+  every rule that compares places allows for the delay (`Vehicles.behind`, `Late.luau`), and computer drivers plan for where
+  things will be when a command arrives.
+- When a computer car changes hands it goes on from where it is on the screen. Nothing may jump.
+- A place that was given to somebody stays taken until the car is there.
+
 ## Coming back
 
 - Events (`Events.luau`): the first after 100 seconds, then every 150 to 230 seconds. Nobody signs up, driving is

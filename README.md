@@ -45,7 +45,7 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (24 December 2026, place version 45)
+## Where it stands (24 December 2026, place version 47)
 
 `docs/SESSION-2026-12-24.md` says what was done last, what was tested, what comes next, and which questions are open.
 
@@ -54,7 +54,7 @@ twelve stunt jumps, all garages, the events, the daily goals, crashes from every
 purchases, four phones and tablets, and three players at once on one server. Saving, paying and the economy also have 34
 tests outside Roblox.
 
-**Needs another test,** because the car physics changed after it: towing, spike strips and the three-player test.
+Also tested with a delay of 161 milliseconds, the way players far away from the server have it.
 
 **Only provable in the published game:** real purchases and real saves. Studio tests do not save while
 `workspace.DisableSaving` is on. It has no effect in the live game.

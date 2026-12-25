@@ -324,7 +324,7 @@ end
 
 local function smokeCloud(p: BasePart)
 	local e = emitter(point(p, V3(0, 0, 0)), { Texture = SMOKE, Rate = 46, Lifetime = NumberRange.new(3, 4.5), Speed = NumberRange.new(9, 17), SpreadAngle = Vector2.new(85, 85), Size = grow(4, 15, 21), Transparency = grow(0.15, 0.3, 1), Color = ColorSequence.new(rgb(206, 210, 216)), RotSpeed = NumberRange.new(-25, 25), Rotation = NumberRange.new(0, 360), Drag = 1.4, LightInfluence = 1 })
-	Audio.at("spray", p.Position, 1.2, 0.5)
+	Audio.at("gas", p.Position)
 	task.delay(math.max(0, lifeLeft(p) - 2.5), function()
 		e.Enabled = false
 	end)
@@ -336,7 +336,7 @@ local function flareLit(p: BasePart)
 	local smoke = emitter(a, { Texture = SMOKE, Rate = 16, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(13, 18), SpreadAngle = Vector2.new(5, 5), Size = grow(1, 6, 12), Transparency = grow(0.2, 0.55, 1), Color = red, LightEmission = 0.4, RotSpeed = NumberRange.new(-25, 25), Rotation = NumberRange.new(0, 360) })
 	local fire = emitter(a, { Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 60, Lifetime = NumberRange.new(0.2, 0.5), Speed = NumberRange.new(6, 14), SpreadAngle = Vector2.new(30, 30), Size = grow(0.6, 0), Color = red, LightEmission = 1 })
 	local l = new("PointLight", { Color = rgb(255, 70, 60), Range = 44, Brightness = 4, Parent = a })
-	Audio.at("spray", p.Position, 1, 1.4)
+	Audio.at("flare", p.Position)
 	task.spawn(function()
 		while p.Parent and lifeLeft(p) > 0 do
 			l.Brightness = 3 + math.random() * 2
@@ -467,8 +467,8 @@ local function spray(pos: Vector3)
 		end)
 		Debris:AddItem(a, 4)
 	end
-	Audio.at("spray", pos, 1.4, 0.7)
-	task.delay(0.7, Audio.at, "spray", pos, 1.4, 0.9)
+	Audio.at("spray", pos, 1.6)
+	task.delay(0.7, Audio.at, "spray", pos, 1.6, 0.9)
 end
 
 -- paper bits over the whole screen for the good moments
@@ -548,8 +548,8 @@ function Scenes.start()
 	tagged("AtmSpot", sign("ATM", C.good, 4, "Street", "Atm"))
 	Net.on("Plane", planeComing)
 	Net.on("Pop", function(pos)
-		Audio.at("boom", pos, 0.6, 2.4)
-		Audio.at("spray", pos, 0.8, 1.6)
+		Audio.at("pop", pos)
+		Audio.at("gas", pos, 0.6, 1.5)
 	end)
 	Net.on("Shove", function(push)
 		local root = me.Character and me.Character.PrimaryPart
@@ -558,9 +558,7 @@ function Scenes.start()
 		end
 	end)
 	Net.on("Alarm", function(pos)
-		for i = 0, 11 do
-			task.delay(i * 0.45, Audio.at, "ping", pos, 2.2, i % 2 == 0 and 0.75 or 0.6, 420)
-		end
+		Audio.bell(pos, 5.4)
 	end)
 	-- other people's car radios can be turned off
 	tagged("Radio", function(s: Sound)
@@ -581,7 +579,7 @@ function Scenes.start()
 		if print then
 			table.insert(lines, Cars.get(print).name .. " blueprint found")
 		end
-		Hud.banner("CRATE OPENED", lines, C.amber, "win", "Parcel")
+		Hud.banner("CRATE OPENED", lines, C.amber, "medal", "Parcel")
 	end)
 	for _, n in { "Delivered", "LevelUp", "NewCar" } do
 		Net.on(n, function()

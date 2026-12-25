@@ -157,7 +157,7 @@ local function titleCard(m)
 	Ui.label(string.upper(m.name), 66, { FontFace = Ui.title, Edge = true, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 80), Snug = true, Parent = f })
 	Ui.lanes(f, { Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.new(0.4, 0, 0, 110) })
 	Ui.tween(f, { Position = UDim2.new(1, -40, 1, -230) }, Ui.pop)
-	Audio.play("whoosh", 0.8, 0.5)
+	Audio.play("title")
 	task.delay(4, Ui.vanish, f, 0.6)
 end
 
@@ -167,7 +167,9 @@ local function objective(text: string, i: number, n: number)
 	order.Text = text
 	order.TextTransparency, order.Edge.Transparency = 0, 0
 	orderAt = os.clock()
-	Audio.play("ping", 0.8, 1)
+	if not Audio.isQuiet() then -- the first one comes with the name of the mission
+		Audio.play("objective")
+	end
 	local s = order:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = order })
 	s.Scale = 1.25
 	Ui.tween(s, { Scale = 1 }, Ui.pop)
@@ -204,8 +206,9 @@ local function passed(d)
 	local m = Story[d.id]
 	hush()
 	Missions.pick = nil
+	Hud.held = true
 	local f = band("MISSION PASSED", GOLD, 256, "Mastery")
-	Audio.play("win", 1.1)
+	Audio.play("passed")
 	local medal = ({ "Gold", "Silver", "Bronze" })[d.medal]
 	Ui.label(string.upper(m.name), 23, mid({ FontFace = Ui.head, Edge = true, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 30), ZIndex = 2, Parent = f }))
 	local row = new("Frame", { Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 58), ZIndex = 2, Parent = f }, { Ui.list(12, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -218,6 +221,7 @@ local function passed(d)
 	Ui.label("+" .. Util.short(d.pay) .. (d.last and "   and " .. Story.paint .. " paint for every car" or ""), 30, mid({ FontFace = Ui.title, Edge = true, TextColor3 = rgb(96, 232, 136), Position = UDim2.fromOffset(0, 198), Size = UDim2.new(1, 0, 0, 42), ZIndex = 2, Parent = f }))
 	task.wait(5.2)
 	shut(f)
+	Hud.held = false
 	mark()
 	-- the next one calls while the last one still feels good
 	local n = Story.next(State.data.story)
@@ -241,6 +245,7 @@ local function calm()
 	local a = asking
 	if a then
 		asking = nil
+		Hud.held = false
 		Ui.tween(grey, { Saturation = 0 }, TweenInfo.new(0.4))
 		task.delay(0.4, function()
 			grey.Enabled = asking ~= nil
@@ -259,11 +264,17 @@ local function failed(d)
 	hush()
 	calm()
 	box.frame.Visible = false
+	-- OOF! has a sign of its own, and it comes first
+	local t = os.clock()
+	while Hud.sign and os.clock() - t < 4.5 do
+		task.wait(0.1)
+	end
+	Hud.held = true
 	grey.Enabled = true
 	Ui.tween(grey, { Saturation = -0.85 }, TweenInfo.new(0.5))
 	local f = band("MISSION FAILED", C.red, 224)
 	asking = f
-	Audio.play("warn", 1, 0.7)
+	Audio.play(d.why == "The cops got you" and "busted" or "failed")
 	Ui.label(d.why, 23, mid({ FontFace = Ui.bodyBold, Edge = true, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 32), ZIndex = 2, Parent = f }))
 	local pad = UserInputService.GamepadEnabled and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local key = Ui.isTouch() and "" or pad and "  (A)" or "  (ENTER)"
@@ -349,7 +360,7 @@ function Missions.start()
 		end
 	end)
 	Net.on("MissionPing", function()
-		Audio.play("ping", 1, 1.2)
+		Audio.play("checkpoint")
 	end)
 	Net.on("MissionPassed", passed)
 	Net.on("MissionFailed", failed)

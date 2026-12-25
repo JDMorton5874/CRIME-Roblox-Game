@@ -224,7 +224,7 @@ function Menus.paint(uid: string)
 		if trying[field] == value then
 			if ask("Look", uid, field, value) then
 				trying[field] = nil
-				Audio.play("spray", 0.8)
+				Audio.play("spray")
 				Hud.toast("Done. Looks good.", "good")
 				task.wait(0.15)
 			end
@@ -615,7 +615,7 @@ function open.team()
 		local b = Ui.button(mine and "YOU'RE IN" or "JOIN", { Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 1, -61), Color = t.color, TextSize = 21, Parent = f }, function()
 			if ask("Team", id) then
 				Ui.close()
-				Hud.banner(string.upper(t.name), { id == "Street" and "Back on the street" or Ui.isTouch() and "Get a vehicle on your phone" or "Press G to get a vehicle" }, t.color, "good", teamIcon[id])
+				Hud.banner(string.upper(t.name), { id == "Street" and "Back on the street" or Ui.isTouch() and "Get a vehicle on your phone" or "Press G to get a vehicle" }, t.color, "title", teamIcon[id])
 			end
 		end)
 		Ui.enable(b, not mine)
@@ -822,7 +822,7 @@ tabs.REWARDS = function(s)
 	Ui.button("REDEEM", { Size = UDim2.fromOffset(134, 44), Position = UDim2.new(1, -13, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Parent = cf }, function()
 		if #box.Text > 0 and ask("Code", box.Text) then
 			box.Text = ""
-			Audio.play("win")
+			Audio.play("medal")
 		end
 	end)
 end

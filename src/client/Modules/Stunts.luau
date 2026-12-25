@@ -81,7 +81,7 @@ local function begin(j, root: BasePart)
 	Net.send("Takeoff", j.id)
 	Drive.slow = 0.45
 	Audio.muffle(true)
-	Audio.play("whoosh", 1, 0.6)
+	Audio.play("rush")
 	if now.eye then
 		Drive.photo = true
 	end
@@ -179,7 +179,7 @@ function Stunts.start()
 		if d.all then
 			table.insert(lines, "That was all of them! " .. Util.short(Jumps.allPay) .. " and " .. Jumps.allPaint .. " paint")
 		end
-		Hud.banner(string.upper(j.name), lines, d.first and C.gold or C.blue, d.first and "win" or "good", "Star")
+		Hud.banner(string.upper(j.name), lines, d.first and C.gold or C.blue, d.first and "medal" or "dap", "Star")
 		mark()
 	end)
 	RunService.Heartbeat:Connect(function()

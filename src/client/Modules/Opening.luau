@@ -219,7 +219,7 @@ local function run(ramp: string)
 			wood:Destroy()
 		end)
 		running, Opening.on = false, false
-		Hud.banner(landed and "CLEAN GETAWAY" or "YOU LOST THEM", { landed and "Welcome to Crime County, driver." or "Not pretty, but it counts." }, C.orange, "win", "Garage")
+		Hud.banner(landed and "CLEAN GETAWAY" or "YOU LOST THEM", { landed and "Welcome to Crime County, driver." or "Not pretty, but it counts." }, C.orange, landed and "passed" or "escaped", "Garage")
 		Missions.say({
 			{ "MARLOW", landed and "HA! Did you see their faces? You're hired." or "Well. You're not in a cell. You're hired." },
 			{ "MARLOW", "There's a Kitsune in Old Town with nobody watching it. Go get it." },

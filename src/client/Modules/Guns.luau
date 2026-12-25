@@ -275,7 +275,7 @@ local function fire()
 	Net.send("Shoot", id, origin, at, model and inst or nil, math.max(1, pellets))
 	kick = math.min(kick + (info.pellets and 0.05 or 0.012), 0.08)
 	if inst and inst:HasTag("PracticeTarget") then
-		Audio.play("ping", 0.8, 1.5)
+		Audio.play("plate", 1, 0.96 + math.random() * 0.08)
 		E.mark("hit")
 	end
 end
@@ -289,7 +289,7 @@ local function useItem()
 	if info.kind == "shield" then
 		nextShot = os.clock() + 1.25
 		Net.send("Bash")
-		Audio.play("whoosh", 0.9, 0.7)
+		Audio.play("swish", 1.2, 0.8)
 		-- a short step forward
 		local root = me.Character and me.Character.PrimaryPart
 		if root and not State.driving then

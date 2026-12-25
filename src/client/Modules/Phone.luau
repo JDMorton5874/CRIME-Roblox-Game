@@ -495,7 +495,6 @@ pages.fix = {
 			Ui.enable(b, false, "ON IT...")
 			local ok, why = Net.ask("Repair")
 			if ok then
-				Audio.play("good")
 				Hud.toast("Good as new.", "good")
 			else
 				Hud.toast(why or "Not right now.", "warn")

@@ -77,7 +77,8 @@ local function play(id: number, tier: number, carName: string)
 			hits += 1
 			Ui.setIcon(lamps[hits], "check")
 			lamps[hits].ImageColor3 = C.good
-			Audio.play("ping", 1, 0.8 + hits * 0.22)
+			Audio.play("lock")
+			Audio.play("note", 1, ({ 1, 1.335, 1.682 })[hits]) -- three notes of one chord
 			if hits >= 3 then
 				outcome = "win"
 				finished = true
@@ -86,7 +87,7 @@ local function play(id: number, tier: number, carName: string)
 			end
 		else
 			misses += 1
-			Audio.play("warn")
+			Audio.play("wrong")
 			alarm.Text = misses == 1 and "Easy..." or "One more and the alarm goes off!"
 			box.Rotation = 2
 			Ui.tween(box, { Rotation = 0 })
@@ -120,7 +121,7 @@ local function play(id: number, tier: number, carName: string)
 	end
 	if outcome == "win" then
 		box.UIStroke.Color = C.good
-		Audio.play("win", 0.8, 1.3)
+		Audio.play("dap")
 	end
 	task.wait(outcome == "quit" and 0 or 0.3)
 	gui:Destroy()
@@ -216,7 +217,7 @@ local function countdown(at: number)
 			l.TextColor3 = n == 3 and C.red or n == 2 and C.amber or rgb(255, 240, 120)
 			pulse.Scale = 1.7
 			Ui.tween(pulse, { Scale = 1 }, Ui.pop)
-			Audio.play("ping", 1, 0.7)
+			Audio.play("count")
 		end
 		task.wait()
 	end
@@ -225,7 +226,7 @@ local function countdown(at: number)
 	l.TextColor3 = C.good
 	pulse.Scale = 1.9
 	Ui.tween(pulse, { Scale = 1.1 }, Ui.pop)
-	Audio.play("ping", 1.2, 1.4)
+	Audio.play("go")
 	task.wait(0.8)
 	gui:Destroy()
 end
@@ -280,7 +281,7 @@ local function raceStarts()
 	Net.on("RaceAt", function(i)
 		if Gps.race then
 			Gps.race.i = i
-			Audio.play("ping", 1, 1.1)
+			Audio.play("checkpoint")
 			State.fire("race")
 		end
 	end)
@@ -290,7 +291,7 @@ local function raceStarts()
 		State.fire("race")
 		local lines = { "Time " .. Util.lap(d.time) .. (d.record and "  New record!" or "") }
 		table.insert(lines, d.medal and Races.medals[d.medal][1] .. " medal  " .. Util.short(d.pay) or "Bronze needs " .. Util.lap(Races.time(race, 3, Cars.get(State.driving and State.driving:GetAttribute("CarId") or "Regent").class)))
-		Hud.banner(string.upper(race.name), lines, d.medal and C.gold or C.blue, d.medal and "win" or "good", d.medal and ({ "Gold", "Silver", "Bronze" })[d.medal] or "Race")
+		Hud.banner(string.upper(race.name), lines, d.medal and C.gold or C.blue, d.medal and "medal" or "good", d.medal and ({ "Gold", "Silver", "Bronze" })[d.medal] or "Race")
 	end)
 	Net.on("RaceOver", function(text)
 		Gps.race = nil

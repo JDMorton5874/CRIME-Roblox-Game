@@ -17,7 +17,7 @@ local Art = {
 	logo = id(94472846837705),
 	road = id(100212841909927), -- 16 to 9, the horizon is at 0.52
 	wall = id(78971581354608), -- 4 to 7
-	slice = Rect.new(60, 0, 196, 112),
+	slice = Rect.new(60, 55, 196, 57), -- cut in the middle: ends that touch the edge of the picture come out wrong when small
 	tall = 112,
 }
 

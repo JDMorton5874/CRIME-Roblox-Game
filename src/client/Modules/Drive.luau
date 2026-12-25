@@ -324,7 +324,7 @@ local function land(c, up: Vector3)
 		end
 		if rolls + flips + spin > 0 then
 			Drive.nitro = math.min(100, Drive.nitro + 30)
-			later(Audio.play, "good", 0.7)
+			later(Audio.play, "dap")
 			later(State.fire, "trick", rolls, flips, spin)
 		end
 	elseif t.down > 1 then
@@ -790,7 +790,7 @@ local function step(dt: number)
 		if Drive.boosting then
 			if now > (c.roar or 0) then
 				c.roar = now + 1.5
-				later(Audio.play, "nitro", 0.6)
+				later(Audio.play, "nitro")
 			end
 		end
 	end
@@ -1210,7 +1210,7 @@ local function step(dt: number)
 						c.near[m] = os.clock()
 						addStyle(320, "NEAR MISS", "near")
 						Drive.nitro = math.min(100, Drive.nitro + 9)
-						later(Audio.play, "whoosh", 0.8, 1.2)
+						later(Audio.play, "swish")
 					elseif d > 60 and c.near[m] and os.clock() - c.near[m] > 4 then
 						c.near[m] = nil
 					end

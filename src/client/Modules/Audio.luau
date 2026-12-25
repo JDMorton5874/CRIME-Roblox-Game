@@ -1,7 +1,8 @@
 --[[
-	Audio: every sound id in one place, short sounds, and a shuffled radio.
-	rbxasset sounds ship with Roblox itself, the others are from Roblox's own library, Pro Sound Effects and APM.
-	Recordings with several takes are in Takes, crashes in Crunch, engines in Engines.
+	Audio: every sound in one place, and a shuffled radio.
+	The jingles and the menu sounds were made for this game: one funk band of real instruments (tools/stings).
+	Everything else is a real recording from Roblox's own licensed library (Pro Sound Effects, APM), see Takes and Crunch.
+	Nothing here comes from another player, and none of the sounds that every Roblox game has.
 ]]
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
@@ -12,24 +13,56 @@ local Takes = require(script.Parent.Takes)
 
 local Audio = {}
 
-Audio.ids = {
+-- the short ones are all in one file: { loudness, from, to }
+local SHORT = "rbxassetid://130680377725587"
+local short = {
 	-- everything a menu does stays quiet: a small click, never a whoosh or a beep
-	click = { "rbxassetid://87437544236708", 0.35, 1 },
-	message = { "rbxassetid://75568314388208", 0.3, 1 }, -- a phone buzzing in a pocket
-	cash = { "rbxassetid://9121189379", 0.35, 1 }, -- a pouch of coins
-	ping = { "rbxasset://sounds/electronicpingshort.wav", 0.16, 0.85 }, -- only for mini-games and countdowns
-	whoosh = { "rbxasset://sounds/swoosh.wav", 0.2, 1 }, -- things that really fly past
-	win = { "rbxasset://sounds/victory.wav", 0.5, 1 },
-	warn = { "rbxasset://sounds/bass.wav", 0.6, 0.8 },
-	good = { "rbxasset://sounds/button.wav", 0.4, 1.2 },
-	thud = { "rbxasset://sounds/collide.wav", 0.6, 0.8 },
-	spray = { "rbxasset://sounds/Rocket whoosh 01.wav", 0.35, 1.8 },
-	splash = { "rbxasset://sounds/impact_water.mp3", 0.5, 1 },
-	nitro = { "rbxasset://sounds/Launching rocket.wav", 0.4, 1.3 },
-	boom = { "rbxasset://sounds/impact_explosion_03.mp3", 0.7, 0.9 },
+	click = { 0.55, 23.544, 23.63 },
+	good = { 0.7, 4.844, 6.44 }, -- two soft notes
+	wrong = { 0.5, 6.944, 7.40 }, -- two low ones
+	message = { 0.7, 21.344, 23.03 }, -- a phone that hums on a table
+	cash = { 0.7, 0.244, 1.81 },
+	ching = { 0.8, 2.344, 4.40 },
+	-- while driving
+	objective = { 0.6, 7.844, 9.57 }, -- the mission wants something new
+	checkpoint = { 0.5, 10.044, 11.63 },
+	count = { 0.6, 12.144, 13.35 }, -- 3, 2, 1
+	go = { 0.6, 13.844, 16.04 }, -- and the band jumps in
+	dap = { 0.5, 16.544, 18.32 }, -- one hit of the horns for a trick that worked
+	note = { 0.5, 18.844, 19.75 }, -- one note, higher and higher when things go well
+	plate = { 0.5, 20.244, 20.81 }, -- a bullet on a steel target
 }
+-- the big moments: { id, loudness, seconds until the radio may come back }
+local big = {
+	passed = { 135595489688106, 0.5, 4.6 },
+	delivered = { 114596252015703, 0.45, 2.6 },
+	levelup = { 134432972075407, 0.45, 2.9 },
+	medal = { 80557515320202, 0.42, 1.8 },
+	yours = { 81114100933001, 0.45, 3 },
+	escaped = { 118529461436504, 0.45, 3 },
+	failed = { 79502104511109, 0.5, 3.4 },
+	busted = { 79090758950681, 0.5, 3.2 },
+	oof = { 110084831720012, 0.5, 3 },
+	wanted = { 130005035366188, 0.4, 1 },
+	title = { 108466191944784, 0.42, 2.4 },
+}
+-- real things that belong to some of them: { name in Takes, loudness, seconds later }
+local with = {
+	cash = { { "coin", 0.2, 0 } },
+	ching = { { "till", 0.3, 0 }, { "coins", 0.2, 0.35 } },
+	delivered = { { "till", 0.26, 1.1 }, { "coins", 0.2, 1.4 } },
+	passed = { { "coins", 0.2, 2.85 } },
+	yours = { { "keys", 0.2, 0.15 } },
+	busted = { { "cell", 0.42, 0 } }, -- a cell door slams, then the music starts
+}
+local later = { busted = 0.5 } -- the music waits for the door
 -- short sounds that are recordings with several takes: { name in Takes, loudness }
-local taken = { shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 } }
+local taken = {
+	shot = { "shot", 0.5 }, zap = { "zap", 0.3 }, reload = { "reload", 0.32 }, bump = { "panel", 0.42 }, glass = { "glass", 0.4 }, fall = { "bodyRoad", 0.8 },
+	swish = { "swish", 0.16 }, rush = { "rush", 0.3 }, thud = { "thud", 0.45 }, lock = { "lock", 0.22 }, cuffs = { "cuffs", 0.3 }, spray = { "spray", 0.16 }, shake = { "shake", 0.2 },
+	gas = { "gas", 0.16 }, flare = { "flare", 0.2 }, nitro = { "nitro", 0.2 }, pop = { "pop", 0.5 },
+}
+local BELL = "rbxassetid://133386472596338" -- goes round without a seam
 Audio.siren = "rbxassetid://9112871822"
 Audio.tyres = "rbxassetid://9120398490" -- one long skid, tires only
 Audio.tyresPart = NumberRange.new(3.62, 5.08)
@@ -44,6 +77,10 @@ effects.Parent = SoundService
 local music = Instance.new("SoundGroup")
 music.Name = "Music"
 music.Parent = SoundService
+-- the big moments. Everything else steps back while one of them plays
+local stings = Instance.new("SoundGroup")
+stings.Name = "Stings"
+stings.Parent = SoundService
 -- crashes are many layers at once. This holds them together: full, but never louder than it should be
 local hits = Instance.new("SoundGroup")
 hits.Name = "Hits"
@@ -83,7 +120,7 @@ function Audio.take(name: string, pos: Vector3?, volume: number, pitch: number, 
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
 	s.RollOffMinDistance = near and near.min or 16
 	s.RollOffMaxDistance = near and near.range or 340
-	s.SoundGroup = near and near.hit and hits or effects
+	s.SoundGroup = near and (near.hit and hits or near.big and stings) or effects
 	if near and (near.low or near.high) then
 		local e = Instance.new("EqualizerSoundEffect")
 		e.LowGain, e.MidGain, e.HighGain = near.low or 0, 0, near.high or 0
@@ -104,25 +141,64 @@ function Audio.take(name: string, pos: Vector3?, volume: number, pitch: number, 
 	Debris:AddItem(pos and home or s, secs + (wait or 0) + 0.6)
 end
 
--- plays a short sound on the screen
-function Audio.play(name: string, volume: number?, pitch: number?)
-	local r = taken[name]
-	if r then
-		Audio.take(r[1], nil, r[2] * (volume or 1), pitch or 1)
-		return
+local BIG = { big = true }
+local function add(name: string, volume: number)
+	for _, w in with[name] or {} do
+		Audio.take(w[1], nil, w[2] * volume, 1, big[name] and BIG or nil, nil, w[3])
 	end
-	local d = Audio.ids[name]
-	if not d then
-		return
+end
+
+-- a piece of the file with all the short sounds
+local function piece(d: { number }, volume: number, pitch: number): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = SHORT
+	s.Volume = d[1] * volume
+	s.PlaybackSpeed = pitch
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(d[2], d[3])
+	s.SoundGroup = effects
+	return s
+end
+
+-- One of the big moments. The radio and the engines step back for it, and a new one takes over from the last one
+local playing: Sound? = nil
+local quiet = 0 -- until when the radio stays down
+function Audio.sting(name: string, volume: number?)
+	local d = big[name]
+	local old = playing
+	if old then
+		TweenService:Create(old, TweenInfo.new(0.25), { Volume = 0 }):Play()
 	end
 	local s = Instance.new("Sound")
-	s.SoundId = d[1]
+	s.Name = name
+	s.SoundId = "rbxassetid://" .. d[1]
 	s.Volume = d[2] * (volume or 1)
-	s.PlaybackSpeed = d[3] * (pitch or 1)
-	s.SoundGroup = effects
+	s.SoundGroup = stings
 	s.Parent = SoundService
-	s:Play()
-	Debris:AddItem(s, 7)
+	playing = s
+	quiet = os.clock() + d[3] + (later[name] or 0)
+	add(name, volume or 1)
+	task.delay(later[name] or 0, s.Play, s)
+	Debris:AddItem(s, 9)
+end
+function Audio.isQuiet(): boolean
+	return os.clock() < quiet
+end
+
+-- plays a sound on the screen
+function Audio.play(name: string, volume: number?, pitch: number?)
+	local r = taken[name]
+	if big[name] then
+		Audio.sting(name, volume)
+	elseif r then
+		Audio.take(r[1], nil, r[2] * (volume or 1), pitch or 1)
+	elseif short[name] then
+		local s = piece(short[name], volume or 1, pitch or 1)
+		s.Parent = SoundService
+		s:Play()
+		Debris:AddItem(s, 4)
+		add(name, volume or 1)
+	end
 end
 
 -- plays a short sound somewhere in the world
@@ -130,26 +206,19 @@ function Audio.at(name: string, pos: Vector3, volume: number?, pitch: number?, r
 	local r = taken[name]
 	if r then
 		Audio.take(r[1], pos, r[2] * (volume or 1), pitch or 1, { min = 18, range = range or 340 })
-		return
 	end
-	local d = Audio.ids[name]
-	if not d then
-		return
-	end
+end
+
+-- an alarm bell on a wall, for a few seconds
+function Audio.bell(pos: Vector3, secs: number, range: number?)
 	local a = Instance.new("Attachment")
 	a.WorldPosition = pos
 	a.Parent = workspace.Terrain
-	local s = Instance.new("Sound")
-	s.SoundId = d[1]
-	s.Volume = d[2] * (volume or 1)
-	s.PlaybackSpeed = d[3] * (pitch or 1)
-	s.RollOffMinDistance = 14
-	s.RollOffMaxDistance = range or 340
-	s.RollOffMode = Enum.RollOffMode.InverseTapered
-	s.SoundGroup = effects
-	s.Parent = a
-	s:Play()
-	Debris:AddItem(a, 7)
+	local s = Audio.loop(BELL, a, range or 380)
+	s.RollOffMinDistance = 22
+	s.Volume = 0.28
+	TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, secs), { Volume = 0 }):Play()
+	Debris:AddItem(a, secs + 0.5)
 end
 
 -- The helicopter is a diesel engine chopped into beats: no helicopter in Roblox's own library was free to use
@@ -246,10 +315,20 @@ local function ownRadio(): boolean
 end
 
 function Audio.start()
+	task.spawn(function() -- a click has to be there right away
+		local s = piece(short.click, 0, 1)
+		s.Parent = SoundService
+		pcall(ContentProvider.PreloadAsync, ContentProvider, { s })
+		s:Destroy()
+	end)
 	-- the first crash should not wait for its sounds
 	task.delay(4, function()
-		local list = {}
-		for _, id in Takes.all() do
+		local list, ids = {}, Takes.all()
+		for _, d in big do
+			table.insert(ids, "rbxassetid://" .. d[1])
+		end
+		table.insert(ids, BELL)
+		for _, id in ids do
 			local s = Instance.new("Sound")
 			s.SoundId = id
 			table.insert(list, s)
@@ -305,7 +384,12 @@ function Audio.start()
 					q:Pause()
 				end
 			end
-			effects.Volume = State.setting("sounds", true) and 1 or 0
+			local sounds = State.setting("sounds", true)
+			local back = Audio.isQuiet()
+			local rate = math.min(1, dt * (back and 9 or 1.3)) -- steps back at once, returns slowly
+			music.Volume += ((sounds and back and 0.1 or 1) - music.Volume) * rate
+			effects.Volume = sounds and effects.Volume + ((back and 0.6 or 1) - effects.Volume) * rate or 0
+			stings.Volume = sounds and 1 or 0
 		end
 	end)
 end

@@ -55,7 +55,7 @@ function Hud.toast(text: string, kind: string?)
 	local s = new("UIScale", { Scale = 0.6, Parent = f })
 	Ui.tween(s, { Scale = 1 }, Ui.pop)
 	if kind == "warn" then
-		Audio.play("warn", 0.7)
+		Audio.play("wrong")
 	elseif kind == "good" then
 		Audio.play("good")
 	end
@@ -72,6 +72,9 @@ end
 
 -- The big moments: a sign across the screen, light behind it, and a few lines under it one after the other
 local banners, showing = {}, false
+Hud.held = false -- a mission shows its own big sign: the others wait
+Hud.sign = false -- one of these is up
+local sad = { wrong = true, busted = true, oof = true }
 function Hud.banner(title: string, lines: { string }, color: Color3?, sound: string?, icon: string?)
 	table.insert(banners, { title, lines, color or C.blue, sound, icon })
 	if showing then
@@ -80,8 +83,12 @@ function Hud.banner(title: string, lines: { string }, color: Color3?, sound: str
 	showing = true
 	task.spawn(function()
 		while #banners > 0 do
+			while Hud.held do
+				task.wait(0.1)
+			end
+			Hud.sign = true
 			local b = table.remove(banners, 1)
-			local happy = b[4] ~= "warn"
+			local happy = not sad[b[4]]
 			local f = new("Frame", { Name = "Banner", Size = UDim2.fromOffset(640, 260), Position = UDim2.fromScale(0.5, 0.37), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
 			local s = new("UIScale", { Scale = 0.3, Parent = f })
 			local rays = happy and new("ImageLabel", { Image = Art.rays, ImageColor3 = b[3]:Lerp(rgb(255, 255, 255), 0.3), ImageTransparency = 0.35, Size = UDim2.fromOffset(560, 560), Position = UDim2.new(0.5, 0, 0, 60), AnchorPoint = Vector2.new(0.5, 0.5), Parent = f }) or nil
@@ -113,12 +120,14 @@ function Hud.banner(title: string, lines: { string }, color: Color3?, sound: str
 			Ui.tween(s, { Scale = 0 })
 			task.wait(0.2)
 			f:Destroy()
+			Hud.sign = false
 		end
 		showing = false
 	end)
 end
 
 local lastCash = 0
+local hadHeat, starAt = 0, 0 -- the last star, and when it came
 local function cashPop(amount: number, why: string)
 	local plus = amount >= 0
 	local l = Ui.label((plus and "+" or "-") .. Util.short(math.abs(amount)) .. (why ~= "" and "  " .. why or ""), 18, { FontFace = Ui.head, TextColor3 = plus and rgb(96, 232, 136) or C.red, Edge = true, Size = UDim2.new(1, 120, 0, 24), Parent = E.pops })
@@ -129,9 +138,9 @@ local function cashPop(amount: number, why: string)
 		local k = E.cashScale
 		k.Scale = 1.16
 		Ui.tween(k, { Scale = 1 }, Ui.pop)
-		if os.clock() - lastCash > 1.5 then
+		if os.clock() - lastCash > 1.5 and not Audio.isQuiet() then -- the big moments bring their own coins
 			lastCash = os.clock()
-			Audio.play("cash", amount > 5000 and 1.1 or 0.7)
+			Audio.play(amount > 5000 and "ching" or "cash")
 		end
 	end
 	task.delay(2.4, Ui.vanish, l)
@@ -638,6 +647,11 @@ local function update(dt: number)
 		E.heat.Visible = heat > 0
 		layout()
 	end
+	if heat > hadHeat and not Audio.isQuiet() and os.clock() - starAt > 6 then
+		starAt = os.clock()
+		Audio.play("wanted")
+	end
+	hadHeat = heat
 	if heat > 0 then
 		local seen = me:GetAttribute("Seen")
 		local blink = os.clock() * 4 % 1 < 0.5
@@ -719,30 +733,30 @@ function Hud.start()
 		end
 	end)
 	Net.on("HeatLost", function()
-		Hud.banner("HEAT LOST", {}, C.good, "good", "Check")
+		Hud.banner("HEAT LOST", {}, C.good, "escaped", "Check")
 	end)
 	Net.on("JobOver", function(text)
 		Hud.toast(text, "warn")
 	end)
 	Net.on("CallDone", function(title, pay, xp)
 		pay, xp = math.floor(pay * Perks.cash(me)), math.floor(xp * Perks.xp(me)) -- what really arrived
-		Hud.banner(string.upper(title), { "+" .. Util.short(pay) .. "    +" .. xp .. " XP" }, C.good, "win", "Check")
+		Hud.banner(string.upper(title), { "+" .. Util.short(pay) .. "    +" .. xp .. " XP" }, C.good, "medal", "Check")
 	end)
 	Net.on("Busted", function(fine, by, stars)
-		Hud.banner("BUSTED", { "by " .. by, fine > 0 and "Fine: " .. Util.short(fine) or "No fine this time" }, C.red, "warn", "Cuffs")
+		Hud.banner("BUSTED", { "by " .. by, fine > 0 and "Fine: " .. Util.short(fine) or "No fine this time" }, C.red, "busted", "Cuffs")
 	end)
 	Net.on("Oof", function(why)
-		Hud.banner("OOF!", { why }, C.red, "warn", "Medic")
+		Hud.banner("OOF!", { why }, C.red, "oof", "Medic")
 	end)
 	Net.on("KnockedOut", function(by, fine)
-		Hud.banner("KNOCKED OUT", { by ~= "" and "by " .. by or "Mercy Hospital sends its regards", fine > 0 and "Hospital bill: " .. Util.short(fine) or "" }, C.red, "warn", "Medic")
+		Hud.banner("KNOCKED OUT", { by ~= "" and "by " .. by or "Mercy Hospital sends its regards", fine > 0 and "Hospital bill: " .. Util.short(fine) or "" }, C.red, "oof", "Medic")
 	end)
 	Net.on("LevelUp", function(team, level, news)
 		local lines = {}
 		for _, n in news do
 			table.insert(lines, "Unlocked: " .. n)
 		end
-		Hud.banner(Teams.list[team].short .. " LEVEL " .. level, lines, Teams.list[team].color, "win", "Star")
+		Hud.banner(Teams.list[team].short .. " LEVEL " .. level, lines, Teams.list[team].color, "levelup", "Star")
 	end)
 	Net.on("Delivered", function(d)
 		local info = Cars.get(d.car)
@@ -756,7 +770,7 @@ function Hud.start()
 		if d.late then
 			table.insert(lines, "Late: half pay")
 		end
-		Hud.banner("DELIVERED", lines, C.good, "win", "Cash")
+		Hud.banner("DELIVERED", lines, C.good, "delivered", "Cash")
 	end)
 	Net.on("Mastered", function(id, level, cash)
 		local lines = {}
@@ -767,7 +781,7 @@ function Hud.start()
 		if r and r.text then
 			table.insert(lines, r.text)
 		end
-		Hud.banner(string.upper(Cars.get(id).name) .. (level >= Mastery.Max and " MASTERED" or " MASTERY " .. level), lines, C.gold, "win", "Mastery")
+		Hud.banner(string.upper(Cars.get(id).name) .. (level >= Mastery.Max and " MASTERED" or " MASTERY " .. level), lines, C.gold, "levelup", "Mastery")
 	end)
 	Net.on("Bought", function(key)
 		local what = Config.Passes[key]
@@ -775,11 +789,11 @@ function Hud.start()
 			what = what or p.key == key and p or nil
 		end
 		if what then
-			Hud.banner("THANK YOU!", { what.name .. " is yours", what.cash and "+" .. Util.short(what.cash) or what.party and "Double job cash for the whole server" or "It works right now, and for good" }, C.pink, "win", "Daily")
+			Hud.banner("THANK YOU!", { what.name .. " is yours", what.cash and "+" .. Util.short(what.cash) or what.party and "Double job cash for the whole server" or "It works right now, and for good" }, C.pink, "yours", "Daily")
 		end
 	end)
 	Net.on("NewCar", function(id)
-		Hud.banner("IT'S YOURS", { Cars.get(id).full }, C.cyan, "win", "Key")
+		Hud.banner("IT'S YOURS", { Cars.get(id).full }, C.cyan, "yours", "Key")
 	end)
 	State.on("start", function(perfect)
 		Hud.toast(perfect and "PERFECT START" or "Wheelspin! Hit the gas right on GO.", perfect and "good" or "warn")

@@ -21,6 +21,7 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local new, C = Ui.new, Ui.color
+local floating = Ui.floating
 local rgb = Color3.fromRGB
 local V3 = Vector3.new
 local me = Players.LocalPlayer
@@ -55,17 +56,6 @@ local function point(parent: BasePart, pos: Vector3): Attachment
 	return a
 end
 
--- text that floats over something in the world, with an icon above it if you name one
-local function floating(at: Instance, text: string, color: Color3, w: number, h: number, up: number, far: number, icon: string?): (BillboardGui, TextLabel)
-	local pic = icon and h * 1.7 or 0
-	local all = h + pic
-	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, all), StudsOffsetWorldSpace = V3(0, up + pic / 2, 0), MaxDistance = far, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-	if icon then
-		Ui.icon(icon, 0, { Size = UDim2.fromScale(pic / w, pic / all), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
-	end
-	local l = Ui.label(text, 20, { Name = "Text", FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color, Position = UDim2.fromScale(0, pic / all), Size = UDim2.fromScale(1, h / all), Parent = g })
-	return g, l
-end
 -- a row of stars, as wide as it needs to be
 local function starRow(g: BillboardGui, n: number, color: Color3, high: number)
 	local row = g:FindFirstChild("Stars") or new("Frame", { Name = "Stars", Size = UDim2.fromScale(1, high), Parent = g }, { Ui.list(0, true, { HorizontalAlignment = Enum.HorizontalAlignment.Center }) })

@@ -359,6 +359,12 @@ function Missions.start()
 			task.delay(d.i == 1 and 1.6 or 0.5, talk)
 		end
 	end)
+	Net.on("Job", function(job)
+		if job.say then
+			Missions.say(job.say)
+			Audio.play("objective")
+		end
+	end)
 	Net.on("MissionPing", function()
 		Audio.play("checkpoint")
 	end)

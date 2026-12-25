@@ -188,6 +188,18 @@ end
 Ui.setIcon = Art.show
 Ui.hasIcon = Art.has
 
+-- text that floats over something in the world, with an icon above it if you name one
+function Ui.floating(at: Instance, text: string, color: Color3, w: number, h: number, up: number, far: number, icon: string?): (BillboardGui, TextLabel)
+	local pic = icon and h * 1.7 or 0
+	local all = h + pic
+	local g = new("BillboardGui", { Adornee = at, Size = UDim2.fromScale(w, all), StudsOffsetWorldSpace = Vector3.new(0, up + pic / 2, 0), MaxDistance = far, DistanceLowerLimit = 34, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
+	if icon then
+		Ui.icon(icon, 0, { Size = UDim2.fromScale(pic / w, pic / all), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = g })
+	end
+	local l = Ui.label(text, 20, { Name = "Text", FontFace = Ui.title, TextScaled = true, Edge = true, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color, Position = UDim2.fromScale(0, pic / all), Size = UDim2.fromScale(1, h / all), Parent = g })
+	return g, l
+end
+
 -- an icon on a colored tile, like an app
 function Ui.tile(name: string, color: Color3, size: number, props: any?): Frame
 	local f = new("Frame", { Name = "Tile", BackgroundColor3 = WHITE, Size = UDim2.fromOffset(size, size) }, { Ui.corner(math.floor(size * 0.27)), new("UIGradient", { Rotation = 90, Color = Ui.duo(color) }), shine(0.6) })

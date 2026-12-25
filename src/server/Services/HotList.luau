@@ -197,6 +197,44 @@ local function chooseDrop(pos: Vector3): any
 	return list[rng:NextInteger(2, #list)]
 end
 
+-- where this car has to go now. Nobody gets there faster than the fastest car in the county could
+local function aim(e, pos: Vector3, d: any)
+	e.drop, e.blocked = d, 0
+	e.far = Util.dist2(pos, Vector3.new(d.x, 0, d.z))
+	e.soonest = os.clock() + e.far / 340
+end
+local function tell(e, say: any?)
+	Net.send(e.by, "Job", { kind = "hot", title = "Deliver the " .. Cars.get(e.car).name, place = e.drop.name, x = e.drop.x, y = e.drop.y, z = e.drop.z, time = math.max(e.expires - os.clock(), 1), pay = e.pay, say = say })
+end
+
+-- Halfway there, the buyer wants it somewhere else. Pays better, and there is enough time for it
+local EXTRA = 1.2
+local excuses = { "Cops are all over the %s. Take it to the %s.", "Somebody talked. Forget the %s, go to the %s.", "The buyer doesn't like the %s anymore. Meet him at the %s." }
+local function twist(e, pos: Vector3, d: any?)
+	if not d then
+		for _, q in Map.DropOffs do
+			local far = Util.dist2(pos, Vector3.new(q.x, 0, q.z))
+			if q ~= e.drop and far > 300 and (not d or far < Util.dist2(pos, Vector3.new(d.x, 0, d.z))) then
+				d = q
+			end
+		end
+	end
+	local old = e.drop
+	aim(e, pos, d)
+	e.twist = false
+	e.expires = math.max(e.expires, os.clock()) + 12 + e.far / 90
+	e.pay = math.floor(e.pay * EXTRA)
+	tell(e, { { "MARLOW", string.format(excuses[rng:NextInteger(1, #excuses)], old.name, d.name) }, { "MARLOW", "Twenty percent on top for the trouble." } })
+end
+function HotList.move(player: Player, d: any): boolean
+	local e, pos = running(player), Vehicles.position(player)
+	if not e or e.closing or not pos then
+		return false
+	end
+	twist(e, pos, d)
+	return true
+end
+
 -- What every client may know about the list
 local function public()
 	local out = {}
@@ -255,10 +293,9 @@ local function done(player: Player, id: number)
 	end
 	e.state, e.by, e.trying = "running", player, nil
 	e.expires = os.clock() + Config.HotTime[e.tier]
-	e.drop = data.stats.boosted == 0 and Map.DropOffs[1] or chooseDrop(pos)
-	e.blocked, e.lonely = 0, 0
-	-- nobody gets there faster than the fastest car in the county could
-	e.soonest = os.clock() + Util.dist2(pos, Vector3.new(e.drop.x, 0, e.drop.z)) / 340
+	aim(e, pos, data.stats.boosted == 0 and Map.DropOffs[1] or chooseDrop(pos))
+	e.lonely = 0
+	e.twist = data.stats.boosted >= 3 and e.far > 700 and rng:NextNumber() < 0.25
 	if e.garage then
 		Garages.release(e.garage)
 		e.garage = nil
@@ -293,7 +330,7 @@ local function done(player: Player, id: number)
 	Vehicles.sit(player, model, "DriverSeat")
 	Heat.atLeast(player, data.stats.boosted == 0 and 1 or math.max(e.tier, e.name == "Garage Row" and 3 or 1))
 	changed = true
-	Net.send(player, "Job", { kind = "hot", title = "Deliver the " .. Cars.get(e.car).name, place = e.drop.name, x = e.drop.x, y = e.drop.y, z = e.drop.z, time = Config.HotTime[e.tier], pay = e.pay })
+	tell(e)
 	Net.all("News", player.DisplayName .. " boosted a " .. Cars.get(e.car).full, player.UserId)
 	return true
 end
@@ -398,7 +435,9 @@ local function step(dt: number)
 				local parked = os.clock() > e.soonest and Bays.parked(b, root.Position, Vehicles.speed(player))
 				local stopped = parked and e.blocked < Config.DropBlockMax and chased(player, root.Position)
 				player:SetAttribute("DropBlocked", stopped or nil)
-				if parked then
+				if e.twist and not e.late and Util.dist2(pos, Vector3.new(e.drop.x, 0, e.drop.z)) < e.far * 0.5 then
+					twist(e, pos)
+				elseif parked then
 					if stopped then
 						if e.blocked == 0 then
 							Net.send(player, "Toast", "Not with the cops outside! Hold on or shake them.", "warn")

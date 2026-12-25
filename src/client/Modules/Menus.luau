@@ -1,5 +1,5 @@
 --[[
-	Menus: every panel that opens over the game, and the glowing pads that open them.
+	Menus: every panel that opens over the game.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -766,7 +766,7 @@ local help = {
 local function line(parent: Instance, icon: string, color: Color3, title: string, text: string, button: string?, fn: (() -> ())?, on: boolean?): (Frame, TextButton?)
 	local f = Ui.card(parent, { Size = UDim2.new(1, -8, 0, 76) })
 	Ui.tile(icon, color, 54, { Position = UDim2.fromOffset(11, 11), Parent = f })
-	Ui.label(title, 17, { FontFace = Ui.head, Position = UDim2.fromOffset(78, 11), Size = UDim2.new(1, button and -236 or -90, 0, 25), Snug = true, Parent = f })
+	Ui.label(title, 17, { FontFace = Ui.head, Position = UDim2.fromOffset(78, text == "" and 25 or 11), Size = UDim2.new(1, button and -236 or -90, 0, 25), Snug = true, Parent = f })
 	Ui.label(text, 15, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(78, 36), Size = UDim2.new(1, button and -236 or -90, 0, 36), Parent = f })
 	local b = nil
 	if button then
@@ -898,58 +898,7 @@ function open.more(tab: string?)
 	pick(type(tab) == "string" and tabs[tab] and tab or lastTab)
 end
 
--- --------------------------------------------------------------- pads
-
-local function padWatch()
-	local inside: BasePart? = nil
-	while true do
-		task.wait(0.25)
-		local pos = State.position()
-		if pos and State.ready then
-			local found = nil
-			for _, tag in { "DealerPad", "TunePad", "GunPad", "TeamPad", "GearPad" } do
-				for _, pad in CollectionService:GetTagged(tag) do
-					local p = pad.CFrame:PointToObjectSpace(pos)
-					if math.abs(p.X) < pad.Size.X / 2 + 1 and math.abs(p.Z) < pad.Size.Z / 2 + 1 and math.abs(p.Y) < 9 then
-						found = pad
-					end
-				end
-			end
-			if found and found ~= inside and not Ui.isOpen() and State.heat() == 0 then
-				if found:HasTag("DealerPad") then
-					Menus.dealer(found:GetAttribute("Dealer"))
-				elseif found:HasTag("TunePad") then
-					local uid = State.driving and State.driving:GetAttribute("Uid") or State.data.current
-					if uid and State.data.cars[uid] then
-						Menus.paint(uid)
-					end
-				elseif found:HasTag("GunPad") then
-					Menus.guns()
-				elseif found:HasTag("TeamPad") then
-					if State.team() == found:GetAttribute("Team") then
-						open.cars()
-					else
-						open.team()
-					end
-				elseif State.team() ~= found:GetAttribute("Team") then
-					Hud.toast("Staff only.")
-				else
-					Hud.toast("Your gear is in your bag. New gear unlocks with your level.")
-				end
-			end
-			inside = found
-		end
-	end
-end
-
-local padText = { DealerPad = "BUY A CAR", TunePad = "PAINT AND TUNE", GunPad = "GUNS", TeamPad = "CLOCK IN", GearPad = "GEAR" }
-local function padLabel(pad: BasePart, text: string)
-	local g = new("BillboardGui", { Name = "PadLabel", Adornee = pad, Size = UDim2.fromScale(12, 2.6), StudsOffsetWorldSpace = V3(0, 6, 0), MaxDistance = 130, LightInfluence = 0, ResetOnSpawn = false, Parent = me.PlayerGui })
-	Ui.label(text, 20, mid({ FontFace = Ui.title, TextScaled = true, Edge = true, Size = UDim2.fromScale(1, 1), Parent = g }))
-	pad.Destroying:Connect(function()
-		g:Destroy()
-	end)
-end
+-- --------------------------------------------------------------- start
 
 function Menus.start()
 	local keys = { G = "cars", T = "hot", M = "map", K = "team", B = "shop", N = "more" }
@@ -973,15 +922,6 @@ function Menus.start()
 			end
 		end
 	end)
-	for tag, text in padText do
-		for _, pad in CollectionService:GetTagged(tag) do
-			padLabel(pad, text)
-		end
-		CollectionService:GetInstanceAddedSignal(tag):Connect(function(pad)
-			padLabel(pad, text)
-		end)
-	end
-	task.spawn(padWatch)
 	-- fixing other people's cars is for County Works only, the server checks it again
 	local function helpPrompt(p: ProximityPrompt)
 		local mine = p:FindFirstAncestorOfClass("Model")

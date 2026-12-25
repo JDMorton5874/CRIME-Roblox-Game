@@ -84,13 +84,16 @@ function cmd.force(p, x, y, z, yaw)
 	return "forced " .. tostring(R.Vehicles.under(cf.Position))
 end
 function cmd.where(p) local m = R.Vehicles.of(p) return m and tostring(m.PrimaryPart.Position) .. " under " .. tostring(R.Vehicles.under(m.PrimaryPart.Position)) or "no car" end
--- drive the hot car into drop-off number n
-function cmd.deliver(p, n)
+-- the stolen car has to go to drop-off number n now
+function cmd.drop(p, n)
 	local d = require(RS.Shared.MapData).DropOffs[tonumber(n)]
-	for _, e in R.HotList.list and R.HotList.list() or {} do if e.by == p then e.drop = d end end
-	R.Heat.clear(p)
-	R.Vehicles.place(R.Vehicles.of(p), CFrame.new(d.x, (d.y or 0) + 1, d.z))
-	return d.name
+	return R.HotList.move(p, d) and d.name or "no hot car"
+end
+-- puts any message on the screen: show <name> <what comes with it as a JSON list>. Never require Net in a test call on the
+-- server instead: a second copy of it takes all the answers away from the game
+function cmd.show(p, name, ...)
+	require(RS.Shared.Net).send(p, name, table.unpack(game:GetService("HttpService"):JSONDecode(table.concat({ ... }, " "))))
+	return name
 end
 function cmd.eject(p) R.Vehicles.eject(p) return "out" end
 function cmd.calls() local t = {} for _, c in R.Calls.list() do table.insert(t, c.id .. " " .. c.team .. " " .. c.kind .. " " .. c.state .. " " .. tostring(c.pos)) end return table.concat(t, "\n") end

@@ -699,7 +699,8 @@ function Npc.tail(player: Player, n: number)
 	end
 end
 
--- A rival crew. They do not arrest anybody, they want the car you are in, so they ram.
+-- A rival crew. They do not arrest anybody, they want the car you are in, so they ram. After a hit they back off and line up
+-- for the next one. Nobody keeps pushing, and whoever is boxed in gets a gap to drive through.
 local function hunterStep(u, dt)
 	local pos = u.root.Position
 	if not u.target then
@@ -719,7 +720,15 @@ local function hunterStep(u, dt)
 	local vel = model and model.PrimaryPart and Util.flat(model.PrimaryPart.AssemblyLinearVelocity) or Vector3.zero
 	local now = os.clock()
 	local direct = dist < 190 and math.abs(goal.Y - pos.Y) < 26 and clearView(pos + V3(0, 3, 0), goal + V3(0, 2.5, 0))
-	if direct then
+	u.press = dist < 19 and u.speed < 12 and vel.Magnitude < 14 and (u.press or 0) + dt or 0
+	if u.press > 0.5 then
+		u.press = 0
+		u.rest = now + rng:NextNumber(3, 4.6)
+		backUp(u, goal, 1.5)
+	end
+	if now < (u.rest or 0) and vel.Magnitude < 20 then
+		steer(u, goal, 0, dt, 30)
+	elseif direct then
 		-- swings out, then comes in from the side: one after the other, never all at once
 		local beat = (now * 0.42 + u.slot * 0.5) % 1
 		local side = vel.Magnitude > 20 and vel.Unit:Cross(UP) or Vector3.zero

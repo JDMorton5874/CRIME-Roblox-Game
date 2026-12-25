@@ -419,7 +419,14 @@ local function step(dt: number)
 		local player = e.by
 		if e.state == "running" and not e.closing then
 			local root = e.model.PrimaryPart
-			if not root or not player or not player.Parent then
+			local burnt = e.model:GetAttribute("Burnt")
+			if not root or burnt or not player or not player.Parent then
+				if player and player.Parent then
+					Net.send(player, "JobOver", "The " .. Cars.get(e.car).name .. " is scrap. The buyer hung up.")
+				end
+				if burnt then
+					e.model = nil -- the wreck burns out by itself
+				end
 				drop(e)
 				continue
 			end

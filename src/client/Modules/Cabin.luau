@@ -12,6 +12,11 @@ local Cabin = {}
 local starter = { four = "startFour", sport4 = "startFour", six = "startSix", rally6 = "startSix", flat6 = "startSix", cruiser8 = "startV8", muscle8 = "startV8", blown8 = "startV8", italian8 = "startExotic", twelve = "startExotic", diesel = "startTruck" }
 local near = { min = 40, range = 120 }
 
+local function door(root: BasePart, engine: string)
+	local truck = engine == "diesel"
+	Audio.take("door", root.Position, truck and 0.42 or 0.32, truck and 0.82 or 1, near)
+end
+
 function Cabin.start()
 	local last: Model? = nil
 	local fast = false
@@ -29,10 +34,15 @@ function Cabin.start()
 		if root.AssemblyLinearVelocity.Magnitude > 12 then
 			return -- already on its way
 		end
-		Audio.take("door", root.Position, m.engine == "diesel" and 0.42 or 0.32, m.engine == "diesel" and 0.82 or 1, near)
+		door(root, m.engine)
 		local s = starter[m.engine]
 		if s then
 			Audio.take(s, root.Position, 0.34 * m.loud, m.tune, near, 0, 0.12)
+		end
+	end)
+	State.on("riding", function(model: Model?)
+		if model and model.PrimaryPart then
+			door(model.PrimaryPart, Motors.of(model).engine)
 		end
 	end)
 	State.on("gear", function(way: string, gas: number)

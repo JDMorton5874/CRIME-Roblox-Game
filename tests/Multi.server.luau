@@ -17,7 +17,12 @@ local Teams, Config = require(RS.Shared.Teams), require(RS.Shared.Config)
 local tests = SS:WaitForChild("_Tests")
 local helper = tests.TestServer:Clone() helper.Parent = game:GetService("ServerScriptService") helper.Enabled = true
 task.wait(6)
-for _, p in list do for _, n in { "TestBot", "MultiClient" } do local b = tests[n]:Clone() b.Parent = p.PlayerGui b.Enabled = true end end
+for _, p in list do
+	local keep = Instance.new("ScreenGui") -- what lies loose in PlayerGui is gone when a character goes down
+	keep.Name, keep.ResetOnSpawn = "Bot", false
+	keep.Parent = p.PlayerGui
+	for _, n in { "TestBot", "MultiClient" } do local b = tests[n]:Clone() b.Parent = keep b.Enabled = true end
+end
 task.wait(5)
 local function on(p, code) -- a command for the test driver on that player's device
 	local r, done = "no answer", false
@@ -73,6 +78,51 @@ if a then
 	check("a friend can ride along", R.Vehicles.sit(C, a, "PassengerSeat"))
 	task.wait(1) on(A, "pad 60 1.5 gas") task.wait(0.3)
 	check("and stays in the seat while driving", a.PassengerSeat.Occupant ~= nil and R.Vehicles.position(C) and (C.Character.PrimaryPart.Position - a.PrimaryPart.Position).Magnitude < 8)
+	-- the driver has a hand on the dial
+	on(A, "radio soul") task.wait(1.5)
+	local ra, rc = on(A, "radio"), on(C, "radio")
+	check("the friend hears the driver's station", ra:sub(1, 4) == "soul" and rc:match("^[^|]+|[^|]+") == ra:match("^[^|]+|[^|]+"), ra .. "  //  " .. rc)
+	on(A, "radio off") task.wait(1)
+	check("and nothing when the driver turns it off", on(C, "radio"):sub(1, 3) == "off", on(C, "radio"))
+	check("the way out is on the friend's screen", on(C, "shown Ride") == "true", on(C, "shown Ride"))
+	-- jumping out at speed
+	R.Vehicles.place(a, CFrame.new(1440, 6.4, 1330)) task.wait(1)
+	task.spawn(on, A, "pad 90 2 gas") task.wait(1)
+	on(C, "send Exit") task.wait(0.4)
+	local far, t = 0, os.clock() while os.clock() - t < 2.5 do local r = C.Character.PrimaryPart far = math.max(far, r.AssemblyLinearVelocity.Magnitude) task.wait(0.05) end
+	check("a friend can jump out while driving and lands on their feet", C.Character.Humanoid.Health > 0 and C.Character.Humanoid.SeatPart == nil and C.Character.PrimaryPart.Position.Y > 4 and C.Character.PrimaryPart.Position.Y < 14, string.format("fastest %.0f, height %.1f, health %.0f", far, C.Character.PrimaryPart.Position.Y, C.Character.Humanoid.Health))
+	-- both through the windshield. Everybody wakes up somewhere else, in a car of their own
+	local wall = tests.Lab and require(tests.Lab).wall(1150)
+	R.Vehicles.fix(a) R.Vehicles.place(a, CFrame.new(1440, 6.4, 900) * CFrame.Angles(0, math.pi, 0)) task.wait(1)
+	check("back in the passenger seat", R.Vehicles.sit(C, a, "PassengerSeat")) task.wait(1)
+	local oldA, oldC = A.Character, C.Character
+	R.Heat.move(B, CFrame.new(1470, 9, 1120)) task.wait(1)
+	task.spawn(on, A, "pad 118 3 gas") task.wait(2.6)
+	check("both go out through the windshield", oldA:GetAttribute("Out") == true and oldC:GetAttribute("Out") == true, tostring(oldA:GetAttribute("Out")) .. " " .. tostring(oldC:GetAttribute("Out")) .. ", car " .. tostring(a:GetAttribute("Hp")))
+	say("bodies flying: A sees", on(A, "bodies"), "B sees", on(B, "bodies"), "C sees", on(C, "bodies"))
+	t = os.clock() while os.clock() - t < 14 and (A.Character == oldA or C.Character == oldC or not R.Vehicles.of(A) or not R.Vehicles.of(C)) do task.wait(0.2) end task.wait(1.5)
+	local ca, cc = R.Vehicles.of(A), R.Vehicles.of(C)
+	check("both are back behind a wheel", ca ~= nil and cc ~= nil, string.format("after %.1f s", os.clock() - t))
+	if ca and cc then check("and not in the same spot", (ca.PrimaryPart.Position - cc.PrimaryPart.Position).Magnitude > 18, string.format("%.0f studs apart, hp %s and %s, height %.1f and %.1f", (ca.PrimaryPart.Position - cc.PrimaryPart.Position).Magnitude, tostring(ca:GetAttribute("Hp")), tostring(cc:GetAttribute("Hp")), ca.PrimaryPart.Position.Y, cc.PrimaryPart.Position.Y)) end
+	local w = workspace.Map:FindFirstChild("TestWall") if w then w:Destroy() end
+	-- a car blows up with two people in it, a third one drives by
+	b = own(B, "Pocket", 1462, 1300)
+	a = own(A, "Vandal", 1440, 1300)
+	R.Vehicles.eject(C) task.wait(0.3) R.Vehicles.sit(C, a, "PassengerSeat") task.wait(1)
+	oldA, oldC = A.Character, C.Character
+	local at, hp = b.PrimaryPart.Position, b:GetAttribute("Hp")
+	R.Burn.light(a, 2.5) task.wait(3.4)
+	check("a car blows up: both people in it go down", oldA.Humanoid.Health <= 0 and oldC.Humanoid.Health <= 0, oldA.Humanoid.Health .. " and " .. oldC.Humanoid.Health)
+	check("the car next to it is pushed and lives", b.PrimaryPart and (b.PrimaryPart.Position - at).Magnitude > 2 and b:GetAttribute("Hp") > 40 and B.Character.Humanoid.Health > 0, string.format("%.0f studs, %.0f to %.0f", (b.PrimaryPart.Position - at).Magnitude, hp, b:GetAttribute("Hp")))
+	t = os.clock() while os.clock() - t < 14 and (A.Character == oldA or C.Character == oldC or not R.Vehicles.of(A) or not R.Vehicles.of(C)) do task.wait(0.2) end task.wait(1)
+	ca, cc = R.Vehicles.of(A), R.Vehicles.of(C)
+	check("both are back in a car", ca ~= nil and cc ~= nil and (ca.PrimaryPart.Position - cc.PrimaryPart.Position).Magnitude > 18, string.format("after %.1f s", os.clock() - t))
+	-- the owner takes the car away while a friend sits in it
+	a = own(A, "Vandal", 1440, 1300)
+	R.Vehicles.eject(C) task.wait(0.3) R.Vehicles.sit(C, a, "PassengerSeat") task.wait(1)
+	R.Vehicles.remove(a) task.wait(1.5)
+	check("the car is taken away: the friend stands on the road", C.Character.Humanoid.SeatPart == nil and C.Character.Humanoid.Health > 0 and not C.Character.Humanoid.Sit, "sits " .. tostring(C.Character.Humanoid.Sit) .. " state " .. tostring(C.Character.Humanoid:GetState()) .. string.format(" height %.1f", C.Character.PrimaryPart.Position.Y))
+	b = R.Vehicles.out(B)
 	R.Vehicles.eject(C) task.wait(0.5)
 end
 -- county works fixes somebody else's car

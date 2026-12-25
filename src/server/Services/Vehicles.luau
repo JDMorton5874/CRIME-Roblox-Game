@@ -64,6 +64,19 @@ function Vehicles.driver(model: Model): Player?
 	local id = model:GetAttribute("Driver")
 	return id and Players:GetPlayerByUserId(id) or nil
 end
+-- everybody who sits in this car, the driver first
+function Vehicles.inside(model: Model): { Player }
+	local list = {}
+	for _, name in { "DriverSeat", "PassengerSeat" } do
+		local seat = model:FindFirstChild(name) :: any
+		local hum = seat and seat.Occupant
+		local who = hum and Players:GetPlayerFromCharacter(hum.Parent)
+		if who then
+			table.insert(list, who)
+		end
+	end
+	return list
+end
 -- mph
 function Vehicles.speed(player: Player): number
 	local m = driving[player]
@@ -568,9 +581,11 @@ function Vehicles.remove(model: Model?)
 			mine[p] = nil
 		end
 	end
+	for _, p in Vehicles.inside(model) do
+		Vehicles.eject(p)
+	end
 	for p, m in driving do
 		if m == model then
-			Vehicles.eject(p)
 			driving[p] = nil
 		end
 	end
@@ -583,6 +598,9 @@ end
 local overlap = OverlapParams.new()
 overlap.FilterType = Enum.RaycastFilterType.Include
 
+-- Places given away a moment ago. The car for it is still on its way, and nobody else may get the same one meanwhile
+local promised: { { at: Vector3, ends: number } } = {}
+
 -- A free stretch of kerb near a point, facing along the road
 function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
 	local e, k = Roads.nearest(pos, 420)
@@ -593,6 +611,20 @@ function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
 	local pts, kind = edge.pts, edge.data.kind
 	overlap.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Npc") or folder }
 	local half = require(Shared.MapData).RoadTypes[kind].width / 2
+	local now = os.clock()
+	for i = #promised, 1, -1 do
+		if now > promised[i].ends then
+			table.remove(promised, i)
+		end
+	end
+	local function free(at: Vector3): boolean
+		for _, p in promised do
+			if (p.at - at).Magnitude < (length or 20) + 3 then
+				return false
+			end
+		end
+		return true
+	end
 	for try = 0, 9 do
 		local i = math.clamp(k + (try % 2 == 0 and 1 or -1) * math.ceil(try / 2) * 2, 2, math.max(2, #pts - 1))
 		local dir = (pts[math.min(i + 1, #pts)] - pts[math.max(i - 1, 1)]).Unit
@@ -602,7 +634,8 @@ function Vehicles.roadside(pos: Vector3, length: number?): CFrame?
 		end
 		local at = pts[i] + right * (half - 6)
 		local cf = CFrame.lookAt(at, at + dir)
-		if #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 3, 0), V3(9, 5, (length or 20) + 3), overlap) == 0 then
+		if free(at) and #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 3, 0), V3(9, 5, (length or 20) + 3), overlap) == 0 then
+			table.insert(promised, { at = at, ends = now + 5 })
 			return cf
 		end
 	end

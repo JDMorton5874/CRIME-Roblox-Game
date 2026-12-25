@@ -325,15 +325,16 @@ function Limp.out(char: Model, model: Model, vel: Vector3)
 	local speed = dir.Magnitude
 	dir = dir.Unit
 	-- it starts over the hood, right in front of the glass, so it never sits inside of the bodywork
-	local seat = model:FindFirstChild("DriverSeat")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart or model:FindFirstChild("DriverSeat")
 	local top, front = root.Position.Y + root.Size.Y / 2, 0
 	for _, p in model:GetChildren() do
-		if p:IsA("BasePart") and p.CanCollide then
-			if p.Name == "BodyBox" then
-				top = p.Position.Y + p.Size.Y / 2
-			elseif p.Name == "RoofBox" then
-				front = root.CFrame:PointToObjectSpace(p.Position).Z - p.Size.Z / 2
-				-- the frame of the windshield is out of the way for as long as it takes to get through
+		if p:IsA("BasePart") and p.Name == "BodyBox" then
+			top = p.Position.Y + p.Size.Y / 2
+		elseif p:IsA("BasePart") and p.Name == "RoofBox" then
+			front = root.CFrame:PointToObjectSpace(p.Position).Z - p.Size.Z / 2
+			-- the frame of the windshield is out of the way for as long as it takes to get through
+			if p.CanCollide then
 				p.CanCollide = false
 				task.delay(0.3, function()
 					p.CanCollide = true

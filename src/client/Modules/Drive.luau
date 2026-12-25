@@ -1393,6 +1393,10 @@ local function watchCharacter(char: Model)
 	local function check()
 		local seat = hum.SeatPart
 		local model = seat and seat.Parent
+		local along = seat and seat.Name == "PassengerSeat" and model or nil
+		if along ~= State.riding then
+			State.set("riding", along)
+		end
 		if seat and seat.Name == "DriverSeat" and model and model:IsA("Model") then
 			if not car or car.model ~= model then
 				begin(model)

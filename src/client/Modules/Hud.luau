@@ -308,6 +308,14 @@ local function buildDash()
 	E.setCombo = set
 end
 
+-- Riding along with somebody else all you need is the way out
+local function buildRide()
+	E.ride = Ui.button("", { Name = "Ride", Size = UDim2.fromOffset(162, 50), Position = UDim2.new(1, -20, 1, -24), AnchorPoint = Vector2.new(1, 1), Color = C.slate, Visible = false, Parent = gui }, Drive.exit)
+	Ui.icon("exit", 32, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Parent = E.ride })
+	Ui.label("GET OUT", 17, { FontFace = Ui.title, Edge = true, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -48, 1, 0), Parent = E.ride })
+	E.rideKey = Ui.key("F", 12, { Position = UDim2.new(1, -9, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = E.ride })
+end
+
 -- The phone holds every menu. On a touch screen it is one round button in the corner
 local function buildMenu()
 	E.phone = Ui.button("", { Name = "phone", Size = UDim2.fromOffset(66, 66), Position = UDim2.new(1, -12, 0, 58), AnchorPoint = Vector2.new(1, 0), Color = C.violet, Corner = 18, Visible = false, Parent = gui }, function()
@@ -320,6 +328,7 @@ end
 -- a scene is on: everything about driving goes away
 function Hud.film(on: boolean)
 	E.corner.Visible, E.dash.Visible = not on, not on and State.driving ~= nil
+	E.ride.Visible = not on and State.riding ~= nil
 	State.film = on
 	for _, name in { "Belt", "Phone", "Events", "Tips" } do
 		local g = me.PlayerGui:FindFirstChild(name)
@@ -443,6 +452,8 @@ local function layout()
 		b.Key.Visible = not touch
 	end
 	E.pedals.Visible = touch and State.driving ~= nil
+	E.ride.Visible, E.rideKey.Visible = State.riding ~= nil and not State.film, E.keysOn
+	E.ride.Size = UDim2.fromOffset(E.keysOn and 162 or 134, 50)
 end
 
 -- ----------------------------------------------------------- updates
@@ -702,6 +713,7 @@ function Hud.start()
 	buildCorner()
 	buildGoal()
 	buildDash()
+	buildRide()
 	buildMenu()
 	buildPedals()
 	layout()
@@ -711,12 +723,15 @@ function Hud.start()
 		E.dash.Visible = State.driving ~= nil
 		E.pedals.Visible = Ui.isTouch() and State.driving ~= nil
 		E.sirenButton.Visible = State.driving ~= nil and State.driving:GetAttribute("Bar") ~= nil
-		local pad = Ui.isTouch() and State.driving ~= nil
+		E.ride.Visible = State.riding ~= nil and not State.film
+		-- sitting down there is nothing to walk with
+		local pad = Ui.isTouch() and (State.driving or State.riding) ~= nil
 		pcall(function()
 			GuiService.TouchControlsEnabled = not pad
 		end)
 	end
 	State.on("driving", driving)
+	State.on("riding", driving)
 	State.on("xp", refreshLevel)
 	State.on("team", refreshLevel)
 	State.on("ready", refreshLevel)

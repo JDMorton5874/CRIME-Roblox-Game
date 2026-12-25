@@ -21,6 +21,8 @@ go.OnClientInvoke = function(code)
 		p:InputHoldBegin() task.wait(p.HoldDuration + 0.3) p:InputHoldEnd()
 		return "held, reach " .. d .. " enabled " .. tostring(p.Enabled)
 	end
+	if word == "shown" then local o = me.PlayerGui:FindFirstChild(rest, true) while o and o:IsA("GuiObject") do if not o.Visible then return "false" end o = o.Parent end return tostring(o ~= nil) end
+	if word == "bodies" then local n = 0 for _, c in workspace:GetChildren() do if c.Name == "Limp" then n += 1 end end return tostring(n) end
 	if word == "frames" then local n = 0 local c = game:GetService("RunService").RenderStepped:Connect(function() n += 1 end) task.wait(1) c:Disconnect() return tostring(n) end
 	if word == "text" then
 		for _, d in me.PlayerGui:GetDescendants() do if d:IsA("TextLabel") and d.Text:find(rest, 1, true) and d.Text ~= "MPH" then return d.Text end end

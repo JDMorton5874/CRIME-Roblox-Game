@@ -30,9 +30,8 @@ function Burn.light(model: Model, seconds: number, by: Player?)
 	end
 	fires[model] = { by = by, wet = 0 }
 	model:SetAttribute("Burn", workspace:GetServerTimeNow() + seconds)
-	local d = Vehicles.driver(model)
-	if d then
-		Net.send(d, "Toast", "Your car is on fire! Get out, or call the mechanic before it blows.", "warn")
+	for _, p in Vehicles.inside(model) do
+		Net.send(p, "Toast", "The car is on fire! Get out, or call the mechanic before it blows.", "warn")
 	end
 end
 
@@ -50,6 +49,7 @@ local function explode(model: Model, by: Player?, last: Player?)
 	-- The wreck hops and comes down again. With somebody at the wheel their device works that out, so it runs smoothly
 	-- for whoever sees it from closest
 	local driver = Vehicles.driver(model)
+	local inside = Vehicles.inside(model)
 	local hop = V3(math.random(-5, 5), 40, math.random(-5, 5))
 	local turn = V3(math.random(-18, 18) / 10, math.random(-9, 9) / 10, math.random(-22, 22) / 10)
 	for _, p in Players:GetPlayers() do
@@ -57,9 +57,9 @@ local function explode(model: Model, by: Player?, last: Player?)
 		if pos and (pos - at).Magnitude < 1100 then
 			Net.send(p, "Boom", at, model, p == driver and hop or nil, turn)
 		end
-		if Vehicles.of(p) == model then
-			Oof.down(p, "Your car blew up with you in it.")
-		end
+	end
+	for _, p in inside do
+		Oof.down(p, "The car blew up with you in it.")
 	end
 	root.Anchored = false
 	if not driver then
@@ -193,9 +193,8 @@ function Burn.start()
 					end
 				elseif when - now < 5 and not f.told then
 					f.told = true
-					local d = Vehicles.driver(model)
-					if d then
-						Net.send(d, "Toast", "It's about to blow! Get out!", "warn")
+					for _, p in Vehicles.inside(model) do
+						Net.send(p, "Toast", "It's about to blow! Get out!", "warn")
 					end
 				end
 			end

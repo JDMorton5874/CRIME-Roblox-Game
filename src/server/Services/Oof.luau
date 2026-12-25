@@ -130,10 +130,8 @@ function Oof.start()
 			return
 		end
 		local list = lines[kind]
-		for _, p in Players:GetPlayers() do
-			if Vehicles.of(p) == model then
-				out(p, model, list[math.random(#list)], vel)
-			end
+		for _, p in Vehicles.inside(model) do
+			out(p, model, list[math.random(#list)], vel)
 		end
 	end
 end

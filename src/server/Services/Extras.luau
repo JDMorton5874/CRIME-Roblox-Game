@@ -415,11 +415,21 @@ function Extras.start()
 			Data.touch(player, "settings")
 		end
 	end)
+	local function onDial(id: string): boolean
+		return id == "off" or type(Stations[id]) == "table" and Stations[id].songs ~= nil
+	end
 	Net.on("Station", { "string" }, 4, function(player, id)
 		local data = Data.get(player)
-		if data and (id == "off" or type(Stations[id]) == "table" and Stations[id].songs) then
+		if data and onDial(id) then
 			data.settings.station = id
 			Data.touch(player, "settings")
+		end
+	end)
+	-- what the driver has on, for whoever rides along. ahead: seconds the driver skipped
+	Net.on("OnAir", { "string", "number" }, 4, function(player, id, ahead)
+		local car = Vehicles.of(player)
+		if car and onDial(id) then
+			car:SetAttribute("OnAir", string.format("%s:%.1f", id, math.clamp(ahead, 0, 1e7)))
 		end
 	end)
 	-- style combos are counted on the driver's device, so the pay is capped by time

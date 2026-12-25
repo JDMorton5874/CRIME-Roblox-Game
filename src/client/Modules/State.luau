@@ -14,10 +14,11 @@ State.calls = {}
 State.job = nil :: any -- current delivery, tow, courier or medical job
 State.waypoint = nil :: Vector3?
 State.driving = nil :: Model? -- the car this player is driving
+State.riding = nil :: Model? -- the car this player only rides along in
 
 local listeners: { [string]: { (any) -> () } } = {}
 
--- keys are save fields, or: hot, calls, job, waypoint, driving, ready
+-- keys are save fields, or: hot, calls, job, waypoint, driving, riding, ready
 function State.on(key: string, fn: (any) -> ())
 	listeners[key] = listeners[key] or {}
 	table.insert(listeners[key], fn)

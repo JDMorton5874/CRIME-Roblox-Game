@@ -2,7 +2,7 @@
 	Radio: four stations and the music of a chase.
 	The stations are on the air whether anybody listens or not: everybody in the county hears the same song at the same
 	moment, and whoever comes back to a station has missed a bit. A car you take still has somebody else's station on, your
-	own cars remember yours.
+	own cars remember yours. Riding along with somebody else you hear what the driver has on.
 	While cops are after you, the radio makes room for chase music. It starts where the song gets going, and turns dull when
 	they lose sight of you.
 ]]
@@ -194,6 +194,33 @@ local function stationOf(car: Model): any
 	return Stations.list[h % #Stations.list + 1]
 end
 
+-- whoever rides along hears the same
+local function tell()
+	if State.driving then
+		Net.send("OnAir", station and station.id or "off", station and shift[station.id] or 0)
+	end
+end
+-- in somebody else's car the driver has a hand on the dial
+local function along()
+	local on = State.riding and State.riding:GetAttribute("OnAir")
+	if not on then
+		return
+	end
+	local id, ahead = on:match("^(.-):(.+)$")
+	local st = Stations[id]
+	local skipped = tonumber(ahead) or 0
+	if st == station and (not st or math.abs((shift[id] or 0) - skipped) < 0.2) then
+		return
+	end
+	if st then
+		shift[id] = skipped
+	end
+	tune(st)
+	if not hunting then
+		show()
+	end
+end
+
 function Radio.pick(id: string)
 	local st = Stations[id]
 	if State.data then
@@ -207,6 +234,7 @@ function Radio.pick(id: string)
 	Audio.play("tune")
 	tune(st)
 	show()
+	tell()
 end
 -- one further on the dial. Off is a place on it too
 function Radio.turn()
@@ -220,6 +248,7 @@ function Radio.skip()
 		shift[station.id] = (shift[station.id] or 0) + math.max(song[4] - at, 0) + 0.2
 		tune(station)
 		show()
+		tell()
 	end
 end
 function Radio.song(): string
@@ -297,7 +326,10 @@ local function run()
 			end
 		end
 		local on = State.ready and State.setting("music", true) and not ownSong()
-		local hot = State.heat() > 0
+		-- the chase of whoever drives you around is yours as well
+		local driver = State.riding and Players:GetPlayerByUserId(State.riding:GetAttribute("Driver") or 0)
+		local wanted = State.heat() == 0 and driver or me
+		local hot = (wanted:GetAttribute("Heat") or 0) > 0
 		if hot and not hunting then
 			hunting = true
 			-- the same chase goes on when they find you again a moment later
@@ -311,14 +343,14 @@ local function run()
 			over = os.clock()
 			tune(station)
 		end
-		local seen = me:GetAttribute("Seen")
+		local seen = wanted:GetAttribute("Seen")
 		towards(hunt, on and hot and chaseSong and CHASE / chaseSong[3] * (seen and 1 or 0.62) or 0, dt * (hot and 3 or 1.3))
 		huntTone.HighGain += ((seen and 0 or -16) - huntTone.HighGain) * math.min(1, dt * 2)
 		huntTone.MidGain += ((seen and 0 or -5) - huntTone.MidGain) * math.min(1, dt * 2)
 		if not hot and hunt.Playing and hunt.Volume < 0.002 then
 			hunt:Pause()
 		end
-		local foot = State.driving == nil
+		local foot = State.driving == nil and State.riding == nil
 		towards(air, on and not hot and song and CRUISE / song[3] * (foot and AWAY or 1) or 0, dt * 2.2)
 		airTone.HighGain += ((foot and -20 or 0) - airTone.HighGain) * math.min(1, dt * 4)
 		airTone.MidGain += ((foot and -7 or 0) - airTone.MidGain) * math.min(1, dt * 4)
@@ -351,11 +383,23 @@ function Radio.start()
 		if st ~= station then
 			tune(st)
 		end
+		tell()
 		task.delay(1.1, function()
 			if State.driving == car and station and not hunting then
 				show()
 			end
 		end)
+	end)
+	local dial: RBXScriptConnection? = nil
+	State.on("riding", function(car: Model?)
+		if dial then
+			dial:Disconnect()
+			dial = nil
+		end
+		if car then
+			dial = car:GetAttributeChangedSignal("OnAir"):Connect(along)
+			along()
+		end
 	end)
 	State.on("ready", function()
 		if not station then

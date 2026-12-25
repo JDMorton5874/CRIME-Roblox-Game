@@ -337,6 +337,12 @@ local function run(code)
 		local t = {} for k, v in n do table.insert(t, k .. " x" .. v) end
 		return string.format("mph/slip %s | nitro flips %d gear changes %d nitro %d | sounds: %s", table.concat(spd, " "), flips, gears, Drive.nitro, table.concat(t, ", "))
 	end
+	-- what this device hears: station, song, how loud, how dull
+	if word == "radio" then
+		if args[1] then require(M.Radio).pick(args[1]) task.wait(2.5) end
+		local st, a, h = require(M.Radio).station(), game:GetService("SoundService").Radio, game:GetService("SoundService").Chase
+		return string.format("%s | %s | radio %.4f at %.0f s, treble %.0f | chase %.4f", st and st.id or "off", require(M.Radio).song(), a.Volume, a.TimePosition, a:FindFirstChildOfClass("EqualizerSoundEffect").HighGain, h.Volume)
+	end
 	-- keys <seconds> a b c: holds several pedals together
 	if word == "keys" then
 		for i = 2, #args do Drive.touch[args[i]] = true end

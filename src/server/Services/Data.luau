@@ -61,6 +61,7 @@ local function fresh()
 		settings = {},
 		tut = 0,
 		seen = 0,
+		away = 0, -- seconds out of the game that Offline Rent has not looked at yet
 		played = 0,
 	}
 end

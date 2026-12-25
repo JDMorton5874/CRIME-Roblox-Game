@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Cars = require(Shared.Cars)
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Art = require(script.Parent.Art)
@@ -245,6 +246,13 @@ end
 
 function Welcome.start()
 	showTitle()
+	-- Offline Rent: what the garage made in the meantime
+	Net.on("Away", function(pay, minutes)
+		task.wait(2.4)
+		local h, m = minutes // 60, minutes % 60
+		local long = (h > 0 and h .. "h " or "") .. (m > 0 and m .. "m " or "") .. "of rent"
+		Hud.banner("WHILE YOU WERE AWAY", { "Your garage earned " .. Util.short(pay), h >= Config.OfflineHours and long .. ", that's the most it can do" or long }, C.good, "ching", "Cash")
+	end)
 	local began = false
 	local function begin()
 		if began then

@@ -73,7 +73,7 @@ function Mastery.set(data: any, brand: string): (number, number)
 	return have, all
 end
 
--- rent of one car in dollars a minute, before the Double Rent pass
+-- rent of one car in dollars a minute
 function Mastery.rent(data: any, car: any): number
 	local info = Cars.get(car.id)
 	local finish = Cars.finishes[car.finish or "Gloss"]

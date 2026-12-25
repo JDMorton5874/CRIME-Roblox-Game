@@ -55,6 +55,7 @@ Config.Repair = { D = 600, C = 1200, B = 2500, A = 5000, S = 9000 } -- what the 
 Config.RepairTime = 3
 Config.HelpPay = 900 -- County Works fixing somebody else's car, plus the price of the damage
 Config.HelpWait = 150 -- seconds between two payments for the same driver
+Config.OfflineHours = 8 -- only with the pass Offline Rent. Without it nobody earns anything while they are gone
 Config.SetRent = 0.25 -- more rent for a brand's cars when you own all of them
 Config.PartyBonus = 2
 Config.ExitSpeed = 22 -- mph
@@ -104,7 +105,7 @@ Config.SupplyFlareWait = 240
 Config.Passes = {
 	Vip = { id = 2128939576, icon = 117992749688033, order = 1, price = 199, name = "VIP", text = "25% more cash from everything you do, even drifting. Plus a gold garage sign" },
 	Custom = { id = 2132768109, icon = 139785852154489, order = 2, price = 199, name = "Custom Shop", text = "Chrome, Gold, Neon and Holo paint. Colored smoke and nitro flames. Free paint jobs" },
-	Rent = { id = 2130470035, icon = 117605155349350, order = 3, price = 149, name = "Double Rent", text = "The cars in your garage earn twice as much rent while you play" },
+	Offline = { id = 2130470035, icon = 76577741987871, order = 3, price = 149, name = "Offline Rent", text = "Your garage keeps earning rent while you're not in the game. The full rent, up to 8 hours each time" },
 	Mastery = { id = 2132312074, icon = 134396381308694, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
 	Valet = { id = 2133168663, icon = 122148314063700, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
 	Radio = { id = 2130356164, icon = 112286273459193, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },

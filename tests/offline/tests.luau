@@ -95,9 +95,50 @@ s6.owned["3:" .. vip] = true
 s6.Market.PromptGamePassPurchaseFinished:Fire(ann, vip, true) pass(3)
 check("a real one works right away", ann:GetAttribute("PassVip") == true and s6.Economy.give(ann, 1000, "Delivery") == 1250)
 s6.leave(ann) ann.attr = {} pass(2) s6.join(ann) pass(3)
-check("and is there after joining again", ann:GetAttribute("PassVip") == true and ann:GetAttribute("PassesChecked"))
+check("and is there after joining again", ann:GetAttribute("PassVip") == true and ann:GetAttribute("CheckedVip"))
 s6.owned["3:" .. s6.Config.Passes.Mastery.id] = true ann:SetAttribute("PassMastery", true)
 check("Double Mastery doubles experience", s6.Economy.xp(ann, "Street", 100) == 200)
+
+print("-- Offline Rent")
+local HOURS = 3600
+local pass_ = s6.Config.Passes.Offline.id
+local function away(s, p, secs) s.leave(p) p.attr = {} pass(3) pass(secs) s.join(p) pass(4) end
+local kim = newPlayer(20, "Kim")
+Cloud.records.u20 = { data = { cash = 0, tut = 99, cars = { c1 = { id = "Pocket" } }, display = { ["1"] = "c1" } } }
+s6.join(kim) pass(3)
+local rent = s6.need("Mastery").rents(s6.Data.get(kim))
+check("a car on show earns rent", rent > 0, rent)
+away(s6, kim, 3 * HOURS)
+check("without the pass nobody earns anything while they are gone", cash(s6, kim) == 0, cash(s6, kim))
+s6.owned["20:" .. pass_] = true
+s6.Market.PromptGamePassPurchaseFinished:Fire(kim, pass_, true) pass(3)
+check("buying it does not pay for the time before", kim:GetAttribute("PassOffline") == true and cash(s6, kim) == 0, cash(s6, kim))
+away(s6, kim, 3 * HOURS)
+local got = cash(s6, kim)
+check("with the pass: the full rent for three hours", got >= 180 * rent and got <= 181 * rent, got / rent)
+local told = s6.sent[#s6.sent]
+for _, m in s6.sent do if m[2] == "Away" then told = m end end
+check("and the screen says so", told[2] == "Away" and told[3] == got and told[4] == 180, told[4])
+away(s6, kim, 30 * HOURS)
+check("never more than eight hours", cash(s6, kim) == got + 480 * rent, (cash(s6, kim) - got) / rent)
+got = cash(s6, kim)
+s6.leave(kim) kim.attr = {} pass(10) s6.join(kim) pass(4)
+check("straight back in pays nothing twice", cash(s6, kim) == got, cash(s6, kim) - got)
+s6.leave(kim) kim.attr = {} pass(2 * HOURS)
+s6.noPasses = true s6.join(kim) pass(60)
+check("Roblox does not answer: nothing is paid yet", cash(s6, kim) == got)
+s6.leave(kim) kim.attr = {} pass(5)
+check("who leaves meanwhile keeps the time in the save", math.abs(Cloud.records.u20.data.away - 2 * HOURS) < 30, Cloud.records.u20.data.away)
+s6.join(kim) pass(20) s6.noPasses = false pass(70)
+check("and gets it as soon as Roblox answers", kim:GetAttribute("PassOffline") == true and cash(s6, kim) >= got + 120 * rent and cash(s6, kim) <= got + 123 * rent, (cash(s6, kim) - got) / rent)
+got = cash(s6, kim)
+s6.leave(kim) pass(5)
+local s8 = server({ owned = s6.owned }) kim.attr = {} s8.join(kim) pass(4)
+check("on another server it is not paid again", cash(s8, kim) == got, cash(s8, kim) - got)
+s8.owned["20:" .. s8.Config.Passes.Vip.id] = true
+away(s8, kim, 60 * 60)
+check("VIP adds nothing to rent", kim:GetAttribute("PassVip") and cash(s8, kim) >= got + 60 * rent and cash(s8, kim) <= got + 61 * rent, (cash(s8, kim) - got) / rent)
+s8.leave(kim)
 
 print("-- odd things")
 check("nobody spends what they do not have", s6.Economy.spend(ann, 1e12) == false and s6.Economy.spend(ann, -5) == false)

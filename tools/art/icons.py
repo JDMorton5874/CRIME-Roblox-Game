@@ -268,24 +268,34 @@ def Vip():
         for ang, c, r in ((a, "35C8FF", .075), (b, "FF3B5C", .06)):
             ball(r, (.665 * math.cos(ang), .665 * math.sin(ang), -.31), mat(c, .06, .1, coat=1))
     lathe([(.58 * math.sin(t), -.1 + .42 * math.cos(t)) for t in [i * pi / 2 / 16 for i in range(17)]], mat("B3123C", .7, coat=0))
+def moon(r, bite, off, turn=0, n=40):
+    """a crescent: a circle with a bite out of it. off: how far the bite sits from the middle"""
+    # where the two circles meet
+    x = (off * off + r * r - bite * bite) / (2 * off); y = math.sqrt(max(r * r - x * x, 0))
+    a, c = math.atan2(y, x), math.atan2(y, x - off)
+    outer = [(r * math.cos(a + (2 * pi - 2 * a) * i / n), r * math.sin(a + (2 * pi - 2 * a) * i / n)) for i in range(n + 1)]
+    inner = [(off + bite * math.cos(-c - (2 * pi - 2 * c) * i / n), bite * math.sin(-c - (2 * pi - 2 * c) * i / n)) for i in range(1, n)]
+    return [(px * math.cos(turn) - pz * math.sin(turn), px * math.sin(turn) + pz * math.cos(turn)) for px, pz in outer + inner]
 def Rent():
-    stage("8DF5D0", "08785E", "FFFFFF", 16)
-    grp((0, .15, .07), (14, 0, -24), .82)
+    """Offline Rent: the garage at night, everybody sleeps, the coins still come in"""
+    stage("7FA2FF", "141A63", "FFFFFF", 16)
+    grp((.5, .5, .52), (0, 0, 0), 1)
+    plate(moon(.48, .37, .25, math.radians(150)), .18, mat("FFD75A", .3, .1, .35), (0, 0, 0), .045)
+    grp((0, 0, 0), (0, 0, 0))
+    for x, z, r in ((.36, .62, .09), (-.9, .16, .07), (.93, .04, .06)): plate(star(r, .42, 4), .05, mat("FFF6C9", .3, 0, 1.6), (x, .35, z), .008)
+    for x, z, k, t in ((-.6, .5, .52, -.16), (-.27, .77, .38, .1)): text("Z", k, .08, mat("FFFFFF", .35, 0, .25), (x, -.3, z), .02, (0, t, 0))
+    grp((-.1, .15, -.2), (12, 0, -24), .7)
     wall, trim = mat("FFF1D6", .5), mat("E2503E", .4)
     for x in (-.62, .62): box((.24, .9, .95), (x, 0, -.12), wall, .03)
     box((1.48, .9, .26), (0, 0, .46), wall, .03)
     box((1.48, .06, .95), (0, .42, -.12), mat("6B5B4C", .7), .0)
     box((1.0, .9, .05), (0, 0, -.57), mat("8A8F99", .7), .0)
     plate([(-.92, .56), (.92, .56), (0, 1.06)], 1.08, trim, (0, 0, 0), .035)
-    for i in range(3): box((.98, .05, .13), (0, -.43, .27 - i * .15), mat("DDE3EC", .35), .025)
+    for i in range(6): box((.98, .06, .15), (0, -.41, .27 - i * .155), mat("DDE3EC", .35), .025)   # the door is down
+    for x in (-.24, 0, .24): box((.17, .05, .085), (x, -.445, .115), mat("FFD45E", .3, 0, 3.2), .015)  # but there is light behind it
     ball(.055, (0, -.58, .72), mat("FFE58A", .3, 0, 5))
-    box((.16, .3, .34), (0, -.45, .0), INK(), 0).hide_render = True
-    g = group
-    # a car in the dark, only its eyes
-    box((.72, .5, .3), (0, .12, -.4), mat("3D7BFF", .2, .3, coat=1), .1); box((.5, .3, .2), (0, .2, -.2), mat("3D7BFF", .2, .3, coat=1), .08)
-    for x in (-.24, .24): ball(.055, (x, -.14, -.38), mat("FFFFFF", .3, 0, 6))
     grp((0, 0, 0), (0, 0, 0))
-    coin((-.45, -.75, -.44), .3, (82, 0, 14)); coin((.43, -.8, -.42), .33, (80, 0, -16)); coin((-.03, -.95, -.6), .23, (78, 0, 0))
+    coin((-.5, -.75, -.52), .27, (82, 0, 14)); coin((.42, -.8, -.46), .32, (80, 0, -16)); coin((-.06, -.95, -.64), .22, (78, 0, 0))
 def Radio():
     stage("FFD0F0", "E0267F", "FFFFFF", 18)
     grp((.04, 0, -.14), (10, 0, -16), .9)

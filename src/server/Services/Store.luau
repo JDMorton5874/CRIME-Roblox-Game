@@ -171,6 +171,23 @@ local function watchHeat(player: Player)
 	end)
 end
 
+-- Asks Roblox until it answers. A hiccup must not take a pass away from somebody who paid for it
+local function check(player: Player, key: string, id: number)
+	local wait = 2
+	while player.Parent do
+		local has = owns(player, id)
+		if has ~= nil then
+			if has then
+				setPass(player, key, true)
+			end
+			player:SetAttribute("Checked" .. key, true) -- from now on it is certain (Away waits for that)
+			return
+		end
+		task.wait(wait)
+		wait = math.min(wait * 2, 60)
+	end
+end
+
 function Store.start()
 	MarketplaceService.ProcessReceipt = receipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
@@ -196,19 +213,9 @@ function Store.start()
 		party()
 		for key, pass in Config.Passes do
 			if pass.id ~= 0 then
-				for try = 1, 3 do
-					local has = owns(player, pass.id)
-					if has ~= nil then
-						if has then
-							setPass(player, key, true)
-						end
-						break
-					end
-					task.wait(2 * try)
-				end
+				task.spawn(check, player, key, pass.id)
 			end
 		end
-		player:SetAttribute("PassesChecked", true)
 	end)
 	task.spawn(function()
 		while true do

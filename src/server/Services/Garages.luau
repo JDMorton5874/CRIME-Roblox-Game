@@ -71,7 +71,7 @@ end
 
 function Garages.rent(player: Player): number
 	local data = Data.get(player)
-	return (data and Mastery.rents(data) or 0) * (player:GetAttribute("PassRent") and 2 or 1)
+	return data and Mastery.rents(data) or 0
 end
 
 function Garages.redraw(player: Player)

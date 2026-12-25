@@ -118,7 +118,7 @@ local function server(o)
 		return nil
 	end
 	local Market = { PromptGamePassPurchaseFinished = signal() }
-	function Market.UserOwnsGamePassAsync(_, user, id) task.wait(0.05) return s.owned[user .. ":" .. id] == true end
+	function Market.UserOwnsGamePassAsync(_, user, id) task.wait(0.05) if s.noPasses then error("503 no answer about passes") end return s.owned[user .. ":" .. id] == true end
 	local services = {
 		Players = Players, MarketplaceService = Market, HttpService = { GenerateGUID = function() return "server" .. tostring(s) end },
 		RunService = { IsStudio = function() return false end }, DataStoreService = { GetDataStore = function() if Cloud.gone then error("no store") end return Cloud end },
@@ -156,7 +156,7 @@ local function server(o)
 	s.Data, s.Economy, s.Store, s.Config = need("S_Data"), need("S_Economy"), need("S_Store"), need("Config")
 	for i, p in s.Config.Passes do if p.id == 0 then p.id = 900 + p.order end end
 	for i, p in s.Config.Products do if p.id == 0 then p.id = 800 + i end end
-	s.Store.start() s.Economy.start() s.Data.start()
+	s.Store.start() s.Economy.start() need("S_Away").start() s.Data.start()
 	function s.join(p) p.Parent = true table.insert(s.list, p) Players.PlayerAdded:Fire(p) end
 	function s.leave(p) table.remove(s.list, table.find(s.list, p)) p.Parent = nil Players.PlayerRemoving:Fire(p) end
 	function s.crash() s.dead = true for _, p in table.clone(s.list) do s.list = {} p.Parent = nil end end

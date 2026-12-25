@@ -3,7 +3,7 @@
 import sys, os, subprocess, tempfile
 here = os.path.dirname(os.path.abspath(__file__)); repo = os.path.dirname(os.path.dirname(here))
 mods = {n: "src/shared/" + n for n in ("Config", "Cars", "Perks", "Teams", "Util", "Mastery")}
-mods.update({"S_" + n: "src/server/Services/" + n for n in ("Data", "Economy", "Store")})
+mods.update({"S_" + n: "src/server/Services/" + n for n in ("Data", "Economy", "Store", "Away")})
 out = [open(os.path.join(here, "world.luau")).read()]
 for name, path in mods.items():
     src = open(os.path.join(repo, path + ".luau")).read()

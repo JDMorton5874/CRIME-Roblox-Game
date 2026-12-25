@@ -55,7 +55,7 @@ Working title only. The name lives in one place (`Config.GameName`) so it can ch
 
 ### Garage
 - 12 garages on Garage Row, one per player. Unclaimed ones are run by NPC owners with random cars, so there is always something to rob.
-- 8 bays, 4 open at the start. Cars on display earn rent every minute, only while their owner is in the game (the owner's rule: nobody earns offline).
+- 8 bays, 4 open at the start. Cars on display earn rent every minute while their owner is in the game. Offline nobody earns anything, except with the pass Offline Rent: the full rent, up to 8 hours each time.
 - **Robbing a garage:** hold to boost a displayed car, 3 stars, drive it to a drop-off.
 - **What the owner loses:** nothing permanent. The car comes back after 2 minutes with a small insurance payout. Stopping the thief pays a bonus.
 - Lock: 90 seconds shut, 4 minute cooldown. New players (first 30 minutes) and starter cars cannot be robbed.

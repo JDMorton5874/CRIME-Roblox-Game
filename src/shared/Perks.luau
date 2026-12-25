@@ -8,7 +8,7 @@ local Config = require(script.Parent.Config)
 local Perks = {}
 
 -- money that is not earned by playing: no bonus on top of it
-local plain = { ["Rent"] = true, ["Sold"] = true, ["Code"] = true, ["Welcome home"] = true, ["Mastery"] = true, ["Test"] = true }
+local plain = { ["Rent"] = true, ["Rent while you were away"] = true, ["Sold"] = true, ["Code"] = true, ["Welcome home"] = true, ["Mastery"] = true, ["Test"] = true }
 for _, p in Config.Products do
 	plain[p.name] = true
 end

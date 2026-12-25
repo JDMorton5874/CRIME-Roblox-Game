@@ -92,7 +92,6 @@ local function rentText(): string
 	for _, uid in State.data.display or {} do
 		n += State.data.cars[uid] and 1 or 0
 	end
-	sum *= me:GetAttribute("PassRent") and 2 or 1
 	return Util.short(sum) .. " a minute, " .. n .. " of " .. (State.data.bays or 4) .. " bays"
 end
 
@@ -672,16 +671,16 @@ local offers: { [string]: () -> string? } = {
 		local n = State.data.stats.vipMissed or 0
 		return n >= 1000 and "Would have made you " .. Util.short(n) .. " more so far" or nil
 	end,
-	Rent = function()
-		local r = Mastery.rents(State.data)
-		return r > 0 and "Your garage: " .. Util.short(r) .. " a minute, then " .. Util.short(r * 2) or nil
+	Offline = function()
+		local r = Mastery.rents(State.data) * 60 * Config.OfflineHours
+		return r > 0 and "Your garage: " .. Util.short(r) .. " in " .. Config.OfflineHours .. " hours away" or nil
 	end,
 	Party = function()
 		local n = #Players:GetPlayers()
 		return n > 1 and n .. " players here would get it" or nil
 	end,
 }
-local passColor = { Vip = C.gold, Custom = C.violet, Rent = C.good, Mastery = C.blue, Valet = C.cyan, Radio = C.pink }
+local passColor = { Vip = C.gold, Custom = C.violet, Offline = C.good, Mastery = C.blue, Valet = C.cyan, Radio = C.pink }
 local ROBUX = utf8.char(0xE002)
 
 function open.shop()

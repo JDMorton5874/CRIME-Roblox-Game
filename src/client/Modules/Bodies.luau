@@ -25,6 +25,7 @@ local Bodies = {}
 local holder: Folder -- forces
 local loose: Folder -- parked cars that are real right now
 local bodies: { [Model]: any } = {}
+local seen: { [Model]: CFrame } = {} -- where the cars were shown that somebody else moved
 
 -- the point of a car's box that is closest to a place
 local function nearest(root: BasePart, to: Vector3): Vector3
@@ -94,6 +95,42 @@ local function forget(model: Model)
 	if b then
 		Chassis.free(b)
 		bodies[model] = nil
+	end
+	seen[model] = nil
+end
+
+-- What others move is shown a moment late. When this device gets a car it would jump ahead to where that car really is.
+-- Nobody wants to see that, so it goes on from where it was shown
+local function goOn(dt: number)
+	for model, was in seen do
+		local root = model.PrimaryPart
+		if not root or not model.Parent then
+			seen[model] = nil
+		elseif root.ReceiveAge == 0 and not root.Anchored then
+			local to = was + root.AssemblyLinearVelocity * dt
+			local off = (root.Position - to.Position).Magnitude
+			local free = off > 0.8 and off < 60
+			for other, b in free and bodies or {} do
+				free = free and (other == model or (b.root.Position - to.Position).Magnitude > 15)
+			end
+			local mine = State.driving and State.driving.PrimaryPart
+			if free and not (mine and (mine.Position - to.Position).Magnitude < 15) then
+				root.CFrame = to
+			end
+			if dt > 0 then
+				seen[model] = nil
+			end
+		end
+	end
+end
+-- after every step: what is on the screen of the cars that somebody else moves
+local function look()
+	local folder = workspace:FindFirstChild("Npc")
+	for _, model in folder and folder:GetChildren() or {} do
+		local root = model:IsA("Model") and model.PrimaryPart
+		if root and root.ReceiveAge > 0 then
+			seen[model] = root.CFrame
+		end
 	end
 end
 
@@ -291,7 +328,14 @@ function Bodies.start()
 		addScenery(d)
 	end
 	map.DescendantAdded:Connect(addScenery)
-	RunService.PreSimulation:Connect(step)
+	RunService.PreSimulation:Connect(function(dt)
+		goOn(0)
+		step(dt)
+	end)
+	RunService.PostSimulation:Connect(function(dt)
+		goOn(dt)
+		look()
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(0.08)

@@ -52,7 +52,7 @@ local function line(player: Player, m: any, goal: Vector3)
 	local list = {}
 	for _, u in kit.units do
 		if u.kind == "cop" and u.target == player and u.hp > 0 then
-			table.insert(list, { u, Util.dist2(u.root.Position, goal) + (u.rank or 9) * 14 })
+			table.insert(list, { u, Util.dist2(u.pos, goal) + (u.rank or 9) * 14 })
 		end
 	end
 	table.sort(list, function(a, b)
@@ -137,7 +137,7 @@ local function track(u, m: any, pos: Vector3, goal: Vector3): (Vector3?, number,
 end
 
 local function chase(u, dt, m, goal, vel, top)
-	local pos = u.root.Position
+	local pos = u.pos
 	local pace, rank = vel.Magnitude, u.rank or 1
 	local f = m.face
 	local r = f:Cross(UP)
@@ -209,8 +209,10 @@ function Cops.step(u, dt: number, now_: number)
 		kit.patrol(u, dt, now_)
 		return
 	end
-	local now, pos = os.clock(), u.root.Position
+	local now, pos = os.clock(), u.pos
 	local model = Vehicles.of(target)
+	-- where you were a moment ago is known, and that is the way they follow. They aim for where you are by now
+	local soon = Vehicles.soon(target) or real
 	local root = model and model.PrimaryPart
 	local vel = root and Util.flat(root.AssemblyLinearVelocity) or Vector3.zero
 	local far = Util.dist2(pos, real)
@@ -220,10 +222,10 @@ function Cops.step(u, dt: number, now_: number)
 	if now > (u.nextLook or 0) then
 		u.nextLook = now + 0.15
 		local to = Util.flat(real - pos)
-		u.sees = far < Config.SightRange and (far < 45 or u.dir:Dot(to.Unit) > -0.3) and not Smoke.covers(real) and kit.clearView(pos + V3(0, 3, 0), real + V3(0, 2.5, 0))
+		u.sees = far < Config.SightRange and (far < 45 or u.dir:Dot(to.Unit) > -0.3) and not Smoke.covers(real) and kit.clearView(u.root.Position + V3(0, 3, 0), real + V3(0, 2.5, 0))
 	end
 	if u.sees then
-		m.pos, m.vel, m.at, m.met = real, vel, now, true
+		m.pos, m.vel, m.at, m.met = soon, vel, now, true
 		remember(m, real)
 		if vel.Magnitude > 12 then
 			m.face = vel.Unit
@@ -282,7 +284,7 @@ function Cops.step(u, dt: number, now_: number)
 		m.hunt = nil
 		if age > 0.2 then
 			-- around the corner: they heard your tires, and there are only so many ways to go
-			m.pos, m.vel = real, vel
+			m.pos, m.vel = soon, vel
 			if vel.Magnitude > 12 then
 				m.face = vel.Unit
 			end

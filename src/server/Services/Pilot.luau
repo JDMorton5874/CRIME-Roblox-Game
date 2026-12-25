@@ -4,7 +4,9 @@
 	of walls, of holes and of other cars at the moment it would get there, and takes the best one. How far the best path
 	is free also says how fast it may go. (The idea is called context steering, from Andrew Fray's chapter in Game AI Pro 2.)
 ]]
+local Players = game:GetService("Players")
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
+local Late = require(script.Parent.Late)
 
 local V3 = Vector3.new
 local UP = V3(0, 1, 0)
@@ -31,13 +33,14 @@ local cars: { any } = {}
 function Pilot.refresh(units: { any }, folder: Instance)
 	table.clear(cars)
 	for _, u in units do
-		table.insert(cars, { root = u.root, pos = u.root.Position, vel = Util.flat(u.root.AssemblyLinearVelocity), dir = u.dir, model = u.model, unit = u })
+		table.insert(cars, { root = u.root, pos = u.pos, vel = Util.flat(u.root.AssemblyLinearVelocity), dir = u.dir, model = u.model, unit = u })
 	end
 	for _, m in folder:GetChildren() do
 		local root = m:IsA("Model") and m.PrimaryPart
 		if root then
-			local look = Util.flat(root.CFrame.LookVector)
-			table.insert(cars, { root = root, pos = root.Position, vel = Util.flat(root.AssemblyLinearVelocity), dir = look.Magnitude > 0.1 and look.Unit or V3(0, 0, -1), model = m })
+			local id = m:GetAttribute("Driver")
+			local pos, dir = Late.pose(root, id and Late.of(Players:GetPlayerByUserId(id)) or 0)
+			table.insert(cars, { root = root, pos = pos, vel = Util.flat(root.AssemblyLinearVelocity), dir = dir, model = m })
 		end
 	end
 end
@@ -138,7 +141,7 @@ function Pilot.think(u: any, goal: Vector3, want: number, o: any?): (number, num
 		return u.k, math.min(want, u.safe or want)
 	end
 	u.thinkAt = now + 0.09
-	local pos, speed = u.root.Position, math.max(math.abs(u.speed), 9)
+	local pos, speed = u.pos, math.max(math.abs(u.speed), 9)
 	local left = UP:Cross(u.dir)
 	local most = math.min(1 / Pilot.Radius, Pilot.Grip * (u.skill or 1) / (speed * speed))
 	local to = Util.flat(goal - pos)
@@ -220,7 +223,7 @@ local function behindOf(gap: number, his: number): number
 end
 function Pilot.lane(u: any, p: { Vector3 }, s: { number }, at: number, n: number, to: Vector3, want: number): (Vector3, number)
 	local now = os.clock()
-	local pos, speed = u.root.Position, math.max(u.speed, 0)
+	local pos, speed = u.pos, math.max(u.speed, 0)
 	if now >= (u.laneAt or 0) then
 		u.laneAt = now + 0.1
 		local range = speed * speed / (2 * EASY) + 34
@@ -301,7 +304,7 @@ end
 
 -- The same for a car that drives freely: whoever is straight ahead, as far as it takes to brake
 function Pilot.ahead(u: any, want: number): number
-	local pos, speed = u.root.Position, math.max(u.speed, 0)
+	local pos, speed = u.pos, math.max(u.speed, 0)
 	local range = speed * speed / (2 * EASY) + 30
 	for _, c in cars do
 		if c.root ~= u.root and math.abs(c.pos.Y - pos.Y) < 14 then
@@ -315,9 +318,21 @@ function Pilot.ahead(u: any, want: number): number
 	return want
 end
 
+-- Is there room for this car over there, coming from where it is now?
+function Pilot.room(u: any, there: Vector3): boolean
+	for _, c in cars do
+		if c.root ~= u.root and math.abs(c.pos.Y - there.Y) < 8 and toCar(there, c.pos, c.dir) < 13 then
+			return false
+		end
+	end
+	local from = u.root.Position + V3(0, 2.4, 0)
+	local way = Util.flat(there - u.root.Position)
+	return way.Magnitude < 0.5 or workspace:Spherecast(from, 2.5, way + way.Unit * 9, solid) == nil
+end
+
 -- Is there room to back up?
 function Pilot.behind(u: any): boolean
-	local pos = u.root.Position
+	local pos = u.pos
 	for _, c in cars do
 		if c.root ~= u.root and math.abs(c.pos.Y - pos.Y) < 8 and toCar(pos - u.dir * 13, c.pos, c.dir) < 8 then
 			return false

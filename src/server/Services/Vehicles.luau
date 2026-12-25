@@ -15,6 +15,7 @@ local Roads = require(Shared.Roads)
 local Util = require(Shared.Util)
 local Data = require(script.Parent.Data)
 local Economy = require(script.Parent.Economy)
+local Late = require(script.Parent.Late)
 
 local V3 = Vector3.new
 local MPH = Config.MPH
@@ -89,6 +90,14 @@ function Vehicles.speed(player: Player): number
 	local m = driving[player]
 	local w = m and watch[m]
 	return w and w.speed / MPH or 0
+end
+-- where they will be when something the server decides now gets to the cars around them
+function Vehicles.soon(player: Player): Vector3?
+	local m = driving[player]
+	if m and m.PrimaryPart then
+		return (Late.pose(m.PrimaryPart, Late.of(player)))
+	end
+	return Vehicles.position(player)
 end
 function Vehicles.position(player: Player): Vector3?
 	local m = driving[player]

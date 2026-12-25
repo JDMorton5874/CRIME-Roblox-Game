@@ -294,6 +294,83 @@ function Lab.client(car: string): { [string]: any }
 		return string.format("%s | hp %.0f dents %d | after the hit %.0f fps, worst frame %.0f ms | car at %.0f %.1f %.0f", table.concat(t, " "), m:GetAttribute("Hp") or 100, L.dents(m), n / math.max(all, 0.001), worst * 1000, p.X, p.Y, p.Z)
 	end
 
+	-- a slow connection: milliseconds there and back. Studio keeps this setting, so always end with lag(0)
+	function L.lag(ms: number): string
+		local n = (settings() :: any):GetService("NetworkSettings")
+		n.InboundNetworkMinDelayMs, n.OutboundNetworkMinDelayMs, n.InboundNetworkJitterMs = ms / 2, ms / 2, ms / 8
+		task.wait(4)
+		return string.format("ping %.0f ms", me:GetNetworkPing() * 1000)
+	end
+
+	-- A chase through town, measured: cars that jump on the screen, how often they change hands, and what the server saw
+	-- them do wrong (see the command mishaps)
+	function L.chase(secs: number, mph: number, stars: number?): string
+		if not L.mine() then
+			L.S("own Vandal")
+			task.wait(3)
+		end
+		L.S("fix")
+		L.S("heat 0")
+		L.S("tp 480 8 0 270")
+		task.wait(1.5)
+		L.S("heat " .. (stars or 3))
+		local seen: string? = nil
+		task.spawn(pcall, L.flee, mph)
+		task.spawn(function()
+			seen = tostring(L.S("mishaps " .. secs .. " 60"))
+		end)
+		local jumps, near, worst, handed, wobbles, cars, frames = 0, 0, 0, 0, 0, 0, 0
+		local last, spin, sim, list = {}, {}, {}, {}
+		local c = RunService.PostSimulation:Connect(function(dt)
+			frames += 1
+			for _, m in workspace.Npc:GetChildren() do
+				local r = m:IsA("Model") and m.PrimaryPart
+				if r then
+					cars += 1
+					local v = r.AssemblyLinearVelocity
+					if last[m] then
+						local off = r.Position - last[m] - v * dt
+						if off.Magnitude > 2.5 and off.Magnitude < 300 then
+							jumps += 1
+							worst = math.max(worst, off.Magnitude)
+							local mine = L.mine()
+							local d = mine and (mine.PrimaryPart.Position - r.Position).Magnitude or 999
+							near += d < 150 and 1 or 0
+							table.insert(list, string.format("%.0f studs %s, %.0f away, sim %s", off.Magnitude, off:Dot(v) > 0 and "ahead" or "back", d, tostring(m:GetAttribute("Sim"))))
+						end
+					end
+					last[m] = r.Position
+					local w = r.AssemblyAngularVelocity.Y
+					if math.abs(w) > 0.25 then
+						wobbles += w * (spin[m] or w) < 0 and 1 or 0
+						spin[m] = w
+					end
+					local o = m:GetAttribute("Sim") ~= nil
+					handed += sim[m] ~= nil and sim[m] ~= o and 1 or 0
+					sim[m] = o
+				end
+			end
+		end)
+		local t = os.clock()
+		while os.clock() - t < secs + 6 and not seen do
+			task.wait(0.25)
+		end
+		c:Disconnect()
+		local kinds, total = {}, 0
+		for k in tostring(seen):gmatch("%-%-%- %d+s (%u+)") do
+			kinds[k] = (kinds[k] or 0) + 1
+			total += 1
+		end
+		local out = {}
+		for k, n in kinds do
+			table.insert(out, k .. " " .. n)
+		end
+		table.sort(out)
+		local mine = L.mine()
+		L.seen, L.jumps = seen, list
+		return string.format("%d s at %d mph, ping %.0f: %.1f cars around, changed hands %d times, jumped %d times (%d within 150 studs, worst %.1f), wobbles %d | mishaps %d: %s | stars %s hp %s", secs, mph, me:GetNetworkPing() * 1000, cars / math.max(frames, 1), handed, jumps, near, worst, wobbles, total, table.concat(out, ", "), tostring(me:GetAttribute("Heat")), tostring(mine and mine:GetAttribute("Hp")))
+	end
+
 	L.B("ask Starter Pocket")
 	local t = os.clock()
 	while me:GetAttribute("Opening") ~= nil and os.clock() - t < 80 do

@@ -20,6 +20,7 @@ local Teams = require(Shared.Teams)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Cops = require(script.Parent.Cops)
+local Late = require(script.Parent.Late)
 local Pilot = require(script.Parent.Pilot)
 local Vehicles = require(script.Parent.Vehicles)
 
@@ -187,7 +188,7 @@ local function build(id: string, cf: CFrame, o: any)
 	end)
 	local u = {
 		model = model, root = root, rootY = model:GetAttribute("RootY") + Config.Feel.Ride, kind = o.role, queue = {}, speed = 0, hp = 100, lane = 1, edge = 1, forward = true,
-		born = os.clock(), stuck = 0, dir = Util.flat(cf.LookVector).Unit, body = Chassis.new(model, holder, o.role), k = 0, go = 0, pull = 20, limp = 0,
+		born = os.clock(), stuck = 0, pos = root.Position, dir = Util.flat(cf.LookVector).Unit, body = Chassis.new(model, holder, o.role), k = 0, go = 0, pull = 20, limp = 0,
 	}
 	table.insert(units, u)
 	byModel[model] = u
@@ -380,7 +381,7 @@ local function backUp(u, goal: Vector3, time: number): boolean
 		return false
 	end
 	u.back = time
-	u.backTurn = u.dir:Cross(Util.flat(goal - u.root.Position)).Y >= 0 and 1 or -1
+	u.backTurn = u.dir:Cross(Util.flat(goal - u.pos)).Y >= 0 and 1 or -1
 	return true
 end
 
@@ -403,7 +404,7 @@ local function steer(u, goal: Vector3, want: number, dt: number, accel: number, 
 	end
 	if u.spin then
 		-- in the middle of a handbrake turn: until the nose points the right way or the car has stopped
-		local to = Util.flat(goal - u.root.Position)
+		local to = Util.flat(goal - u.pos)
 		local there = to.Magnitude < 1 or to.Unit:Dot(u.dir) > 0.55
 		if there or os.clock() > u.spin or u.root.AssemblyLinearVelocity.Magnitude < 7 then
 			u.spin, u.thinkAt, u.turning = nil, 0, nil
@@ -435,7 +436,7 @@ local function drive(u, look: Vector3, want: number, accel: number)
 	if shocked(u) then
 		return
 	end
-	local to = Util.flat(look - u.root.Position)
+	local to = Util.flat(look - u.pos)
 	local k = 0
 	if to.Magnitude > 1.5 then
 		local angle = math.atan2(u.dir:Cross(to).Y, u.dir:Dot(to))
@@ -462,7 +463,7 @@ local function bendSpeed(u, pos, top)
 end
 
 local function trafficStep(u, dt, now)
-	local pos = u.root.Position
+	local pos = u.pos
 	follow(u, pos)
 	if #u.queue < 9 then
 		extend(u)
@@ -476,7 +477,7 @@ local function trafficStep(u, dt, now)
 	-- A siren that gets here soon. Whoever is still in front of the intersection stops there, whoever is in it gets out of it,
 	-- everybody else pulls over to the right
 	for _, o in units do
-		if o.kind == "cop" and o.target and math.abs(o.root.Position.Y - pos.Y) < 14 and Util.dist2(o.root.Position, pos) < 60 + o.speed * 1.3 then
+		if o.kind == "cop" and o.target and math.abs(o.pos.Y - pos.Y) < 14 and Util.dist2(o.pos, pos) < 60 + o.speed * 1.3 then
 			u.yield = os.clock() + 1.4
 			break
 		end
@@ -514,8 +515,9 @@ local function trafficStep(u, dt, now)
 		-- a person's car gets much more room: where it is now, and where it will be in a moment
 		local function giveWay(m)
 			local v = Util.flat(m.PrimaryPart.AssemblyLinearVelocity)
+			local at = Late.pose(m.PrimaryPart, Late.of(Vehicles.driver(m)))
 			for _, t in { 0, 0.5, 1 } do
-				local rel = m.PrimaryPart.Position + v * t - (pos + u.dir * u.speed * t)
+				local rel = at + v * t - (pos + u.dir * u.speed * t)
 				local f = rel:Dot(u.dir)
 				if f > -4 and f < range + 14 and (rel - u.dir * f).Magnitude < 11 and math.abs(rel.Y) < 12 then
 					want = math.min(want, math.max(0, (f - 27) * 1.1))
@@ -523,7 +525,7 @@ local function trafficStep(u, dt, now)
 			end
 		end
 		for _, o in units do
-			if o ~= u and check(o.root.Position) then
+			if o ~= u and check(o.pos) then
 				u.front = o
 			end
 		end
@@ -606,7 +608,7 @@ local function patrol(u, dt, now)
 			u.edge, u.forward, u.lane = e, way:Dot(u.dir) >= 0, 1
 			local list = lanePoints(e, u.forward, 1)
 			for _, q in list do
-				if Util.flat(q.p - u.root.Position):Dot(u.dir) > 6 then
+				if Util.flat(q.p - u.pos):Dot(u.dir) > 6 then
 					table.insert(u.queue, q)
 				end
 			end
@@ -643,7 +645,7 @@ local function onwards(u, pos: Vector3): (Vector3, number)
 end
 
 local function runnerStep(u, dt)
-	local pos = u.root.Position
+	local pos = u.pos
 	local near, nd = nil, math.huge
 	for _, p in Players:GetPlayers() do
 		if p == u.chaser or not u.chaser and p:GetAttribute("Team") == "Police" then
@@ -702,12 +704,12 @@ end
 -- A rival crew. They do not arrest anybody, they want the car you are in, so they ram. After a hit they back off and line up
 -- for the next one. Nobody keeps pushing, and whoever is boxed in gets a gap to drive through.
 local function hunterStep(u, dt)
-	local pos = u.root.Position
+	local pos = u.pos
 	if not u.target then
 		steer(u, pos + u.dir * 40, 40, dt, 30) -- called off: rolls away
 		return
 	end
-	local goal = u.target.Parent and Vehicles.position(u.target)
+	local goal = u.target.Parent and Vehicles.soon(u.target)
 	local dist = goal and Util.dist2(pos, goal) or math.huge
 	if not goal or dist > 760 then
 		Npc.remove(u)
@@ -930,11 +932,25 @@ local function manage()
 	end
 end
 
+-- Whoever had this car on his device saw it further along than the server does, by the delay of his connection and the
+-- moment it takes until he sees what the server sends. So it goes on from there, or it would jump back on his screen
+local function catchUp(u, was: Player)
+	local root = u.root
+	local cf = root.CFrame
+	local pos, dir = Late.pose(root, Late.of(was) + 0.08)
+	if (pos - cf.Position).Magnitude > 1 and Pilot.room(u, pos) then
+		local look = Util.flat(cf.LookVector)
+		local turn = math.atan2(look:Cross(dir).Y, look:Dot(dir))
+		root.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(UP, turn) * cf.Rotation
+		u.pos = pos
+	end
+end
+
 -- Whoever drives next to a car works it out on his own device. Then a crash is felt at once and both cars get their share
--- of it, instead of a message going to the server and back while you stand still
+-- of it, instead of a message going to the server and back while you stand still. He keeps it until it is well away from him
 local hand
 function hand(u, now: number)
-	local best, score = nil, 62
+	local best, score = nil, 70
 	if now > (u.keep or 0) then
 		local pos, vel = u.root.Position, u.root.AssemblyLinearVelocity
 		for _, p in Players:GetPlayers() do
@@ -944,7 +960,7 @@ function hand(u, now: number)
 				local rel = pos - root.Position
 				local d = math.max(rel.Magnitude, 0.1)
 				local closing = (root.AssemblyLinearVelocity - vel):Dot(rel / d)
-				local s = d - math.max(closing, 0) * 1.1 - (p == u.owner and 26 or 0)
+				local s = d - math.max(closing, 0) * 1.1 - (p == u.owner and 80 or 0)
 				if s < score then
 					best, score = p, s
 				end
@@ -960,9 +976,13 @@ function hand(u, now: number)
 		end
 		return
 	end
+	local was = u.owner
 	u.owner, u.said, u.idle = best, nil, 0
 	pcall(u.root.SetNetworkOwner, u.root, best)
 	Chassis.set(u.body, best == nil)
+	if was and not best and u.speed > 10 then
+		catchUp(u, was)
+	end
 	u.model:SetAttribute("Cmd", V3(u.k, u.go, u.pull))
 	u.model:SetAttribute("Sim", best and best.UserId or nil)
 end
@@ -998,6 +1018,28 @@ function Npc.blast(at: Vector3, reach: number, power: number)
 			Npc.hurt(u.model, 80 * k * k)
 		end
 	end
+end
+
+-- Where it is and which way it looks. A car on somebody's device: where that will be when the next command gets there
+local function sense(u)
+	local root = u.root
+	if u.dead or not root.Parent then
+		return
+	end
+	local pos, dir = Late.pose(root, Late.of(u.owner))
+	if u.owner then
+		local way = pos - root.Position
+		if way.Magnitude > 3 then
+			-- it won't be behind a wall
+			local hit = workspace:Raycast(root.Position + V3(0, 2, 0), way + way.Unit * 9, carParams)
+			if hit and hit.Normal.Y < 0.6 then
+				pos = root.Position + way.Unit * math.max(hit.Distance - 9, 0)
+			end
+		end
+	end
+	u.pos, u.dir = pos, dir
+	local look = Util.flat(root.CFrame.LookVector)
+	u.speed = look.Magnitude > 0.05 and root.AssemblyLinearVelocity:Dot(look.Unit) or 0
 end
 
 local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
@@ -1054,12 +1096,12 @@ function Npc.start()
 		local step = math.min(acc, 0.15)
 		acc = 0
 		local now, clock = workspace:GetServerTimeNow(), os.clock()
+		for _, u in units do
+			sense(u)
+		end
 		Pilot.refresh(units, Vehicles.folder)
 		for _, u in table.clone(units) do
 			if not u.dead and u.root.Parent then
-				local look = Util.flat(u.root.CFrame.LookVector)
-				u.dir = look.Magnitude > 0.05 and look.Unit or u.dir
-				u.speed = u.root.AssemblyLinearVelocity:Dot(u.dir)
 				if clock > (u.handAt or 0) then
 					u.handAt = clock + 0.2
 					hand(u, clock)

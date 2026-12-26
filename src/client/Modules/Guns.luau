@@ -34,6 +34,7 @@ local held = false
 local nextShot = 0
 local reloading = false
 local kick = 0
+local jumped = 0 -- how much of that the camera shows right now
 local steady = false -- a controller holds its aim button
 local lastShot = -9
 local close, shoulder = 0, 0 -- how far the camera has zoomed in, and gone over the shoulder, 0 to 1
@@ -179,8 +180,8 @@ local function easy(): boolean
 	return Ui.isTouch() or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 local function firstPerson(): boolean
-	local head = me.Character and me.Character:FindFirstChild("Head")
-	return head ~= nil and (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.6
+	local camera = workspace.CurrentCamera
+	return camera.CameraType == Enum.CameraType.Custom and (camera.CFrame.Position - camera.Focus.Position).Magnitude < 1.2
 end
 -- where the crosshair is, in pixels of the screen
 local function spot(): Vector2
@@ -616,11 +617,18 @@ function Guns.start()
 		end
 		stand(dt)
 		hoseStep()
-		if kick > 0.0005 then
-			local cam = workspace.CurrentCamera
-			cam.CFrame *= CFrame.Angles(kick * 0.5, 0, 0)
-			kick *= math.exp(-dt * 14)
+		-- the view jumps up with a shot and comes back. Roblox's own camera goes on from where it was left, so there only the
+		-- difference to the last frame counts. Ours starts from scratch every time
+		local cam = workspace.CurrentCamera
+		local now = kick > 0.0005 and kick * 0.5 or 0
+		if cam.CameraType == Enum.CameraType.Scriptable then
+			jumped = 0
 		end
+		if now ~= jumped then
+			cam.CFrame *= CFrame.Angles(now - jumped, 0, 0)
+		end
+		jumped = now
+		kick *= math.exp(-dt * 14)
 	end)
 	Net.on("HitMark", function(kind)
 		E.mark(kind)

@@ -21,10 +21,11 @@ local Stance = {}
 	of a normal body: right, up, ahead. down and across: how far the muzzle hangs down and to the left while it rests
 	turn: how far the chest stands sideways, so the left arm gets further to the front
 	fore: where the left hand holds on, seen from the grip
+	eye: where the grip is in first person, seen from the camera: right, up, ahead
 ]]
-local pistol = { at = V3(0.05, 0.2, 1.4), low = V3(0.12, -0.62, 0.95), down = 0.95, across = 0.25, turn = 0, fore = CFrame.new(-0.12, -0.08, -0.03) * CFrame.Angles(0, -0.5, 0) }
+local pistol = { at = V3(0.05, 0.2, 1.4), low = V3(0.12, -0.62, 0.95), down = 0.95, across = 0.25, turn = 0, eye = V3(0.36, -0.52, 1.3), fore = CFrame.new(-0.12, -0.08, -0.03) * CFrame.Angles(0, -0.5, 0) }
 local function long(z: number, y: number): any
-	return { at = V3(0.44, 0.02, 0.95), low = V3(0.42, -0.5, 0.8), down = 0.6, across = 0.75, turn = -0.5, fore = CFrame.new(-0.04, y, z) * CFrame.Angles(-1.25, 0, 0.5) }
+	return { at = V3(0.44, 0.02, 0.95), low = V3(0.42, -0.5, 0.8), down = 0.6, across = 0.75, turn = -0.5, eye = V3(0.42, -0.5, 1.0), fore = CFrame.new(-0.04, y, z) * CFrame.Angles(-1.25, 0, 0.5) }
 end
 local holds = { Pistol = pistol, Taser = pistol, SMG = long(-0.86, 0.02), Shotgun = long(-1.3, 0.1), Rifle = long(-1.38, 0.08), Marksman = long(-1.2, 0.12) }
 Stance.holds = holds
@@ -109,6 +110,16 @@ local upright = {
 	[Enum.HumanoidStateType.Freefall] = true, [Enum.HumanoidStateType.Landed] = true,
 }
 
+-- in first person Roblox hides the whole body. The arms stay, they hold the gun
+local function arms(char: Model, clear: number)
+	for _, name in { "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm", "LeftHand" } do
+		local p = char:FindFirstChild(name)
+		if p and p:IsA("BasePart") and p.LocalTransparencyModifier ~= clear then
+			p.LocalTransparencyModifier = clear
+		end
+	end
+end
+
 local function forget(char: Model, s: any)
 	held[char] = nil
 	for _, j in { s.hips, s.waist, s.neck, s.right.s, s.right.e, s.right.w, s.left.s, s.left.e, s.left.w } do
@@ -116,6 +127,9 @@ local function forget(char: Model, s: any)
 	end
 	if s.mine then
 		s.hum.AutoRotate = true
+		if s.first then
+			arms(char, 1)
+		end
 	end
 end
 
@@ -218,6 +232,10 @@ local function step(dt: number)
 		local o = k.low:Lerp(k.at, s.up) * s.scale
 		local place = at.Rotation * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
 		local gun = CFrame.new(mid + place:VectorToWorldSpace(V3(o.X, o.Y, -o.Z + s.kick * 0.5))) * aim * CFrame.Angles(s.kick, 0, 0)
+		if s.first then
+			local e = k.eye
+			gun = workspace.CurrentCamera.CFrame * CFrame.new(e.X, e.Y, -e.Z + s.kick * 0.5) * CFrame.Angles(s.kick * 0.6, 0, 0)
+		end
 		local out = at.RightVector
 		reach(s.right, body, gun * s.grip, out * 0.5 - UP, w)
 		reach(s.left, body, gun * k.fore * s.hand, out * -0.55 - UP, w)
@@ -255,12 +273,15 @@ function Stance.take(char: Model, handle: BasePart, id: string): boolean
 	}
 	return true
 end
--- where to point it, as a direction in the world. nil: it hangs low
+-- where to point it, as a direction in the world. nil: it hangs low. first: seen through the eyes of this person
 function Stance.point(char: Model, dir: Vector3?, first: boolean?)
 	local s = held[char]
 	if s then
 		s.want = dir and dir.Magnitude > 0.01 and dir.Unit or nil
 		s.first = first == true
+		if s.first and not s.gone then
+			arms(char, 0)
+		end
 	end
 end
 function Stance.kick(char: Model, n: number)

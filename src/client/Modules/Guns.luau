@@ -1,10 +1,13 @@
 --[[
 	Guns: everything you hold. Aiming, firing and the effects of it, on foot and from a car. Shields, spike strips and
 	other things you put down, and the fire hose.
+	On foot the crosshair is the mouse cursor and the character turns to it. In first person, in a car, on phones and with a
+	controller it sits in the middle of the screen.
 	This side only suggests a hit. The server decides whether it counts.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,6 +18,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
 local Hud = require(script.Parent.Hud)
+local Stance = require(script.Parent.Stance)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -30,6 +34,9 @@ local held = false
 local nextShot = 0
 local reloading = false
 local kick = 0
+local steady = false -- a controller holds its aim button
+local lastShot = -9
+local close, shoulder = 0, 0 -- how far the camera has zoomed in, and gone over the shoulder, 0 to 1
 local E = {} :: any
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -168,15 +175,46 @@ local function assist(origin: Vector3, look: Vector3, cone: number): Vector3?
 	return best
 end
 
-local function aimPoint(): (Vector3, Vector3)
-	local camera = workspace.CurrentCamera
-	local size = camera.ViewportSize
-	local spot = size / 2
-	if not State.inside() and UserInputService.MouseEnabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
-		spot = UserInputService:GetMouseLocation()
+local function easy(): boolean
+	return Ui.isTouch() or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+end
+local function firstPerson(): boolean
+	local head = me.Character and me.Character:FindFirstChild("Head")
+	return head ~= nil and (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.6
+end
+-- where the crosshair is, in pixels of the screen
+local function spot(): Vector2
+	if State.inside() or easy() or not UserInputService.MouseEnabled or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+		return workspace.CurrentCamera.ViewportSize / 2
 	end
-	local ray = camera:ViewportPointToRay(spot.X, spot.Y)
-	return ray.Origin, ray.Direction
+	return UserInputService:GetMouseLocation()
+end
+
+--[[
+	What the crosshair is on: the place, and the thing there. The camera stands behind the shooter, so a lamp post or a wall
+	between the two is not in the way, unless it is something to shoot at.
+]]
+local function aimed(): (Vector3, Instance?)
+	local at = spot()
+	local ray = workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
+	local from, dir = ray.Origin, ray.Direction
+	if easy() then
+		local t = assist(from, dir, 0.45)
+		if t then
+			dir = (t - from).Unit
+		end
+	end
+	local head = me.Character and me.Character:FindFirstChild("Head")
+	local near = head and math.max((head.Position - from):Dot(dir), 0) or 0
+	local reach = near + info.range
+	local hit = workspace:Raycast(from, dir * reach, params)
+	if hit and hit.Distance < near and head then
+		local floor = hit.Normal.Y > 0.6 and hit.Position.Y < head.Position.Y - 2
+		if not floor and not modelAt(hit.Instance) and not hit.Instance:HasTag("PracticeTarget") then
+			hit = workspace:Raycast(from + dir * near, dir * info.range, params)
+		end
+	end
+	return hit and hit.Position or from + dir * reach, hit and hit.Instance or nil
 end
 
 local function muzzle(): Vector3
@@ -225,19 +263,11 @@ local function fire()
 		return
 	end
 	nextShot = os.clock() + 1 / info.rate
+	lastShot = os.clock()
 	ignore()
 	local id = tool:GetAttribute("Gear")
-	local from, dir = aimPoint()
-	local easy = Ui.isTouch() or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-	if easy then
-		local t = assist(from, dir, 0.45)
-		if t then
-			dir = (t - from).Unit
-		end
-	end
-	-- where the camera looks, then the same spot again from the shooter's head
-	local hit = workspace:Raycast(from, dir * (info.range + 40), params)
-	local goal = hit and hit.Position or from + dir * info.range
+	-- what the crosshair is on, then the same place again from the shooter's head
+	local goal = aimed()
 	local origin = head.Position
 	local base = goal - origin
 	if base.Magnitude < 0.5 then
@@ -274,6 +304,7 @@ local function fire()
 	bang(id, mz, true)
 	Net.send("Shoot", id, origin, at, model and inst or nil, math.max(1, pellets))
 	kick = math.min(kick + (info.pellets and 0.05 or 0.012), 0.08)
+	Stance.kick(char, info.pellets and 0.3 or info.damage > 30 and 0.34 or info.auto and 0.07 or 0.16)
 	if inst and inst:HasTag("PracticeTarget") then
 		Audio.play("plate", 1, 0.96 + math.random() * 0.08)
 		E.mark("hit")
@@ -360,6 +391,73 @@ end
 
 -- -------------------------------------------------------------- hands
 
+-- only in a car the mouse turns the camera. On foot it moves the crosshair
+function Guns.seat()
+	Drive.aim = State.inside() ~= nil and info ~= nil and info.kind == "gun" and info.car == true and not Ui.isTouch()
+	ignore()
+end
+
+--[[
+	On foot with a gun out: the character turns to the crosshair, the camera looks over the right shoulder, and the right mouse
+	button gets closer. Phone and controller players look where they walk, and turn to the crosshair when they shoot.
+]]
+local function stand(dt: number)
+	local camera = workspace.CurrentCamera
+	local char = me.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char.PrimaryPart
+	local gun = tool ~= nil and info ~= nil and info.kind == "gun"
+	local foot = hum ~= nil and root ~= nil and hum.Health > 0 and not State.inside() and hum.SeatPart == nil
+	local first = foot and firstPerson()
+	local blocked: Vector2? = nil
+	if gun and foot and hum and root and char then
+		local simple = easy()
+		local active = not Ui.isOpen() and (not simple or first or steady or held or os.clock() - lastShot < 1.3)
+		local from = Stance.chest(char)
+		if active and from then
+			local goal = aimed()
+			Stance.point(char, goal - from, first)
+			-- something stands between the gun and the place under the crosshair
+			local head = char:FindFirstChild("Head")
+			local to = head and goal - head.Position
+			local hit = to and not first and to.Magnitude > 3 and workspace:Raycast(head.Position, to * 0.985, params)
+			if hit and (hit.Position - goal).Magnitude > 3 then
+				local p, seen = camera:WorldToViewportPoint(hit.Position)
+				blocked = seen and Vector2.new(p.X, p.Y) or nil
+			end
+		else
+			Stance.point(char, nil, first)
+		end
+	end
+	E.block.Visible = blocked ~= nil and E.cross.Visible
+	if blocked then
+		E.block.Position = E.place(blocked)
+	end
+
+	local over = gun and foot and not first
+	shoulder += ((over and 1 or 0) - shoulder) * (1 - math.exp(-dt * 9))
+	if hum and root then
+		if shoulder > 0.01 and not first and foot then
+			hum.CameraOffset = root.CFrame:VectorToObjectSpace(camera.CFrame.RightVector * 1.6 + V3(0, 0.35, 0)) * shoulder
+		elseif hum.CameraOffset ~= Vector3.zero then
+			hum.CameraOffset = Vector3.zero
+		end
+	end
+	local near = gun and foot and not Ui.isOpen() and (steady or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
+	local was = close
+	close += ((near and 1 or 0) - close) * (1 - math.exp(-dt * 14))
+	if close < 0.005 then
+		close = 0
+	end
+	if foot and (close > 0 or was > 0) then
+		camera.FieldOfView = 70 + ((info and info.zoom or 60) - 70) * close
+		UserInputService.MouseDeltaSensitivity = camera.FieldOfView / 70
+	elseif was > 0 or close > 0 then
+		close = 0
+		UserInputService.MouseDeltaSensitivity = 1
+	end
+end
+
 local told = {} -- hints that were already shown
 local function equip(t: Tool)
 	local id = t:GetAttribute("Gear")
@@ -372,7 +470,7 @@ local function equip(t: Tool)
 	E.fire.Visible = Ui.isTouch() and info.kind ~= "medkit" and info.kind ~= "tools"
 	E.fire.Text = info.kind == "shield" and "PUSH" or info.kind == "drop" and "USE" or info.kind == "hose" and "SPRAY" or "FIRE"
 	E.name.Text = info.name
-	Drive.aim = info.kind == "gun" and info.car == true and not Ui.isTouch()
+	Guns.seat()
 	if info.kind == "hose" then
 		local m = t:FindFirstChild("Muzzle", true)
 		if m then
@@ -397,7 +495,7 @@ local function unequip(t: Instance)
 	if t == tool then
 		tool, info, held = nil, nil, false
 		Drive.aim = false
-		E.hud.Visible, E.fire.Visible, E.cross.Visible = false, false, false
+		E.hud.Visible, E.fire.Visible, E.cross.Visible, E.block.Visible = false, false, false, false
 		if water then
 			water:Destroy()
 			water = nil
@@ -431,6 +529,15 @@ local function build()
 	E.cross = new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Visible = false, Parent = gui })
 	for _, q in { { 0.5, 0, 3, 10 }, { 0.5, 1, 3, 10 }, { 0, 0.5, 10, 3 }, { 1, 0.5, 10, 3 } } do
 		new("Frame", { BackgroundColor3 = C.text, Size = UDim2.fromOffset(q[3], q[4]), Position = UDim2.fromScale(q[1], q[2]), AnchorPoint = Vector2.new(q[1], q[2]), Parent = E.cross }, { Ui.corner(1), Ui.stroke(C.ink, 1, 0.4) })
+	end
+	E.block = new("Frame", { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = gui })
+	for _, turn in { 45, -45 } do
+		new("Frame", { BackgroundColor3 = C.red, Size = UDim2.fromOffset(14, 3), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = turn, Parent = E.block }, { Ui.corner(1), Ui.stroke(C.ink, 1, 0.4) })
+	end
+	-- pixels of the screen to a place in this layer, which leaves out the notch of a phone
+	function E.place(p: Vector2): UDim2
+		local o = (p - gui.AbsolutePosition - GuiService:GetGuiInset()) / Ui.scale
+		return UDim2.fromOffset(o.X, o.Y)
 	end
 	E.hit = Ui.label("X", 26, { FontFace = Ui.title, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 34), Parent = E.cross })
 	function E.mark(kind: string)
@@ -469,11 +576,15 @@ function Guns.start()
 		watch(me.Character)
 	end
 	me.CharacterAdded:Connect(watch)
+	State.on("driving", Guns.seat)
+	State.on("riding", Guns.seat)
 	UserInputService.InputBegan:Connect(function(i, used)
 		if not tool or used then
 			return
 		end
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.ButtonR1 then
+		if i.KeyCode == Enum.KeyCode.ButtonL2 and not State.inside() then
+			steady = true
+		elseif i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.ButtonR1 or i.KeyCode == Enum.KeyCode.ButtonR2 and not State.inside() then
 			held = true
 			if info.kind == "gun" and not info.auto then
 				fire()
@@ -485,7 +596,9 @@ function Guns.start()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.ButtonR1 then
+		if i.KeyCode == Enum.KeyCode.ButtonL2 then
+			steady = false
+		elseif i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.ButtonR1 or i.KeyCode == Enum.KeyCode.ButtonR2 then
 			held = false
 		end
 	end)
@@ -498,14 +611,10 @@ function Guns.start()
 				E.ammo.Text = (tool:GetAttribute("Ammo") or 0) .. " / " .. (info.clip or 0)
 			end
 			E.cross.Visible = info.kind == "gun" and not Ui.isOpen()
-			if Drive.aim or Ui.isTouch() or not UserInputService.MouseEnabled or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
-				E.cross.Position = UDim2.fromScale(0.5, 0.5)
-			else
-				local m = UserInputService:GetMouseLocation() / Ui.scale
-				E.cross.Position = UDim2.fromOffset(m.X, m.Y)
-			end
+			E.cross.Position = E.place(spot())
 			UserInputService.MouseIconEnabled = info.kind ~= "gun" or Ui.isOpen()
 		end
+		stand(dt)
 		hoseStep()
 		if kick > 0.0005 then
 			local cam = workspace.CurrentCamera
@@ -518,7 +627,14 @@ function Guns.start()
 	end)
 	Net.on("Shot", function(who, id, from, to)
 		if who ~= me.UserId then
-			tracer(from, to, id)
+			local p = Players:GetPlayerByUserId(who)
+			local gun = p and p.Character and p.Character:FindFirstChildOfClass("Tool")
+			local tip = gun and gun:FindFirstChild("Muzzle", true)
+			if p and p.Character then
+				Stance.point(p.Character, to - from)
+				Stance.kick(p.Character, 0.16)
+			end
+			tracer(tip and tip.WorldPosition or from, to, id)
 			bang(id, from, false)
 		end
 	end)

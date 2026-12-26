@@ -298,6 +298,15 @@ function Combat.start()
 	Npc.onRam = ram
 	Kits.canHurt = Combat.canHurt
 	Net.on("Shoot", { "string", "Vector3", "Vector3", "Instance?", "number?" }, 14, shoot)
+	-- where somebody points a gun, only so the others see it. Zero means it hangs low
+	Net.on("Aim", { "Vector3" }, 12, function(player, dir)
+		local char = player.Character
+		local tool = char and char:FindFirstChildOfClass("Tool")
+		local info = tool and Gear.list[tool:GetAttribute("Gear")]
+		if info and info.kind == "gun" and char.PrimaryPart then
+			Net.near(char.PrimaryPart.Position, 320, "Aim", player.UserId, dir.Magnitude > 0.01 and dir.Unit or Vector3.zero)
+		end
+	end)
 	Net.on("Reload", { "string" }, 3, function(player, id)
 		local info = Gear.list[id]
 		if not info or info.kind ~= "gun" or not Crews.has(player, id) then

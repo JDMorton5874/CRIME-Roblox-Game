@@ -195,6 +195,7 @@ function Vehicles.stats(id: string, tune: any?)
 		Brake = 1 + b * gain.brakes,
 		Slide = c.slide,
 		Dirt = c.dirt or 0,
+		Knobs = t.knobs == 1,
 		Drive = c.drive,
 		Engine = c.engine,
 	}

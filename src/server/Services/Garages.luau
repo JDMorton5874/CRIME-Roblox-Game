@@ -287,9 +287,45 @@ local function setLook(player, uid, field, value)
 	return true
 end
 
+-- new parts work at once on a car that is out on the road
+local function refit(player, uid, car)
+	Data.touch(player, "cars")
+	local m = outModel(player, uid)
+	if m then
+		for k, v in Vehicles.stats(car.id, car) do
+			m:SetAttribute(k, v)
+		end
+	end
+end
+
+-- Off-road tires are bought once for a car. After that they go on (1) and off (0) for free
+local function knobs(player, uid, car)
+	if car.knobs == nil then
+		local cost = Cars.knobPrice(car.id)
+		if not Economy.spend(player, cost) then
+			return false, "You need " .. Util.short(cost) .. "."
+		end
+		car.knobs = 1
+	else
+		car.knobs = 1 - car.knobs
+	end
+	refit(player, uid, car)
+	local m = outModel(player, uid)
+	if m then
+		Cars.knobs(m, car.knobs == 1)
+	end
+	if slot[player] then
+		soon(slot[player])
+	end
+	return true
+end
+
 local function tune(player, uid, part)
 	local data = Data.get(player)
 	local car = data and data.cars[uid]
+	if car and part == "knobs" then
+		return knobs(player, uid, car)
+	end
 	if not car or not Config.TuneGain[part] then
 		return false, "That did not work."
 	end
@@ -304,13 +340,7 @@ local function tune(player, uid, part)
 		return false, "You need " .. Util.short(cost) .. "."
 	end
 	car[part] = stage
-	Data.touch(player, "cars")
-	local m = outModel(player, uid)
-	if m then
-		for k, v in Vehicles.stats(car.id, car) do
-			m:SetAttribute(k, v)
-		end
-	end
+	refit(player, uid, car)
 	return true
 end
 

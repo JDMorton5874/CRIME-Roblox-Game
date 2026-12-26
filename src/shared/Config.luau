@@ -50,6 +50,8 @@ Config.BayPrices = { [5] = 40000, [6] = 120000, [7] = 400000, [8] = 1500000 }
 -- ------------------------------------------------------------ driving
 Config.TuneCost = { 0.06, 0.12, 0.2, 0.3 } -- share of the car's price per stage. The last one needs mastery
 Config.TuneGain = { engine = 0.05, grip = 0.06, brakes = 0.1 } -- per stage
+Config.KnobCost = 0.1 -- off-road tires, share of the car's price
+Config.KnobLeast = 1500
 Config.SummonWait = 12
 Config.Repair = { D = 600, C = 1200, B = 2500, A = 5000, S = 9000 } -- what the mechanic asks for a wreck
 Config.RepairTime = 3
@@ -80,6 +82,7 @@ Config.Feel = {
 	Press = 0.0009, -- downforce: how hard the air presses the car onto the road, times speed squared
 	PressMax = 70,
 	Climb = 2.6, -- studs: things this high are a ramp and not a wall
+	Slope = { road = 38, dirt = 46, knobs = 62 }, -- degrees: hills this steep are driven up without a bump, by the tires of the car
 	Landing = 0.4, -- seconds until the tyres have their full grip back after a flight
 	Band = 0.16, -- how much stronger the engine is in the middle of a gear than at its ends
 	Hurt = 0.25, -- power a badly damaged engine loses

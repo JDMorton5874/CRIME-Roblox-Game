@@ -2,6 +2,8 @@
 	Cars: the catalogue. One entry here plus one model in Assets.Cars is all a new car needs.
 	top is mph, zero is seconds from 0 to 60 mph, grip 1 is normal, slide is how happily the tail comes out (0 to 1).
 ]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Config = require(script.Parent.Config)
 local rgb = Color3.fromRGB
 
@@ -92,6 +94,35 @@ local function pick(c, name)
 	return typeof(c) == "Color3" and c or Color3.fromHex(c)
 end
 
+function Cars.knobPrice(id: string): number
+	return math.max(Config.KnobLeast, math.floor(list[id].price * Config.KnobCost))
+end
+
+-- The thick rubber of the off-road tires, laid over the wheels a car already has
+function Cars.knobs(model: Model, on: boolean)
+	local wheels = model:FindFirstChild("Wheels")
+	local rubber = ReplicatedStorage.Assets:FindFirstChild("Knobs")
+	if not wheels or not rubber then
+		return
+	end
+	for _, w in wheels:GetChildren() do
+		local have = w:FindFirstChild("Knobs")
+		if have and not on then
+			have:Destroy()
+		elseif on and not have and w:IsA("BasePart") then
+			local k = rubber:Clone()
+			k.Size = w.Size * k:GetAttribute("Fit")
+			k.CFrame = w.CFrame
+			k.CollisionGroup = w.CollisionGroup
+			k.Anchored = w.Anchored
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = w, k
+			weld.Parent = k
+			k.Parent = w
+		end
+	end
+end
+
 -- Paints a car model. look = { paint, finish, rim, glow } with colours as Color3 or hex strings.
 function Cars.paint(model: Model, id: string, look: any?)
 	local info = list[id]
@@ -123,6 +154,7 @@ function Cars.paint(model: Model, id: string, look: any?)
 			end
 		end
 	end
+	Cars.knobs(model, l.knobs == 1)
 	local root = model.PrimaryPart
 	local under = root and root:FindFirstChild("Underglow")
 	local light = under and under:FindFirstChild("Light") :: PointLight?

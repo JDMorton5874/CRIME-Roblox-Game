@@ -162,15 +162,16 @@ function Menus.paint(uid: string)
 	end
 	local info = Cars.get(car.id)
 	local body = Ui.panel("paint", string.upper(info.full), 980, 600)
-	local stage = Ui.card(body, { Size = UDim2.fromOffset(424, 290), Accent = C.violet, ClipsDescendants = true })
+	local stage = Ui.card(body, { Size = UDim2.fromOffset(424, 262), Accent = C.violet, ClipsDescendants = true })
 	Ui.light(stage, C.violet, { Size = UDim2.new(1, 60, 1, 60), Position = UDim2.fromOffset(-30, -10), ImageTransparency = 0.35 })
 	local _, repaint = Ui.carView(car.id, car, { Size = UDim2.fromScale(1, 1), Spin = true, Clear = true, Parent = stage, Zoom = 2 })
 	classTag(stage, info.class, UDim2.fromOffset(12, 12))
 	Ui.label("Tap a color to try it, tap again to buy it", 14, mid({ TextColor3 = C.dim, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = stage }))
 
 	-- tuning under the picture
-	local tune = new("Frame", { Size = UDim2.fromOffset(424, 206), Position = UDim2.fromOffset(0, 300), Parent = body }, { Ui.list(9) })
+	local tune = new("Frame", { Size = UDim2.fromOffset(424, 236), Position = UDim2.fromOffset(0, 270), Parent = body }, { Ui.list(7) })
 	local rows = {}
+	local knobs: TextButton
 	local function drawTune()
 		for part, r in rows do
 			local st = State.data.cars[uid] and State.data.cars[uid][part] or 0
@@ -179,20 +180,30 @@ function Menus.paint(uid: string)
 			local locked = st + 1 == #Config.TuneCost and Mastery.of(State.data, car.id) < Mastery.RaceParts
 			Ui.enable(r.button, cost ~= nil and not locked, locked and "MASTERY " .. Mastery.RaceParts or cost and Util.short(math.floor(info.price * cost)) or "MAX")
 		end
+		local now = State.data.cars[uid]
+		local have = now and now.knobs
+		Ui.enable(knobs, true, have == nil and Util.short(Cars.knobPrice(car.id)) or have == 1 and "TAKE OFF" or "PUT ON")
 	end
-	for i, t in { { "engine", "ENGINE", "Nitro", C.orange }, { "grip", "TIRES", "Wheel", C.cyan }, { "brakes", "BRAKES", "Target", C.pink } } do
-		local f = Ui.card(tune, { Size = UDim2.new(1, 0, 0, 58), LayoutOrder = i })
-		Ui.tile(t[3], t[4], 42, { Position = UDim2.fromOffset(8, 8), Parent = f })
-		Ui.label(t[2], 16, { FontFace = Ui.head, Position = UDim2.fromOffset(60, 8), Size = UDim2.fromOffset(150, 22), Parent = f })
-		local set = steps(f, 0, #Config.TuneCost, t[4], { Size = UDim2.fromOffset(208, 11), Position = UDim2.fromOffset(60, 35), Last = C.red })
-		rows[t[1]] = { set = set, button = Ui.button("", { Size = UDim2.fromOffset(122, 38), Position = UDim2.new(1, -10, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Snug = true, Parent = f }, function()
-			if ask("Tune", uid, t[1]) then
+	local function row(i: number, part: string, name: string, icon: string, color: Color3): (Frame, TextButton)
+		local f = Ui.card(tune, { Size = UDim2.new(1, 0, 0, 53), LayoutOrder = i })
+		Ui.tile(icon, color, 38, { Position = UDim2.fromOffset(8, 7), Parent = f })
+		Ui.label(name, 16, { FontFace = Ui.head, Position = UDim2.fromOffset(56, 5), Size = UDim2.fromOffset(210, 22), Parent = f })
+		return f, Ui.button("", { Size = UDim2.fromOffset(122, 36), Position = UDim2.new(1, -10, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Snug = true, Parent = f }, function()
+			if ask("Tune", uid, part) then
 				Audio.play("good")
 				task.wait(0.2)
 				drawTune()
+				repaint(State.data.cars[uid])
 			end
-		end) }
+		end)
 	end
+	for i, t in { { "engine", "ENGINE", "Nitro", C.orange }, { "grip", "GRIP", "Wheel", C.cyan }, { "brakes", "BRAKES", "Target", C.pink } } do
+		local f, button = row(i, t[1], t[2], t[3], t[4])
+		rows[t[1]] = { set = steps(f, 0, #Config.TuneCost, t[4], { Size = UDim2.fromOffset(208, 10), Position = UDim2.fromOffset(56, 32), Last = C.red }), button = button }
+	end
+	local f
+	f, knobs = row(4, "knobs", "OFF-ROAD TIRES", "Truck", C.amber)
+	Ui.label("Full speed on dirt, up any hill", 13, { TextColor3 = C.dim, Position = UDim2.fromOffset(56, 27), Size = UDim2.fromOffset(216, 18), Snug = true, Parent = f })
 	drawTune()
 
 	local s = Ui.scroll(body, { Size = UDim2.new(1, -434, 1, 0), Position = UDim2.fromOffset(434, 0) })

@@ -75,6 +75,10 @@ local other = { 0.8, 0.22 }
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 params.IgnoreWater = true
+local dirtOnly = RaycastParams.new()
+dirtOnly.FilterType = Enum.RaycastFilterType.Include
+dirtOnly.FilterDescendantsInstances = { workspace.Terrain }
+dirtOnly.IgnoreWater = true
 
 -- ------------------------------------------------------------ input
 
@@ -246,6 +250,7 @@ local function setup(model: Model)
 	lift.Parent = root
 	c.lift = lift
 	-- moment of inertia by eye: long and tall cars answer later than small and low ones
+	c.long, c.wide = (model:GetAttribute("Length") or 19) / 2, (model:GetAttribute("HalfWidth") or 4) * 0.8
 	c.heft = math.clamp((model:GetAttribute("Length") or 19) / 19 * ((model:GetAttribute("Height") or 5) / 4.6), 0.85, 1.7)
 	return c
 end
@@ -691,6 +696,54 @@ local function touched(c, cf: CFrame): boolean
 	return false
 end
 
+-- Open country. A slope used to stop the nose and throw the car round. Now the nose goes up before it gets there: the
+-- car turns around its back wheels and runs up along the ground with the speed it has. slope is the steepest ground that
+-- works for this car. Off-road tires climb what is a wall for everybody else.
+-- Hands back the speed and the spin the car should have, or nil when the ground ahead asks for nothing
+local function climb(c, cf: CFrame, vel: Vector3, ang: Vector3, slope: number): (Vector3?, Vector3?)
+	local up, fwd = cf.UpVector, cf.LookVector
+	local ahead = Util.flat(fwd)
+	local run = Util.flat(vel):Dot(ahead)
+	if ahead.Magnitude < 0.3 or run < 1.5 then
+		return nil, nil
+	end
+	ahead = ahead.Unit
+	local across = V3(-ahead.Z, 0, ahead.X)
+	-- on a road only what is right in front counts, or the car would climb the bank beside a bend
+	local far = c.long + math.clamp(run * (Drive.offroad and 0.09 or 0.04), 1.5, 10)
+	local feet = cf.Position - up * (c.hubY + c.wheels.FL.r)
+	local tall = far * 1.8 + 3
+	local spots, over = {}, 0
+	for i = 1, 2 do
+		local from = feet + ahead * far + across * ((i == 1 and -1 or 1) * c.wide)
+		local hit = workspace:Raycast(from + V3(0, tall, 0), V3(0, -tall - 8, 0), dirtOnly)
+		if not hit then
+			return nil, nil
+		end
+		local p = hit.Position
+		over = math.max(over, up:Dot(p - feet) / up.Y) -- how deep the car would dig in there, going on as it is now
+		spots[i] = p
+	end
+	if over < 0.9 then
+		return nil, nil
+	end
+	local rise = (spots[1] + spots[2]) / 2 - feet
+	local n = (spots[2] - spots[1]):Cross(rise).Unit
+	if rise.Unit.Y > math.sin(slope) or n.Y < math.cos(slope + 0.12) then
+		return nil, nil
+	end
+	local turn = up:Cross(n)
+	if turn.Magnitude < 0.01 then
+		return nil, nil
+	end
+	local spin = turn.Unit * math.min(turn.Magnitude * 11, 5.5)
+	-- the back wheels stay on the ground, so the middle of the car goes up with the nose
+	local along = fwd.Y / math.max(Util.flat(fwd).Magnitude, 0.3) * run
+	local want = V3(vel.X, math.max(vel.Y, along + spin:Cross(fwd * c.base / 2).Y), vel.Z)
+	return want.Unit * vel.Magnitude, up * ang:Dot(up) + spin
+end
+
+local hinted = false -- once per visit: street tires hate dirt, and there is something for it
 local function step(dt: number)
 	local c = car
 	if not c or not c.root.Parent then
@@ -733,6 +786,18 @@ local function step(dt: number)
 		end
 		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = vel, ang
 	end
+	local dirt = model:GetAttribute("Dirt") or 0
+	local knobs = model:GetAttribute("Knobs") == true -- off-road tires
+	c.climbing = false
+	if c.air < 0.25 and up.Y > 0.35 then
+		local go, spin = climb(c, cf, vel, ang, math.rad(knobs and FEEL.Slope.knobs or Util.lerp(FEEL.Slope.road, FEEL.Slope.dirt, dirt)))
+		if go and spin then
+			c.lastVel += go - vel -- no crash, that was us
+			c.climbing = true
+			vel, ang = go, spin
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = go, spin
+		end
+	end
 	local v = vel:Dot(fwd)
 	local flat = Util.flat(vel)
 	local speed = flat.Magnitude
@@ -747,7 +812,6 @@ local function step(dt: number)
 	c.stun = math.max(0, (c.stun or 0) - dt)
 	local dazed = c.stun > 0 and math.clamp(c.stun / c.stunFor, 0.25, 1) or 0
 	grip *= 1 - dazed * 0.55
-	local dirt = model:GetAttribute("Dirt") or 0
 	local axle = model:GetAttribute("Drive") or "R"
 	if wrecked then
 		top, pull = 32 * MPH, pull * 0.4
@@ -809,7 +873,8 @@ local function step(dt: number)
 	-- all the way over is never much more than the tyres can use, so a tap stays a tap at 200
 	local lock = math.min(math.rad(Util.lerp(39, 7, ease)), math.atan(1.5 * limit * c.base / math.max(speed, 20)))
 	local rush = lock / (Util.lerp(0.12, 0.3, ease) * c.heft)
-	local slip = speed > 9 and math.atan2(flat:Dot(right), math.abs(flat:Dot(fwd))) or 0
+	-- measured in the plane of the car. Measured flat, a car that climbs a hill at an angle seemed to slide and steered itself back down
+	local slip = speed > 9 and math.atan2(vel:Dot(right), math.abs(v)) or 0
 	Drive.slip = slip
 	if math.abs(slip) > 0.14 and v > 0 and steerIn * slip > 0 then -- more wheel to catch a slide, never to make one worse
 		lock *= 1 + math.min(math.abs(slip) * 2.2, 1.6)
@@ -910,8 +975,8 @@ local function step(dt: number)
 			local soil = nil
 			if hit.Instance == workspace.Terrain then
 				offroad += 1
-				soil = ground_[hit.Material] or other
-				mu *= Util.lerp(soil[1], 1, dirt)
+				soil = not knobs and (ground_[hit.Material] or other) or nil
+				mu *= soil and Util.lerp(soil[1], 1, dirt) or 1.08
 			end
 			-- twice the weight on a tyre is a bit less than twice the grip, so the outside wheels give up first
 			local most = mu * math.max(load, weight * 0.35) * math.clamp(1.09 - 0.09 * load / weight, 0.8, 1.06)
@@ -925,7 +990,7 @@ local function step(dt: number)
 			end
 			local pulls = axle == "A" or (axle == "F") == w.front
 			if gas > 0.05 and pulls then
-				local ratio = math.clamp(v / (top * (offroad > 0 and Util.lerp(0.7, 0.95, dirt) or 1)), 0, 1.2)
+				local ratio = math.clamp(v / (top * (soil and Util.lerp(0.7, 0.95, dirt) or 1)), 0, 1.2)
 				-- low gears pull harder, and harder still uphill
 				local low = 1 + (0.7 + math.clamp(dir.Y, 0, 0.4) * 3) * math.clamp(1 - ratio * 2.2, 0, 1)
 				local push = v < -4 and 1.6 or math.max(0, 1 - ratio ^ 2.2) * low
@@ -966,14 +1031,14 @@ local function step(dt: number)
 	c.tilt = grounded > 0 and ground.Magnitude > 0.1 and ground.Unit.Y or 1
 	-- A rock, a kerb stone, the nose of a low wall: the momentum carries the car up and over it. Real walls stay walls.
 	c.hop = (c.hop or 0) - dt
-	if speed > 12 and grounded > 0 and c.hop <= 0 and v > 0 then
+	if speed > 12 and grounded > 0 and c.hop <= 0 and v > 0 and not c.climbing then
 		local ahead = V3(fwd.X, 0, fwd.Z).Unit
 		local nose = root.Position + ahead * ((model:GetAttribute("Length") or 19) / 2 - 1.5)
 		local floor = root.Position.Y - c.hubY - (c.wheels.FL.r or 1.5) + 0.2
 		local far = 3.5 + speed * 0.05
 		local low = workspace:Raycast(V3(nose.X, floor + 1.15, nose.Z), ahead * far, params)
 		if low and low.Normal.Y < 0.75 then
-			local limit_ = FEEL.Climb + dirt * 1
+			local limit_ = FEEL.Climb + (knobs and 1.8 or dirt)
 			if not workspace:Raycast(V3(nose.X, floor + limit_, nose.Z), ahead * (low.Distance + 2.5), params) then
 				local top_ = workspace:Raycast(V3(low.Position.X, floor + limit_ + 0.3, low.Position.Z) + ahead * 0.8, V3(0, -limit_ - 1, 0), params)
 				local high = top_ and top_.Position.Y - floor or limit_ * 0.7
@@ -985,6 +1050,13 @@ local function step(dt: number)
 		end
 	end
 	Drive.offroad = offroad >= 3
+	if Drive.offroad and not knobs and dirt < 0.5 and gas > 0.5 and not hinted and model:GetAttribute("Kind") == "own" then
+		c.slog = (c.slog or 0) + dt
+		if c.slog > 5 then
+			hinted = true
+			later(State.fire, "slog")
+		end
+	end
 	Drive.spin = spinning
 	roll(c, parked)
 

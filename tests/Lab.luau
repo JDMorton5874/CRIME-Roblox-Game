@@ -219,6 +219,40 @@ function Lab.client(car: string): { [string]: any }
 			jumped = d
 		end
 	end)
+	-- Up a hill off the road: q = { x, y, z, yaw, rise, steepest }. Does the car get up, how slow does it get, does it turn
+	L.hillset = {
+		{ 115, 17, -1270, 310, 21, 22 }, { 1580, 7, 952, 250, 19, 28 }, { 2228, 7, 649, 50, 18, 31 }, { 279, 22, -721, 260, 33, 37 }, { 653, 32, -806, 10, 35, 43 },
+		{ 2246, 6, 735, 260, 18, 47 }, { 1655, 8, 1284, 230, 49, 40 }, { 1623, 7, 1288, 270, 41, 54 }, { 1246, 96, -679, 90, 50, 52 },
+	}
+	function L.hill(q: { number }, mph: number, secs: number): string
+		L.S("fix")
+		L.S(string.format("tp %d %d %d %d", q[1], q[2] + 3, q[3], q[4]))
+		task.wait(1.6)
+		local r = L.mine().PrimaryPart
+		local p0, low, far, up, done, over, off = r.Position, 1e9, 0, 0, nil, 0, 0
+		local h0 = CFrame.Angles(0, math.rad(q[4]), 0).LookVector
+		local t0 = os.clock()
+		local c = RunService.PostSimulation:Connect(function()
+			local d = (r.Position - p0):Dot(h0)
+			if not done then
+				if d > 20 then
+					low = math.min(low, r.AssemblyLinearVelocity.Magnitude / 1.2)
+				end
+				far, up = math.max(far, d), math.max(up, r.Position.Y - p0.Y)
+				off = math.max(off, math.deg(math.acos(math.clamp((r.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit:Dot(h0), -1, 1))))
+				if d >= 126 then
+					done = os.clock() - t0
+				end
+			end
+			if r.CFrame.UpVector.Y < 0.2 then
+				over += 1
+			end
+		end)
+		L.B(string.format("pad %d %.1f gas", mph, secs))
+		c:Disconnect()
+		L.B("pad 5 0.3 brake")
+		return string.format("%d deg: up %.0f of %d, slowest %.0f mph, turned %.0f deg, %s%s", q[6], up, q[5], low, off, done and string.format("there after %.1f s", done) or string.format("STUCK at %.0f", far), over > 10 and ", ON ITS ROOF" or "")
+	end
 	function L.jump(id: string, mph: number?, run: number?): string
 		local j = require(RS.Shared.StuntJumps)[id]
 		L.S("fix")

@@ -188,6 +188,26 @@ The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for
 - When a computer car changes hands it goes on from where it is on the screen. Nothing may jump.
 - A place that was given to somebody stays taken until the car is there.
 
+## On foot (added 25 December 2026)
+
+- **Aiming**: in third person the crosshair is the mouse cursor. The character turns to it with both hands on the gun, the legs go
+  where he walks (`Stance.luau`), the camera looks over the right shoulder, the right mouse button gets closer. A red cross shows
+  when something is in the way. In first person, in a car, on phones and with a controller the crosshair sits in the middle.
+  What the crosshair is on is what gets hit (`Guns.aimed`).
+- **Officers** (`Officers.luau`): cruisers follow a car and nobody gets out. When the wanted player is on foot they stop close by and
+  the officer runs after him. Within 6.5 studs the arrest bar fills in about two and a half seconds. Being watched alone never
+  fills it more than half on foot.
+  One or two stars: they only want to catch you, and they are a little slower than you. From three stars on they have guns: they
+  shout first, shoot in bursts, miss more while you run. The closest one goes for you, the others cover him, unless you shoot.
+  A hit makes him let go for half a second. They jump out of the way of cars, most of the time.
+  When you drive off they run back to their car and the chase goes on. An officer who is gone leaves an empty car behind.
+- **How they look** (`Uniforms.luau`, `tools/CopKit.luau`, `tools/blender/officer.py`, `tools/art/uniforms.py`): a normal Roblox body and
+  head, our own uniform pictures, gear from Blender. Shirt and cap, then a vest at three stars, helmet and plates at four.
+- **Made for a Teen rating**: no blood, no pain, no bodies. An officer falls over, says OOF and is gone in a cloud with stars, his cap
+  stays for a moment (`Puff.luau`). No cash for it, every second one brings another star.
+- **Players only play our own songs to others**: the Car Radio pass picks from the 75 songs of the stations. Typing in any audio id
+  counts as sharing media and can make a game 16+.
+
 ## Coming back
 
 - Events (`Events.luau`): the first after 100 seconds, then every 150 to 230 seconds. Nobody signs up, driving is

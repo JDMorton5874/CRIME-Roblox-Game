@@ -45,13 +45,14 @@ your garage, or clock in as police, rescue or county works.
 
 The scripts are edited in Roblox Studio and exported here. The map itself lives in the Roblox place.
 
-## Where it stands (24 December 2026, place version 47)
+## Where it stands (25 December 2026, place version 48)
 
-`docs/SESSION-2026-12-24.md` says what was done last, what was tested, what comes next, and which questions are open.
+`docs/SESSION-2026-12-25.md` says what was done last, what is half done, what comes next, and which questions are open.
+`docs/SESSION-2026-12-24.md` is the long record of the day before, with everything that was tested.
 
 Played in Studio by a test driver that uses the real controls: the opening, all nine missions, the five time trials, the
 twelve stunt jumps, all garages, the events, the daily goals, crashes from every side, the shop with Roblox's test
-purchases, four phones and tablets, and three players at once on one server. Saving, paying and the economy also have 34
+purchases, four phones and tablets, and three players at once on one server. Saving, paying and the economy also have 46
 tests outside Roblox.
 
 Also tested with a delay of 161 milliseconds, the way players far away from the server have it.

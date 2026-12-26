@@ -184,6 +184,7 @@ def Shoulder():
 # ----------------------------------------------------------------- the head
 R0 = .598
 def round_(p, f, nu, nv, color, thick=.03, inner=BLACK, edge=None, keep=None, closed=False): p.sheet(lambda u, v: B(*f(u, v)), nu, nv, thick, color, inner, keep, edge)
+UPCAP = .17
 def Cap():
     p = Kit("Cap"); seg = 40
     prof = [(.618, .25, 0), (.63, .27, 0), (.63, .41, 0), (.622, .425, 0), (.66, .45, .12), (.74, .51, .5), (.82, .59, .85), (.845, .635, 1), (.835, .665, 1), (.79, .69, 1), (.6, .72, 1), (.3, .735, 1), (.012, .74, 1)]
@@ -200,12 +201,13 @@ def Cap():
         an = a * 2 * pi / 24; p.b(sin(an) * .632, .34, -cos(an) * .632, .085, .075, .012, "2a3350" if a % 2 else "39456b", .004, ry=-an)
     p.t([(sin(k * 2 * pi / 40) * .74 * 1.01, .515 + .5 * .075 * cos(k * 2 * pi / 40) * .92, -cos(k * 2 * pi / 40) * .745) for k in range(41)], .012, BLACK, 6)
     def brim(u, v):
-        a = (u - .5) * 2 * R(66); out = .3 * max(0, cos(a * 90 / 66)) ** .55; r = .612 + out * v; return sin(a) * r, .275 - .1 * v * (out / .3) - .05 * v * v * (out / .3), -cos(a) * r
+        a = (u - .5) * 2 * R(66); out = .3 * max(0, cos(a * 90 / 66)) ** .55; r = .612 + out * v; return sin(a) * r, .275 - .06 * v * (out / .3) - .03 * v * v * (out / .3), -cos(a) * r
     round_(p, brim, 26, 6, "0b0c10", .022, "0b0c10")
     p.t([(sin((k / 20 - .5) * 2 * R(68)) * .652, .3 - .028 * cos((k / 20 - .5) * pi), -cos((k / 20 - .5) * 2 * R(68)) * .652) for k in range(21)], .017, GOLD, 7)
     for s in (-1, 1): p.ball(sin(R(68)) * .65 * s, .3, -cos(R(68)) * .65, .03, GOLD)
-    shield(p, at(0, .53, -.735, -.52), .25); return p.finish()
-def hairline(p, name, low, front, color="ffffff", thick=.05, top=.262, waves=.012):
+    shield(p, at(0, .53, -.735, -.52), .25); p.c(0, .29, 0, .615, .03, BLACK, "Y", 40, bevel=0)
+    bmesh.ops.translate(p.bm, vec=B(0, UPCAP, 0), verts=p.bm.verts); return p.finish()
+def hairline(p, name, low, front, color="ffffff", thick=.05, top=.43, waves=.012):
     def f(u, v):
         a = R(front) + u * (2 * pi - 2 * R(front)); back = .5 - .5 * cos(a); y = top + (low(back) - top) * v; r = R0 + thick * (.45 + .55 * min(1, back * 1.7)) * (1 - .55 * v ** 3) * (.55 + .45 * min(1, v * 3)) + waves * sin(a * 23 + 5 * v) * (1 - v * .6)
         return sin(a) * r, y, -cos(a) * r
@@ -218,7 +220,7 @@ def HairTail():
     p = Kit("HairTail"); hairline(p, "", lambda b: .02 - .34 * b, 58, thick=.06); pts = [(0, .03, .62), (0, .06, .8), (0, -.1, .93), (0, -.34, .95), (0, -.58, .88), (0, -.72, .82)]
     p.tube([B(*q) for q in pts], lambda t: .075 + .075 * sin(min(1, t * 1.25) * pi) - .05 * max(0, t - .8) * 4, "ffffff", 12); p.c(0, .055, .715, .085, .07, "2b2f38", "Z", 14, bevel=.02); return p.finish()
 def Shades():
-    p = Kit("Shades"); y0, r = .1, .632
+    p = Kit("Shades"); y0, r = .265, .632
     def lens(s):
         def f(u, v):
             t = u * 2 * pi; rad = v; cx = R(23); wx = R(15.5) * (1 - .12 * sin(t)); hy = .115 * (1 + .12 * -sin(t) * (1 if cos(t) * s < 0 else .7)); a = s * cx + cos(t) * wx * rad; return sin(a) * r, y0 + sin(t) * hy * rad, -cos(a) * r
@@ -241,13 +243,13 @@ def Helmet():
         a = u * 2 * pi; y = .74 + (edge(a) - .74) * (1 - cos(min(v, 1) * pi / 2)); k = math.sqrt(max(0, 1 - max(0, (y - .12) / .625) ** 2.3)); r = .69 * k + .012 * v; bump = .03 * max(0, abs(sin(a)) - .75) * 4 * max(0, 1 - abs(y - .02) / .2)
         return sin(a) * (r + bump), y, -cos(a) * (r + .015)
     round_(p, f, 44, 14, NAVY, .035, BLACK, BLACK)
-    for s in (-1, 1): p.b(s * .72, .16, .02, .035, .075, .56, BLACK, .015); p.b(s * .735, .16, -.16, .03, .05, .09, SOFT, .01); p.t([(s * .66, -.02, -.2), (s * .615, -.3, -.24), (s * .42, -.56, -.36), (0, -.63, -.42)], .02, BLACK, 6)
+    for s in (-1, 1): p.b(s * .72, .16, .02, .035, .075, .56, BLACK, .015); p.b(s * .735, .16, -.16, .03, .05, .09, SOFT, .01); p.t([(s * .66, -.02, -.2), (s * .615, -.38, -.24), (s * .42, -.66, -.36), (0, -.73, -.42)], .02, BLACK, 6)
     p.b(0, .47, -.63, .2, .17, .05, BLACK, .02, rx=-.42); p.b(0, .47, -.665, .1, .1, .03, SOFT, .01, rx=-.42)
     # goggles pushed up on the front
     p.t([(sin(R(q)) * .715, .33, -cos(R(q)) * .715) for q in range(-90, 91, 10)], .035, BLACK, 6)
     def gog(u, v): a = (u - .5) * 2 * R(33); return sin(a) * .765, .27 + .2 * v, -cos(a) * (.765 - .05 * v)
     round_(p, gog, 14, 4, "1c2a3f", .06, BLACK, BLACK); p.t([(sin(R(33) * q) * .772, .27 if k == 0 else .47, -cos(R(33) * q) * (.772 if k == 0 else .72)) for k, q in [(0, -1), (0, -.5), (0, 0), (0, .5), (0, 1), (1, 1), (1, .5), (1, 0), (1, -.5), (1, -1), (0, -1)]], .024, SOFT, 6)
-    p.text(at(0, .16, .7, -.12, pi), "POLICE", .13, WHITE, .02); return p.finish()
+    p.text(at(0, .16, .7, -.12, pi), "POLICE", .13, WHITE, .02); bmesh.ops.translate(p.bm, vec=B(0, .1, 0), verts=p.bm.verts); return p.finish()
 ALL = [lambda: Patrol("Man"), lambda: Vest("Man"), lambda: Heavy("Man"), lambda: Patrol("Woman"), lambda: Vest("Woman"), lambda: Heavy("Woman"), Cap, Helmet, HairShort, HairBun, HairTail, Shades]
 
 def write_roblox(obs, path):

@@ -48,7 +48,7 @@ local function apply(player: Player, stars: number)
 	player:SetAttribute("Heat", stars > 0 and stars or nil)
 	if stars == 0 then
 		s.unseen, s.bust, s.top, s.met = 0, 0, 0, nil
-		for _, k in { "Seen", "Hiding", "Bust", "Close" } do
+		for _, k in { "Seen", "Hiding", "Bust", "Close", "Downed" } do
 			player:SetAttribute(k, nil)
 		end
 	end
@@ -261,7 +261,9 @@ local function step(dt: number)
 					end
 				end
 				-- busting
-				local npcNear = Npc.copsNear(pos, Config.BustRange)
+				-- on foot it takes somebody who can really grab you, a car cannot
+				local foot = Vehicles.with(player) == nil and #close == 0
+				local npcNear = foot and Npc.grip and Npc.grip(player) or Npc.copsNear(pos, Config.BustRange)
 				local model = Vehicles.of(player)
 				local speed = model and Vehicles.speed(player) or onFootSpeed(player)
 				local data = Data.get(player)
@@ -271,6 +273,10 @@ local function step(dt: number)
 				local rush = Util.lerp(1, 0.25, math.clamp((speed - 30) / 50, 0, 1))
 				if safe then
 					s.bust = 0
+				elseif foot and npcNear > 0 then
+					s.bust += dt * 1.9
+				elseif foot then
+					s.bust = seen and math.max(s.bust - dt * 0.4, math.min(s.bust + dt * Config.BustTime / Config.WatchTime, Config.BustTime * 0.5)) or math.max(0, s.bust - dt * 0.9)
 				elseif npcNear > 0 or #close > 0 then
 					s.bust += dt * (speed < Config.BustSpeed and 1 or 0.35 * rush)
 				elseif seen then

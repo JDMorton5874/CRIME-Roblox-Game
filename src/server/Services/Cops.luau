@@ -3,7 +3,7 @@
 	They only know what one of them sees. When nobody sees you they go to where you were last, and then search around it.
 	On the road they drive in a line, each with room to the next, along the way you really took. They never circle anybody:
 	one stops behind you, from three stars on a second one across your nose, everybody else waits further back on the road.
-	They stay in their cars. Only police players can get out and arrest somebody by hand.
+	They stay in their cars as long as you are in yours. When you are on foot they stop close to you and get out (Officers).
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -30,6 +30,7 @@ local PUSH = { 0, 0.3, 0.65, 1, 1.15 } -- how much faster they get while they ar
 local TRAIL = 70 -- how many places of your way they remember, one every five studs
 local kit: any -- units, steer, patrol, spot, clearView, remove: from Npc
 local memory: { [Player]: any } = {}
+Cops.getOut = nil :: ((any, Player) -> boolean)? -- given by Officers
 
 function Cops.start(k)
 	kit = k
@@ -204,6 +205,16 @@ end
 
 function Cops.step(u, dt: number, now_: number)
 	local target = u.target
+	if (u.out or 0) > 0 then
+		-- the car waits for whoever got out, with its lights on
+		u.stuck, u.lost, u.sees, u.doing, u.path = 0, 0, false, "out", nil
+		kit.steer(u, u.pos + u.dir * 20, 0, dt, 30)
+		u.model:SetAttribute("Siren", nil)
+		return
+	elseif target and u.doing == "out" then
+		u.doing = "come"
+		u.model:SetAttribute("Siren", true)
+	end
 	local real = target and target.Parent and Vehicles.position(target)
 	if not real then
 		kit.patrol(u, dt, now_)
@@ -245,6 +256,16 @@ function Cops.step(u, dt: number, now_: number)
 		m.hunt = nil
 	end
 	m.face = m.face or u.dir
+	-- you are on foot: as close as the road goes, then he gets out
+	if not model and Cops.getOut and (u.sees and far < 58 or far < 130 and math.abs(u.speed) < 5 and u.stuck > 1) then
+		u.doing = "stop"
+		kit.steer(u, pos + u.dir * 20, 0, dt, 46)
+		if math.abs(u.speed) < 5 and now > (u.nextOut or 0) then
+			u.nextOut = now + 1.5
+			Cops.getOut(u, target)
+		end
+		return
+	end
 	if now > (m.nextLine or 0) then
 		m.nextLine = now + 0.5
 		line(target, m, m.pos)
@@ -317,7 +338,7 @@ function Cops.step(u, dt: number, now_: number)
 	end
 
 	-- wedged for good, or left far behind: another car takes over
-	u.stuck = (u.speed < 4 and not u.held and far > 80) and u.stuck + dt or 0
+	u.stuck = (u.speed < 4 and not u.held and far > (model and 80 or 40)) and u.stuck + dt or 0
 	u.lost = (far > 420 or far > 260 and age > 4) and (u.lost or 0) + dt or 0
 	if u.stuck > 7 or u.lost > 1.5 or far > 720 then
 		kit.remove(u)

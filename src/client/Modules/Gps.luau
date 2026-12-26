@@ -240,6 +240,12 @@ function Gps.blips(): { any }
 				add(m.PrimaryPart.Position, "", blink and C.blue or C.red, "Cruiser", true, 13)
 			end
 		end
+		local on = workspace:FindFirstChild("Officers")
+		for _, m in on and on:GetChildren() or {} do
+			if m.PrimaryPart and not m:GetAttribute("Limp") then
+				add(m.PrimaryPart.Position, "", blink and C.red or C.blue, "Officer", false, 9)
+			end
+		end
 	end
 	if me:GetAttribute("Mission") then
 		local npc = workspace:FindFirstChild("Npc")

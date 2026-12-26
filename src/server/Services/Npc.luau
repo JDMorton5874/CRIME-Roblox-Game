@@ -793,8 +793,10 @@ function Npc.sees(player: Player): boolean
 			return true
 		end
 	end
-	return false
+	return Npc.eyes ~= nil and Npc.eyes(player)
 end
+Npc.eyes = nil :: ((Player) -> boolean)? -- given by Officers: one of them sees this player
+Npc.grip = nil :: ((Player) -> number)? -- and how many are close enough to grab him
 
 Npc.onWreck = nil :: ((any, number) -> ())? -- given by Burn
 
@@ -867,7 +869,7 @@ local function manage()
 			else
 				u.stars = want.stars
 				perTarget[u.target] = (perTarget[u.target] or 0) + (u.hp > 0 and 1 or 0)
-				cops += 1
+				cops += u.hp > 0 and 1 or 0
 			end
 		end
 	end
@@ -1049,7 +1051,11 @@ local function sense(u)
 	u.way = drift == 0 and dir or CFrame.fromAxisAngle(UP, drift):VectorToWorldSpace(dir)
 end
 
-local steps = { cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
+-- an empty car
+local function parkedStep(u)
+	command(u, 0, 0, 20)
+end
+local steps = { parked = parkedStep, cop = Cops.step, runner = runnerStep, hunter = hunterStep, traffic = trafficStep }
 
 function Npc.start()
 	Cops.start({ units = units, steer = steer, patrol = patrol, spot = anySpot, clearView = clearView, remove = Npc.remove })

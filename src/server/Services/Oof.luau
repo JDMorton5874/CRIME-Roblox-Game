@@ -113,6 +113,12 @@ local function onCharacter(char: Model)
 	end)
 end
 
+-- somebody who is no player goes down, right where he stands
+function Oof.fall(char: Model, vel: Vector3)
+	hold(char)
+	show(char, vel)
+end
+
 function Oof.start()
 	local function join(player: Player)
 		player.CharacterAdded:Connect(onCharacter)

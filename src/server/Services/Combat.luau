@@ -20,8 +20,10 @@ local Heat = require(script.Parent.Heat)
 local HotList = require(script.Parent.HotList)
 local Kits = require(script.Parent.Kits)
 local Npc = require(script.Parent.Npc)
+local Officers = require(script.Parent.Officers)
 local Vehicles = require(script.Parent.Vehicles)
 
+local V3 = Vector3.new
 local Combat = {}
 local guns = {} -- [player] = { [gear id] = { ammo, last, reloading } }
 local lastHit = {} -- [player] = { by, t }
@@ -87,6 +89,8 @@ local function modelOf(inst: Instance?): (Model?, string?)
 			return at :: Model, "car"
 		elseif at.Parent == workspace:FindFirstChild("Npc") then
 			return at :: Model, "npc"
+		elseif at.Parent == workspace:FindFirstChild("Officers") then
+			return at :: Model, "officer"
 		elseif at:IsA("Model") and Players:GetPlayerFromCharacter(at) then
 			return at, "person"
 		end
@@ -191,7 +195,7 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 	Net.near(origin, 420, "Shot", player.UserId, id, origin, at)
 
 	-- gunfire is never quiet
-	if player:GetAttribute("Team") == "Street" and Npc.copsNear(origin, 240) > 0 then
+	if player:GetAttribute("Team") == "Street" and Npc.copsNear(origin, 240) + Officers.around(origin, 240) > 0 then
 		Heat.atLeast(player, 1)
 	end
 	local model, kind = modelOf(target)
@@ -241,6 +245,26 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 			result = "car"
 		else
 			result = "peace"
+		end
+	elseif kind == "officer" then
+		if player:GetAttribute("Team") ~= "Street" then
+			result = "peace"
+		elseif info.stun then
+			Officers.stun(model, info.stun)
+			result = "stun"
+		else
+			local head = target and target.Name == "Head"
+			setHostile(player)
+			result = Officers.hurt(model, info.damage * n * fade * (head and 1.6 or 1), ray.Unit * math.clamp(info.damage * n * 0.9, 12, 46) + V3(0, 9, 0)) and "oof" or "hit"
+			Heat.atLeast(player, 3)
+			if result == "oof" then
+				-- every second one brings another star
+				local downed = (player:GetAttribute("Downed") or 0) + 1
+				player:SetAttribute("Downed", downed)
+				if downed % 2 == 0 then
+					Heat.atLeast(player, math.min(Heat.get(player) + 1, 5))
+				end
+			end
 		end
 	elseif kind == "car" then
 		local victim = Vehicles.driver(model)
@@ -295,6 +319,18 @@ local function ram(player: Player, mine: Model, model: Model, push: Vector3, spi
 end
 
 function Combat.start()
+	-- a bullet from one of the county's officers
+	Officers.shot = function(victim: Player, id: string, amount: number, from: Vector3)
+		local hum = victim.Character and victim.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 or Kits.block(victim, from, math.max(amount, 12)) == 0 then
+			return
+		end
+		Net.send(victim, "Hurt", from)
+		if hum.Health - amount <= 0 then
+			knockout(victim, nil)
+		end
+		hum:TakeDamage(amount)
+	end
 	Npc.onRam = ram
 	Kits.canHurt = Combat.canHurt
 	Net.on("Shoot", { "string", "Vector3", "Vector3", "Instance?", "number?" }, 14, shoot)

@@ -130,6 +130,8 @@ local function modelAt(inst: Instance?): (Model?, string?)
 			return at :: Model, "car"
 		elseif at.Parent == workspace:FindFirstChild("Npc") then
 			return at :: Model, "npc"
+		elseif at.Parent == workspace:FindFirstChild("Officers") then
+			return at :: Model, "officer"
 		elseif at:IsA("Model") and Players:GetPlayerFromCharacter(at) then
 			return at, "person"
 		end
@@ -171,6 +173,12 @@ local function assist(origin: Vector3, look: Vector3, cone: number): Vector3?
 		local role = m:GetAttribute("Role")
 		if m.PrimaryPart and not m:GetAttribute("Wrecked") and (role == "cop" and State.team() == "Street" and State.heat() > 0 or role == "runner" and State.team() == "Police") then
 			consider(m.PrimaryPart.Position + V3(0, 0.6, 0))
+		end
+	end
+	local officers = workspace:FindFirstChild("Officers")
+	for _, m in officers and State.team() == "Street" and officers:GetChildren() or {} do
+		if m.PrimaryPart and not m:GetAttribute("Limp") then
+			consider(m.PrimaryPart.Position + V3(0, 0.3, 0))
 		end
 	end
 	return best
@@ -542,7 +550,7 @@ local function build()
 	end
 	E.hit = Ui.label("X", 26, { FontFace = Ui.title, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(200, 34), Parent = E.cross })
 	function E.mark(kind: string)
-		local d = ({ hit = { "X", C.red }, car = { "X", C.text }, wreck = { "STOPPED", C.good }, stun = { "ZAP", C.blue }, shield = { "BLOCKED", C.amber }, peace = { "PEACEFUL", C.good } })[kind]
+		local d = ({ hit = { "X", C.red }, car = { "X", C.text }, wreck = { "STOPPED", C.good }, stun = { "ZAP", C.blue }, oof = { "OOF", C.good }, shield = { "BLOCKED", C.amber }, peace = { "PEACEFUL", C.good } })[kind]
 		if d then
 			E.hit.Text, E.hit.TextColor3, E.hit.TextTransparency = d[1], d[2], 0
 			Ui.tween(E.hit, { TextTransparency = 1 }, TweenInfo.new(0.35))
@@ -633,14 +641,18 @@ function Guns.start()
 	Net.on("HitMark", function(kind)
 		E.mark(kind)
 	end)
-	Net.on("Shot", function(who, id, from, to)
+	-- officer: the one who shot, when it was no player
+	Net.on("Shot", function(who, id, from, to, officer)
 		if who ~= me.UserId then
 			local p = Players:GetPlayerByUserId(who)
-			local gun = p and p.Character and p.Character:FindFirstChildOfClass("Tool")
-			local tip = gun and gun:FindFirstChild("Muzzle", true)
-			if p and p.Character then
-				Stance.point(p.Character, to - from)
-				Stance.kick(p.Character, 0.16)
+			local char = officer or p and p.Character
+			local tip = nil
+			if char then
+				if not officer then
+					Stance.point(char, to - from)
+				end
+				Stance.kick(char, 0.16)
+				tip = char:FindFirstChild("Muzzle", true)
 			end
 			tracer(tip and tip.WorldPosition or from, to, id)
 			bang(id, from, false)

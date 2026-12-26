@@ -245,6 +245,14 @@ end
 local function step(dt: number)
 	for char, b in bodies do
 		b.age += dt
+		-- an officer does not get up again, so he fades away before he is gone
+		if b.age > 7.4 and char.Parent and char.Parent.Name == "Officers" then
+			for _, d in b.double:GetDescendants() do
+				if d:IsA("BasePart") or d:IsA("Decal") then
+					d.LocalTransparencyModifier = math.clamp((b.age - 7.4) / 0.8, 0, 1)
+				end
+			end
+		end
 		if not char.Parent or b.age > 9 or not b.base.Parent then
 			drop(char)
 			continue

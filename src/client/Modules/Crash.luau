@@ -103,7 +103,7 @@ local function ready(model: Model)
 					em:Destroy()
 				end
 				b.waiting -= 1
-				if b.waiting == 0 then
+				if b.waiting == 0 and bent[model] == b then -- or it was repaired before the dent could be shown
 					b.done = true
 					for _, d in b.queue do
 						Crash.bend(model, d)
@@ -164,8 +164,13 @@ function Crash.bend(model: Model, d)
 				local ok, np = pcall(function()
 					return AssetService:CreateMeshPartAsync(Content.fromObject(l.mesh))
 				end)
-				if ok and l.part.Parent then
+				-- That took a moment. If the car was repaired in the meantime, its bent mesh is gone, and a car that
+				-- gets an empty mesh is invisible
+				if ok and bent[model] == b and l.part.Parent then
 					l.part:ApplyMesh(np)
+				end
+				if ok then
+					np:Destroy()
 				end
 			end)
 		end

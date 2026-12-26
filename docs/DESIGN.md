@@ -222,3 +222,13 @@ The owner wants GTA 4 and 5, not a simulator: control at high speed, freedom for
 - `tools/MapCoast.luau` builds the beach, the pier with its ferris wheel and the line of buoys. The invisible barrier
   is at the buoys, the sea goes on far behind it.
 - `tools/MapCheck.luau` looks for floorless spots, places without a way out and anything reachable below the ground.
+
+## Off the road (added 25 December 2026)
+
+Every car climbs hills up to 38 degrees, cars made for dirt up to 46: before the nose reaches a slope the car leans back and turns
+around its rear wheels, and keeps the speed it has. Steeper ground is a wall. Dirt, sand and grass hold a street tire at about 60 mph.
+
+**Off-road tires** take both limits away. They cost 10 percent of the car's price (at least $1,500), belong to that one car, and go on and off
+for free. No drag on loose ground, 8 percent more grip there than on the road, slopes up to 62 degrees, rocks up to 4.4 studs. They do nothing on
+asphalt, good or bad. The rubber is one shape for all cars (`tools/KnobKit.luau`), laid over the wheels by `Cars.knobs`. Somebody who fights
+through dirt for five seconds on street tires hears about them once per visit.

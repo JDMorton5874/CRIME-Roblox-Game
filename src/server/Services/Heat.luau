@@ -171,12 +171,15 @@ local function busted(player: Player, officers: { Player })
 	end
 	player:SetAttribute("Bust", nil)
 	player:SetAttribute("Close", nil)
+	player:SetAttribute("Caught", true) -- the fight is over
 	Net.send(player, "Busted", took, #officers > 0 and officers[1].DisplayName or "the county", stars)
 	-- the cops stay where they are until it is over (see Arrest on the player's side)
 	task.wait(Vehicles.with(player) and 2.7 or 1)
 	if not player.Parent then
 		return
 	end
+	player:SetAttribute("Caught", nil)
+	player:SetAttribute("Hostile", nil)
 	Heat.clear(player)
 	if Vehicles.out(player) then
 		player:SetAttribute("Moving", true)

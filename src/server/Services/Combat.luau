@@ -181,7 +181,7 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 	if hum.SeatPart and not info.car then
 		return
 	end
-	if (player:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() then
+	if (player:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() or player:GetAttribute("Caught") then
 		return
 	end
 	g.reloading = nil
@@ -227,13 +227,13 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 		end
 	elseif kind == "npc" then
 		local u = Npc.unit(model)
-		if u and u.kind == "cop" and player:GetAttribute("Team") == "Street" then
+		if u and (u.kind == "cop" or u.kind == "parked") and player:GetAttribute("Team") == "Street" then
 			local was = u.hp
 			Npc.hurt(model, info.carDamage * n * fade)
 			result = "car"
 			setHostile(player)
 			Heat.atLeast(player, 3)
-			if was > 0 and u.hp <= 0 then
+			if was > 0 and u.hp <= 0 and u.kind == "cop" then
 				result = "wreck"
 				Economy.give(player, 600, "Cruiser stopped")
 				Economy.xp(player, "Street", 25)

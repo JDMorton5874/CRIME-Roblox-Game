@@ -259,7 +259,7 @@ local function fire()
 	local char = me.Character
 	local head = char and char:FindFirstChild("Head") :: BasePart
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not head or not hum or hum.Health <= 0 or (me:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() then
+	if not head or not hum or hum.Health <= 0 or me:GetAttribute("Caught") or (me:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() then
 		return
 	end
 	if hum.SeatPart and not info.car then

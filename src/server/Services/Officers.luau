@@ -196,7 +196,7 @@ function Officers.hurt(model: Model, amount: number, push: Vector3): boolean
 		return false
 	end
 	o.angry = os.clock()
-	o.flinch = os.clock() + 0.25
+	o.flinch = os.clock() + 0.5 -- and he lets go of you
 	if o.hum.Health - amount <= 0 then
 		down(o, push)
 		return true
@@ -467,7 +467,7 @@ local function think(o, now: number)
 	end
 	hum.WalkSpeed = now < (o.flinch or 0) and speed * 0.4 or speed
 
-	o.near = o.sees and d < GRAB and not car
+	o.near = o.sees and d < GRAB and not car and now > (o.flinch or 0)
 	if o.near and d < 3.4 then
 		hum:MoveTo(pos)
 	elseif shoots and hostile and d < 30 and d > 9 then

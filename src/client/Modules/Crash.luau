@@ -220,7 +220,7 @@ local function catchUp(model: Model)
 		return
 	end
 	local b = ready(model)
-	if not b then
+	if not b or model:GetAttribute("Dents") ~= all then -- the very first time that takes a moment, and things may have changed
 		return
 	end
 	for text in all:gmatch("[^;]+") do

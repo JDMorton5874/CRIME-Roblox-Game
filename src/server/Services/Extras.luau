@@ -361,6 +361,13 @@ local function code(player: Player, text: string)
 	return true, amount
 end
 
+-- Only songs from our own stations, so nobody can play just anything to other people
+local songs: { [string]: any } = {}
+for _, st in Stations.list do
+	for _, s in st.songs do
+		songs[tostring(s[1])] = s
+	end
+end
 local function radio(player: Player, text: string)
 	if Config.RadioPass == 0 then
 		return false, "The radio opens in a later update."
@@ -373,19 +380,19 @@ local function radio(player: Player, text: string)
 	if not model then
 		return false, "The radio is in your car."
 	end
-	local id = text:match("%d+")
+	local song = songs[text]
 	local old = model.PrimaryPart:FindFirstChild("Radio")
 	if old then
 		old:Destroy()
 	end
-	if not id then
+	if not song then
 		return true
 	end
 	local s = Instance.new("Sound")
 	s.Name = "Radio"
-	s.SoundId = "rbxassetid://" .. id
+	s.SoundId = "rbxassetid://" .. song[1]
 	s.Looped = true
-	s.Volume = 0.5
+	s.Volume = math.clamp(0.13 / song[3], 0.2, 1.4) -- all of them equally loud
 	s.RollOffMaxDistance = 110
 	s.RollOffMinDistance = 14
 	CollectionService:AddTag(s, "Radio")

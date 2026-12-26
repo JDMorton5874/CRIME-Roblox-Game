@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local Races = require(Shared.Races)
 local Jumps = require(Shared.StuntJumps)
 local Roads = require(Shared.Roads)
+local Stations = require(Shared.Stations)
 local Teams = require(Shared.Teams)
 local Util = require(Shared.Util)
 local Audio = require(script.Parent.Audio)
@@ -848,12 +849,11 @@ tabs.SETTINGS = function(s)
 			Net.send("Setting", t[1], on)
 		end)
 	end
-	local rf = line(s, "Radio", C.pink, "CAR RADIO", me:GetAttribute("PassRadio") and "" or "Play your own song from your car. You need the Car Radio from the shop.", not me:GetAttribute("PassRadio") and "SHOP" or nil, open.shop)
+	local rf = line(s, "Radio", C.pink, "CAR RADIO", me:GetAttribute("PassRadio") and "" or "Pick a song and play it out loud from your car. You need the Car Radio from the shop.", not me:GetAttribute("PassRadio") and "SHOP" or nil, open.shop)
 	rf.LayoutOrder = 20
 	if me:GetAttribute("PassRadio") then
-		local box = field(rf, "Audio id", { Size = UDim2.new(1, -370, 0, 42), Position = UDim2.fromOffset(210, 17) })
-		Ui.button("PLAY", { Size = UDim2.fromOffset(134, 44), Position = UDim2.new(1, -13, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Parent = rf }, function()
-			ask("Radio", box.Text)
+		Ui.button("PICK A SONG", { Size = UDim2.fromOffset(174, 44), Position = UDim2.new(1, -13, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Color = C.pink, TextSize = 16, Parent = rf }, function()
+			open.songs()
 		end)
 	end
 end
@@ -876,6 +876,30 @@ tabs.HELP = function(s)
 		Ui.icon(q[1], 44, { Position = UDim2.fromOffset(8, 7), Parent = c })
 		Ui.label(type(q[2]) == "number" and Util.commas(q[2]) or tostring(q[2] or 0), 19, { FontFace = Ui.head, Position = UDim2.fromOffset(62, 7), Size = UDim2.new(1, -68, 0, 24), Snug = true, Parent = c })
 		Ui.label(q[3], 14, { TextColor3 = C.dim, Position = UDim2.fromOffset(62, 31), Size = UDim2.new(1, -68, 0, 18), Parent = c })
+	end
+end
+
+-- the Car Radio pass: any song of the four stations, for everybody around the car
+function open.songs()
+	local body = Ui.panel("songs", "CAR RADIO", 760, 600)
+	Ui.label("Plays out loud from your car, for everybody close by.", 16, { TextColor3 = C.dim, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -170, 0, 32), Parent = body })
+	Ui.button("STOP", { Size = UDim2.fromOffset(134, 42), Position = UDim2.new(1, -6, 0, 0), AnchorPoint = Vector2.new(1, 0), Color = C.red, TextSize = 16, Parent = body }, function()
+		ask("Radio", "")
+	end)
+	local s = Ui.scroll(body, { Size = UDim2.new(1, 0, 1, -54), Position = UDim2.fromOffset(0, 54) })
+	Ui.list(6).Parent = s
+	local n = 0
+	for _, st in Stations.list do
+		n += 1
+		Ui.label(st.name, 20, { FontFace = Ui.title, TextColor3 = st.color, Edge = true, Size = UDim2.new(1, -8, 0, 34), LayoutOrder = n, Parent = s })
+		for _, song in st.songs do
+			n += 1
+			local f = Ui.card(s, { Size = UDim2.new(1, -8, 0, 52), LayoutOrder = n })
+			Ui.label(song[2], 17, { FontFace = Ui.bodyBold, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -170, 1, 0), Snug = true, Parent = f })
+			Ui.button("PLAY", { Size = UDim2.fromOffset(110, 38), Position = UDim2.new(1, -10, 0.5, -2), AnchorPoint = Vector2.new(1, 0.5), Color = st.color, TextSize = 15, Parent = f }, function()
+				ask("Radio", tostring(song[1]))
+			end)
+		end
 	end
 end
 

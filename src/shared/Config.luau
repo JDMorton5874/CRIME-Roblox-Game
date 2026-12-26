@@ -108,7 +108,7 @@ Config.Passes = {
 	Offline = { id = 2130470035, icon = 76577741987871, order = 3, price = 149, name = "Offline Rent", text = "Your garage keeps earning rent while you're not in the game. The full rent, up to 8 hours each time" },
 	Mastery = { id = 2132312074, icon = 134396381308694, order = 4, price = 149, name = "Double Mastery", text = "Your cars and your team levels go up twice as fast" },
 	Valet = { id = 2133168663, icon = 122148314063700, order = 5, price = 99, name = "Valet", text = "Your car is there right away, and the roadside mechanic is free" },
-	Radio = { id = 2130356164, icon = 112286273459193, order = 6, price = 99, name = "Car Radio", text = "Play your own song from your car" },
+	Radio = { id = 2130356164, icon = 112286273459193, order = 6, price = 99, name = "Car Radio", text = "Pick any song and play it out loud from your car" },
 }
 Config.Products = {
 	{ id = 3750842788, icon = 76542392149678, key = "Cash1", price = 25, cash = 50000, name = "Glovebox Cash" },

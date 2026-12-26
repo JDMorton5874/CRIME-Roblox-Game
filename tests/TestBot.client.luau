@@ -535,6 +535,13 @@ local function run(code)
 		for n in k do k[n] = false end
 		return string.format("%d mph, went %d, angle now %.0f most %.0f, trailer rolls %.1f, hook gap %.2f, jerk %.2f, truck pitch %.1f", Drive.mph, (root.Position - s0).Magnitude, last or 0, most, roll, off, shake, math.deg(math.asin(root.CFrame.LookVector.Y)))
 	end
+	-- film <shots...>: see Film
+	if word == "film" then
+		local names = {}
+		for n in code:gmatch("%S+") do table.insert(names, n) end
+		table.remove(names, 1)
+		return require(RS.Film).roll(names)
+	end
 	if word == "race" then
 		local got, t0 = nil, os.clock()
 		local g = Gps.goal()

@@ -21,6 +21,7 @@ function Lab.server(): string
 	b.Parent = keep
 	b.Enabled = true
 	T.Lab:Clone().Parent = RS
+	T.Film:Clone().Parent = RS
 	game.Players:GetPlayers()[1]:SetAttribute("AllowRoof", true) -- tp may go indoors
 	task.wait(3)
 	return tostring(game.ServerStorage.TestCtl:Invoke("level Street 6"))

@@ -253,9 +253,8 @@ local function shoot(player: Player, id: string, origin: Vector3, at: Vector3, t
 			Officers.stun(model, info.stun)
 			result = "stun"
 		else
-			local head = target and target.Name == "Head"
 			setHostile(player)
-			result = Officers.hurt(model, info.damage * n * fade * (head and 1.6 or 1), ray.Unit * math.clamp(info.damage * n * 0.9, 12, 46) + V3(0, 9, 0)) and "oof" or "hit"
+			result = Officers.hurt(model, info.damage * n * fade, ray.Unit * math.clamp(info.damage * n * 0.9, 12, 46) + V3(0, 9, 0)) and "oof" or "hit"
 			Heat.atLeast(player, 3)
 			if result == "oof" then
 				-- every second one brings another star

@@ -114,10 +114,18 @@ local function make(u, target: Player, side: number): boolean
 	pcall(function()
 		root:SetNetworkOwner(nil)
 	end)
+	-- turns him towards you while his feet go somewhere else. Setting his CFrame would stop him every time
+	local mid = Instance.new("Attachment")
+	mid.Name = "Mid"
+	mid.Parent = root
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode, turn.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, mid
+	turn.MaxTorque, turn.Responsiveness, turn.Enabled = 1e6, 28, false
+	turn.Parent = root
 	CollectionService:AddTag(model, "Officer")
 	local o = {
 		model = model, hum = hum, root = root, unit = u, target = target, side = side, stars = stars, born = os.clock(), idle = anim(hum, 507766388), run = anim(hum, 913376220), air = anim(hum, 507767968),
-		pos = root.Position, still = 0, burst = 0, nextShot = 0, seen = os.clock(),
+		turn = turn, pos = root.Position, still = 0, burst = 0, nextShot = 0, seen = os.clock(),
 	}
 	o.idle:Play(0)
 	table.insert(list, o)
@@ -165,7 +173,7 @@ function Officers.of(model: Model): any?
 	return byModel[model]
 end
 
--- He goes down: no blood, just physics. The body is gone a little later
+-- He falls over, says OOF and is gone in a cloud (see the client's Puff). No blood, nobody dies
 local function down(o, vel: Vector3)
 	if o.down then
 		return
@@ -176,7 +184,7 @@ local function down(o, vel: Vector3)
 	Oof.fall(o.model, vel)
 	o.hum.Health = 0
 	local model = o.model
-	task.delay(8.4, function()
+	task.delay(2.6, function()
 		model:Destroy()
 	end)
 end
@@ -392,6 +400,7 @@ local function think(o, now: number)
 	end
 
 	if o.back then
+		hum.AutoRotate, o.turn.Enabled = true, false
 		o.model:SetAttribute("Aim", nil)
 		local u = o.unit
 		local home = not u.dead and u.hp > 0 and u.kind == "cop" and door(u, o.side)
@@ -477,13 +486,12 @@ local function think(o, now: number)
 		go(o, goal, now)
 	end
 	-- looks at you, not where his feet go
-	hum.AutoRotate = not (o.gun and o.sees)
-	if not hum.AutoRotate then
-		local flat = Util.flat(troot.Position - pos)
-		if flat.Magnitude > 1 then
-			root.CFrame = CFrame.new(pos) * root.CFrame.Rotation:Lerp(CFrame.lookAt(Vector3.zero, flat), 0.5)
-		end
+	local flat = Util.flat(troot.Position - pos)
+	local face = o.gun ~= nil and o.sees and flat.Magnitude > 1
+	if face then
+		o.turn.CFrame = CFrame.lookAt(Vector3.zero, flat)
 	end
+	hum.AutoRotate, o.turn.Enabled = not face, face
 	-- lost you for good, or cannot get anywhere
 	o.still = o.moving and (pos - o.pos).Magnitude < 0.35 and d > 9 and o.still + 0.1 or 0
 	if o.still > 0.7 then

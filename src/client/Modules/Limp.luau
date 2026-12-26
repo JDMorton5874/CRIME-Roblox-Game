@@ -17,6 +17,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Util = require(ReplicatedStorage.Shared.Util)
 local Audio = require(script.Parent.Audio)
 local Drive = require(script.Parent.Drive)
+local Puff = require(script.Parent.Puff)
 local State = require(script.Parent.State)
 
 local V3 = Vector3.new
@@ -222,6 +223,16 @@ function Limp.body(char: Model, vel: Vector3, spin: Vector3, at: CFrame?): Model
 	end
 	b.dir = b.dir.Magnitude > 4 and b.dir.Unit or Util.flat(workspace.CurrentCamera.CFrame.LookVector).Unit
 	b.mine = me.Character == char
+	b.officer = char:HasTag("Officer")
+	if b.officer then
+		Puff.word(mid)
+		for _, name in { "Cap", "Helmet" } do
+			local hat = double:FindFirstChild(name, true)
+			if hat then
+				Puff.hat(hat, vel * 0.7)
+			end
+		end
+	end
 	bodies[char] = b
 	if b.mine then
 		Drive.photo = b -- the camera belongs to the body now
@@ -245,13 +256,18 @@ end
 local function step(dt: number)
 	for char, b in bodies do
 		b.age += dt
-		-- an officer does not get up again, so he fades away before he is gone
-		if b.age > 7.4 and char.Parent and char.Parent.Name == "Officers" then
-			for _, d in b.double:GetDescendants() do
-				if d:IsA("BasePart") or d:IsA("Decal") then
-					d.LocalTransparencyModifier = math.clamp((b.age - 7.4) / 0.8, 0, 1)
+		-- an officer does not lie around: he is gone in a cloud (see Puff)
+		if b.officer and b.age > 1.35 then
+			if b.base.Parent and not b.puffed then
+				b.puffed = true
+				Puff.at(b.base.Position)
+				for _, d in b.double:GetDescendants() do
+					if d:IsA("BasePart") or d:IsA("Decal") then
+						d.LocalTransparencyModifier = 1
+					end
 				end
 			end
+			continue
 		end
 		if not char.Parent or b.age > 9 or not b.base.Parent then
 			drop(char)
